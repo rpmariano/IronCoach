@@ -51,7 +51,7 @@ import Chip from '../shared/Chip';
 import DurationInput from '../shared/DurationInput';
 import AddButton from '../shared/AddButton';
 import Button from '../shared/Button';
-import { usePersistedFormDraft, useClearDraftWhenEmpty, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey, raceDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey, raceDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle, planItemWithDay } from '../../utils/homeModels';
@@ -1531,14 +1531,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   usePersistedFormDraft(draftStorageKey, runDraft, { isDirty: isFormDirty && !confirmation });
-  /* Um rascunho que fica sem nada apaga-se, como nos outros registos (revisão da ligação ao plano, 2): juntar e tirar
-     um print deixava-o. Conta o que ele pôs, não a data, a hora e o tipo. */
-  const temConteudo = runPhotos.length > 0 || racePhotos.length > 0 || !!diploma || !!medal || !!readState || !!pendingCreatedRun
-    || (racePickedHere && !!raceId)
-    || [runDistance, runDuration, runNotes, calories, avgHeartRate, maxHeartRate, elevationGain, cadence, officialTime, position, maxPace, totalSteps, sweatLossMl].some((v) => String(v ?? '').trim() !== '')
-    || (splits || []).some((x) => String(x?.distance_km ?? '').trim() !== '' || String(x?.minutes ?? '').trim() !== '')
-    || (hrZones || []).some((z) => String(z?.minutes ?? '').trim() !== '');
-  useClearDraftWhenEmpty(runIdToEdit ? null : draftStorageKey, temConteudo, () => { setIsFormDirty(false); setResumed(null); requestId.emptied(); });
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar

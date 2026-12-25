@@ -151,27 +151,3 @@ describe('revisão de 58a521d7, 5: o treino do plano e o «Guardar à parte» (c
     });
   }
 });
-
-/* Revisão da ligação ao plano, 2: juntar e tirar um print deixava um rascunho vazio. A mesma regra dos outros
-   registos: o rascunho que fica sem nada apaga-se; com alguma coisa escrita, fica. */
-describe('corrida: o rascunho que fica vazio', () => {
-  const espera = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
-  const rascunho = () => Object.keys(localStorage).some((k) => /corrida-rascunho/.test(k) && !k.endsWith(':pedido'));
-  const juntar = async () => {
-    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
-    await screen.findByAltText('Print 1');
-  };
-  it.each([['sem mais nada: apaga-se', false], ['o contrário, com a distância escrita: fica', true]])('juntar e tirar um print, %s', async (_n, escrita) => {
-    render(<RunRegistration onClose={vi.fn()} />);
-    if (escrita) {
-      const m = screen.queryByRole('button', { name: /Preencher à mão/ }); if (m) fireEvent.click(m);
-      fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
-    }
-    await juntar();
-    await espera(750);
-    expect(rascunho()).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
-    await espera(750);
-    expect(rascunho()).toBe(escrita);
-  });
-});

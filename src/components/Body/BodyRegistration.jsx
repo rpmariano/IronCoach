@@ -18,7 +18,7 @@ import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
 import Chip from '../shared/Chip';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, useClearDraftWhenEmpty, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
@@ -288,13 +288,6 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     || notes.trim() !== ''
     || date !== initialRef.current.date || assessmentTime !== initialRef.current.assessmentTime;
   const dirtyForReal = isFormDirty && changedForReal;
-  /* Um rascunho que fica sem nada apaga-se, como nos outros registos (revisão da ligação ao plano, 2): juntar e tirar
-     um print deixava-o. Conta o que ele pôs, não a data e a hora. */
-  const temConteudo = photos.length > 0 || notes.trim() !== ''
-    || Object.values(metricTexts).some((t) => String(t ?? '').trim() !== '')
-    || Object.values(metrics || {}).some((v) => !isBlank(v));
-  // Sem o «resumed», changedForReal fica falso e o rascunho não se grava outra vez; o formulário fica à vista.
-  useClearDraftWhenEmpty(isEditing ? null : draftStorageKey, temConteudo, () => { setResumed(null); requestId.emptied(); });
   const exit = useRegistrationExit({ isDirty: dirtyForReal, onClose, draftKey: draftStorageKey });
   const savedLock = useSavedLock();
 

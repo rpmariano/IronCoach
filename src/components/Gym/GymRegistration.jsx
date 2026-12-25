@@ -38,7 +38,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import useSavedLock from '../shared/registration/useSavedLock';
 import { todayISO } from '../../lib/utils';
 import { planItemWithDay } from '../../utils/homeModels';
-import { usePersistedFormDraft, useClearDraftWhenEmpty, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
@@ -441,11 +441,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation && !saved });
   /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
      deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
-  /* Também depois de recarregar (revisão da ligação ao plano, 2): o rascunho reposto marcava o formulário como
-     alterado, e tirar a foto já não o apagava. Conta o que ele pôs, não a data, a hora, o tipo e as categorias. */
-  const temConteudo = photos.length > 0 || exercises.length > 0 || [name, notes, calories, avgHr, maxHr, exertion, customCategory].some((v) => String(v ?? '').trim() !== '')
-    || (String(durationStr ?? '').trim() !== '' && !durationAuto);
-  useClearDraftWhenEmpty(isEditing ? null : draftStorageKey, temConteudo, () => { setIsFormDirty(false); setResumed(null); requestId.emptied(); });
+  const teveFotosRef = useRef(false);
+  useEffect(() => {
+    if (photos.length) { teveFotosRef.current = true; return; }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
+  }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
