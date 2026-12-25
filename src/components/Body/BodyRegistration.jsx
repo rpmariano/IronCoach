@@ -884,6 +884,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                 onRemove={removePhoto}
                 // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
                 onRead={handleRead}
+                readDone={!!photos.length && readState?.count === photos.length}
                 reading={reading}
                 note={readNote}
                 accent={ACCENT}

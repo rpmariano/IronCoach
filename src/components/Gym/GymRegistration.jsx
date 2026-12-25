@@ -1231,6 +1231,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         onRemove={removePhoto}
         // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
         onRead={handleRead}
+        readDone={!!photos.length && reviewedPhotos === photos.length}
         reading={reading}
         note={readNote}
       />

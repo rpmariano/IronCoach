@@ -4433,6 +4433,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           onSelect={handlePhotoSelected}
           onRemove={removePhoto}
           onRead={handleReadRunPrints}
+          readDone={!!runPhotos.length && readState?.count === runPhotos.length}
           reading={reading}
           note={readNote}
           inputRef={addPhotoInputRef}
@@ -4459,6 +4460,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         onRemove={removePhoto}
         // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
         onRead={handleReadRunPrints}
+        readDone={!!runPhotos.length && readState?.count === runPhotos.length}
         reading={reading}
         note={readNote}
         inputRef={addPhotoInputRef}

@@ -612,6 +612,12 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     await screen.findByText(/Li 2 valores\./);
   };
 
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»', async () => {
+    await lerV1(isoDiasAtras(0));
+    expect(screen.getByTestId('read-prints-button')).toHaveTextContent('Ler outra vez');
+  });
+
   it('a data lida igual à do registo: sem pergunta', async () => {
     await lerV1(isoDiasAtras(0));
     expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();

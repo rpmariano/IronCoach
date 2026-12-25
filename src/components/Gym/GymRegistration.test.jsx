@@ -1786,6 +1786,17 @@ describe('GymRegistration — #106: trocar um print volta a pedir a leitura', ()
     expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeDisabled();
   });
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»; uma leitura falhada continua «Ler e preencher»', async () => {
+    render(<GymRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    expect(await screen.findByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await selectPhoto();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument());
+  });
 });
 
 describe('GymRegistration — #106: as perguntas são dos prints que estão lá', () => {

@@ -21,7 +21,8 @@ import { focusAfterRemove } from '../../../utils/usefulFocus';
     --race) fica cheio de âmbar com a tinta dele, como os outros botões da prova. */
 const RACE_ACCENT_RE = /--(?:race|mod-prova|grad-race)\b/;
 
-export function ReadPrintsButton({ onRead, reading = false, label = 'Ler e preencher', busyLabel = 'A ler os prints…', accent = null }) {
+export function ReadPrintsButton({ onRead, reading = false, label: labelIn, busyLabel = 'A ler os prints…', accent = null }) {
+  const label = labelIn || 'Ler e preencher';
   const color = accent || 'var(--pr-accent)';
   const race = RACE_ACCENT_RE.test(color);
   return (
@@ -46,6 +47,8 @@ export function ReadPrintsButton({ onRead, reading = false, label = 'Ler e preen
 
 export default function PhotoReadSection({
   photos, maxPhotos, onSelect, onRemove, onRead, reading = false, note = null,
+  // Bloco C: lidos estes prints, o botão diz «Ler outra vez», como nas refeições.
+  readDone = false,
   emptyTitle = 'Prints da app de treino (opcional)',
   emptyHint = 'Hevy, Strong… Junta os ecrãs da mesma sessão e eu leio o que não escreveres abaixo.',
   emptyExtra = null, accent = 'var(--mod-ginasio-to)', inputRef = undefined,
@@ -91,7 +94,7 @@ export default function PhotoReadSection({
             </label>
           )}
           {onRead ? (
-            <ReadPrintsButton onRead={onRead} reading={reading} accent={accent} />
+            <ReadPrintsButton onRead={onRead} reading={reading} accent={accent} label={readDone ? 'Ler outra vez' : undefined} />
           ) : autoReadNote && (
             <p className="text-[11.5px] leading-relaxed text-[var(--text-2)]" data-testid="photo-auto-read-note">{autoReadNote}</p>
           )}

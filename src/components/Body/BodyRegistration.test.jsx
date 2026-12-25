@@ -189,6 +189,17 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: PREVIEW }, error: null });
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
+    await screen.findByText(/Li \d+ valor/);
+    expect(screen.getByTestId('read-prints-button')).toHaveTextContent('Ler outra vez');
+  });
+
   it('depois de ler, gravar não volta a ler: vai o formulário revisto com as etiquetas', async () => {
     mocks.invoke
       .mockResolvedValueOnce({ data: { preview: PREVIEW }, error: null })
