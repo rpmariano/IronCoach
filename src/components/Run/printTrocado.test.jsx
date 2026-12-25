@@ -800,3 +800,57 @@ describe('corrida: o «Anular» dos prints tirados', () => {
     expect(dist()).toBe(esperado);
   });
 });
+
+/* Revisão de 27eda745, 1: ler, juntar ou tirar um print e a releitura falhar escondia os campos (voltava ao passo do
+   print), e «Guardar corrida» enviava os valores sem se verem. Com algum valor, lido ou escrito, os campos ficam. */
+describe('corrida: os campos à vista quando há valores', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const FALHA = { data: null, error: 'x', status: 500 };
+  const reler = async (vezes) => {
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints|Ler outra vez/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(vezes));
+    await T(80);
+  };
+  it('ler, juntar outro print e a releitura falhar: a distância fica à vista', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000, calories_kcal: 1500 })).mockResolvedValueOnce(FALHA);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('10');
+    await juntar(2);
+    await reler(2);
+    expect(dist()).toBe('10');
+  });
+  it('a distância escrita, tirar um print e a releitura falhar: fica à vista', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ duration_seconds: 3000 })).mockResolvedValueOnce(FALHA);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await T(30);
+    await reler(2);
+    expect(dist()).toBe('10');
+  });
+  it('modo prova: ler, juntar outro print e a releitura falhar: o tempo oficial fica à vista', async () => {
+    useAppStore.setState({ raceEvents: [{ id: 'race-1', name: 'Meia de Lisboa', date: '2026-12-20', distance_km: 21.1, race_type: 'estrada', race_priority: 'a', target_time: '1:52:00', status: 'concluida' }], runRacePrefill: { raceId: 'race-1' } });
+    mocks.invoke.mockResolvedValueOnce(lido({ official_time_seconds: 6000, duration_seconds: 6010 })).mockResolvedValueOnce(FALHA);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await T(50);
+    await juntar(1);
+    await ler(1);
+    expect(document.getElementById('rr-tempo-oficial')?.value).toBe('1:40:00');
+    await juntar(2);
+    await reler(2);
+    expect(document.getElementById('rr-tempo-oficial')?.value).toBe('1:40:00');
+  });
+  it('o contrário: sem valor nenhum, a primeira leitura que falha fica no passo do print', async () => {
+    mocks.invoke.mockResolvedValueOnce(FALHA);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBeNull();
+    expect(screen.getByTestId('v2-reg-shot')).toBeInTheDocument();
+  });
+});

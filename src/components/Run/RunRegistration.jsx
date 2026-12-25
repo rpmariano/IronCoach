@@ -3375,7 +3375,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* Design v2 (P2a), a criar: 'shot' = só o print (e «Preencher à mão»); 'confirm' = depois da
      leitura, os números grandes para confirmar e o resto fechado em «Mais dados do relógio»;
      'full' = o formulário inteiro (à mão, a editar, ou com o v2 desligado). */
-  const v2Stage = !v2 || !showToggle || manualOpenV2 ? 'full' : (readOut ? 'confirm' : 'shot');
+  /* Com algum valor, lido ou escrito, os campos ficam à vista (revisão do coordenador, bloqueava), como no ginásio e na avaliação:
+     juntar ou tirar um print e a releitura falhar voltava ao passo do print, e «Guardar corrida» enviava o que não se via. */
+  // Só o que foi lido ou escrito: os alvos do plano e da prova não contam (abre-se no passo do print, como antes).
+  const temValoresV2 = Object.entries(liveForm.current).some(([k, v]) => (Array.isArray(v)
+    ? v.some((x) => x && Object.values(x).some((y) => String(y ?? '').trim() !== ''))
+    : ['lido', 'escrito'].includes(origemDe(origens, k, v))));
+  const v2Stage = !v2 || !showToggle || manualOpenV2 || (!readOut && temValoresV2) ? 'full' : (readOut ? 'confirm' : 'shot');
   /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
      da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
      menos que já esteja num campo. */
