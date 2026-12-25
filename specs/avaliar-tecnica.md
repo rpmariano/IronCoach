@@ -29,7 +29,7 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 ## Não se avalia quando
 Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais. Cada caso diz porquê e o que fazer.
 
-## Frases (POR APROVAR pelo Rui; nenhuma vai para `dev` antes)
+## Frases (aprovadas pelo Rui a 2026-12-25: «Aprovo as frases»; só mudam com nova aprovação)
 **Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 23 MB.» · «Filmar» · «Escolher um vídeo»
 **A medir:** «A medir o movimento…» · «Cancelar»
 **Resultado:** «A tua técnica» · «A afinar» · «Está bem» · «Não deu para ver» · «São medidas aproximadas, tiradas do vídeo.» · «Filmar outra vez» · «Guardar para a próxima vez» · «Da última avaliação»
