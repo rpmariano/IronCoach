@@ -75,3 +75,39 @@ it('zonas de FC: remover a 1.ª de duas deixa à 2.ª o texto dela, e a nova abr
   fireEvent.click(btn(/Adicionar zona/)); await sleep(30);
   expect(zona(1).value).toBe('');
 });
+
+/* Revisão dos dados e registos, 5: ao remover a parcial anterior, a linha que sobe ficava inválida sem a frase: a
+   frase guardava-se pelo id do campo (rr-parcial-km-1), e a linha passava a ser a -0. Segue a linha. */
+it('remover a 1.ª de duas parciais: a 2.ª, inválida, sobe com a frase dela', async () => {
+  render(<T><Run onClose={vi.fn()} /></T>); manual(); abrirDetalhes(/Adicionar parcial/);
+  fireEvent.click(btn(/Adicionar parcial/)); fireEvent.click(btn(/Adicionar parcial/));
+  fireEvent.change(km(0), { target: { value: '5' } });
+  fireEvent.change(km(1), { target: { value: '6o' } }); fireEvent.blur(km(1)); await sleep(30);
+  const frase = document.getElementById('rr-parcial-km-1-erro')?.textContent;
+  expect(frase).toBeTruthy();
+  fireEvent.click(btn('Remover parcial 1')); await sleep(30);
+  expect(document.getElementById('rr-parcial-km-0-erro')?.textContent).toBe(frase);
+  expect(km(0)).toHaveAccessibleDescription(frase);
+});
+
+it('zonas de FC: remover a 1.ª de duas, a 2.ª inválida sobe com a frase dela', async () => {
+  render(<T><Run onClose={vi.fn()} /></T>); manual(); abrirDetalhes(/Adicionar zona/);
+  fireEvent.click(btn(/Adicionar zona/)); fireEvent.click(btn(/Adicionar zona/));
+  fireEvent.change(zona(0), { target: { value: '10' } });
+  fireEvent.change(zona(1), { target: { value: '99999' } }); fireEvent.blur(zona(1)); await sleep(30);
+  const frase = document.getElementById('rr-zona-min-1-erro')?.textContent;
+  expect(frase).toBeTruthy();
+  fireEvent.click(btn('Remover zona 1')); await sleep(30);
+  expect(document.getElementById('rr-zona-min-0-erro')?.textContent).toBe(frase);
+});
+
+it('o caminho contrário: remover a 2.ª parcial deixa a 1.ª com a frase dela, e a 2.ª sai sem frase', async () => {
+  render(<T><Run onClose={vi.fn()} /></T>); manual(); abrirDetalhes(/Adicionar parcial/);
+  fireEvent.click(btn(/Adicionar parcial/)); fireEvent.click(btn(/Adicionar parcial/));
+  fireEvent.change(km(0), { target: { value: '6o' } }); fireEvent.blur(km(0)); await sleep(30);
+  const frase = document.getElementById('rr-parcial-km-0-erro')?.textContent;
+  expect(frase).toBeTruthy();
+  fireEvent.click(btn('Remover parcial 2')); await sleep(30);
+  expect(document.getElementById('rr-parcial-km-0-erro')?.textContent).toBe(frase);
+  expect(document.getElementById('rr-parcial-km-1-erro')).toBeNull();
+});
