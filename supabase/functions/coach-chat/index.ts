@@ -4569,6 +4569,9 @@ export function maintenanceGapError(rows: any[], races: { name: string; date: st
   return null;
 }
 
+// deno-lint-ignore no-explicit-any
+const isTrainingPlanRow = (p: any): boolean => (p?.coach_plan_items || []).some((i: any) => i?.kind === "corrida" || i?.kind === "ginasio");
+
 /** Uma proposta com accepted_at e ainda 'proposto' foi aceite a meio (answerPlan,
  *  src/store/index.js): o plano antigo já perdeu treinos, e os novos ainda estão
  *  nela. Recusá-la deixava o atleta sem uns e sem os outros. */
@@ -4663,7 +4666,7 @@ export async function runProposeTrainingPlan(
   const part = weekWindow ? null : planPart(args, partWindow);
   // A semana que falta (planGap) também não acaba no dia da prova: com a regra do
   // plano inteiro nunca se gravava, porque o weekWindow exige o fim da semana.
-  const isPart = !!part || !!weekWindow;
+  let isPart = !!part || !!weekWindow;
   if (partWindow && (period_start !== partWindow.from || period_end !== partWindow.to)) {
     return `Erro: esta parte é a semana de ${partWindow.from} a ${partWindow.to} — period_start=${partWindow.from} e period_end=${partWindow.to} ` +
       `(estão ${period_start} e ${period_end}); o bloco junta as partes sozinho quando o atleta as aceita.`;
@@ -4756,6 +4759,40 @@ export async function runProposeTrainingPlan(
     // partia-se em duas e a app aplicava só um dos bocados.
     const chainRace = chainParts.find((p) => p.race_id)?.race_id ?? null;
     if (chainRace) raceId = chainRace;
+  }
+
+  /* Escrever a meio da cadeia não perde a semana que ele já aceitou: uma proposta
+     nova só recusa as pendentes que acabam no primeiro dia dela ou depois. As que
+     acabam antes, da mesma prova e ainda não passadas, ficam. Se uma acaba na
+     véspera, esta é a última parte dessa cadeia: grava a semana dela e não promete
+     outra (nextPlanContinuation lê o mesmo args). Sem race_id, é a da véspera. */
+  if (!raceId) {
+    // deno-lint-ignore no-explicit-any
+    raceId = (pendingPlans || []).find((p: any) => p.race_id && p.period_end === addDaysISO(period_start, -1) && isTrainingPlanRow(p))?.race_id ?? null;
+  }
+  // deno-lint-ignore no-explicit-any
+  const before = (pendingPlans || []).filter((p: any) => (p.race_id ?? null) === raceId && p.period_end >= lisbonTodayISO() &&
+    p.period_end < (trainingDates(args)[0] ?? period_start) && isTrainingPlanRow(p));
+  // deno-lint-ignore no-explicit-any
+  const lastBefore: string | null = before.map((p: any) => p.period_end).sort().at(-1) ?? null;
+  const ownTurn = !partWindow && !weekWindow;
+  if (ownTurn && lastBefore && lastBefore >= period_start) period_start = addDaysISO(lastBefore, 1);
+  const follows = ownTurn && lastBefore === addDaysISO(period_start, -1);
+  if (ownTurn && lastBefore) {
+    // deno-lint-ignore no-explicit-any
+    const from: string = before.map((p: any) => p.period_start).sort()[0];
+    if ((trainingDates(args).at(-1) ?? period_start) > addDaysISO(from, MAX_PLAN_CHAIN_DAYS - 1)) {
+      return `Erro: no máximo duas semanas à frente, e já há treinos propostos de ${from} a ${lastBefore} por aceitar. ` +
+        `Diz ao atleta para decidir esses primeiro; as semanas a seguir combinam depois.`;
+    }
+  }
+  if (follows) {
+    delete args.plan_until;
+    isPart = true;
+    const weekEnd = [addDaysISO(period_start, MAX_PLAN_SPAN_DAYS - 1), trainingDates(args).at(-1) ?? ""].sort()[1];
+    if (period_end > weekEnd) period_end = weekEnd;
+    // deno-lint-ignore no-explicit-any
+    items = items.filter((i: any) => !(i?.training_type === "prova" && i?.planned_date > period_end));
   }
 
   // As provas agendadas no período (e até 2 dias depois — 3 com uma jornada
@@ -5038,7 +5075,7 @@ export async function runProposeTrainingPlan(
   {
     // deno-lint-ignore no-explicit-any
     const gym = rows.filter((r: any) => r.kind === "ginasio" && r.prescription);
-    const loaded = gym.length ? await loadPriorGym(sb, userId, period_start, partWindow ? { raceId } : null) : [];
+    const loaded = gym.length ? await loadPriorGym(sb, userId, period_start, partWindow || follows ? { raceId } : null) : [];
     // deno-lint-ignore no-explicit-any
     const prior = [...(gymRules?.priorGym ?? []), ...loaded].filter((it: any) =>
       it?.kind === "ginasio" && typeof it.planned_date === "string" && it.planned_date < period_start && strengthNames(it.prescription).length
@@ -5087,7 +5124,7 @@ export async function runProposeTrainingPlan(
   // do lote, B1): a continuação que voltasse a apontar para ele, ao aplicar a
   // cadeia, ficava como bloco próprio ao lado da parte 1 — dois blocos aceites
   // da mesma prova.
-  if (replace_active_plan === true && !partWindow) {
+  if (replace_active_plan === true && !partWindow && !follows) {
     /* O plano a substituir é o que se SOBREPÕE à proposta — de preferência
        o vinculado. trainingPlans[0] vinha de uma consulta sem ordem nem
        filtro: depois de um bloco novo a começar no futuro há dois planos de
@@ -5207,14 +5244,13 @@ export async function runProposeTrainingPlan(
   // supersedes_plan_id; uma proposta de só-refeições não bloqueia nem é
   // bloqueada por esta.
   //
-  // A exceção são as partes anteriores da mesma cadeia (chainParts), que ficam
-  // pendentes na BD («aceites provisoriamente») enquanto ela corre. Uma proposta
-  // que não é continuação recusa tudo, as partes incluídas.
+  // A exceção são as semanas anteriores (before, e chainParts numa continuação), que
+  // ficam pendentes na BD («aceites provisoriamente») enquanto a cadeia corre. Uma
+  // proposta que começa antes de elas acabarem recusa-as todas.
   // deno-lint-ignore no-explicit-any
-  const inThisChain = (p: any) => chainParts.some((c) => c.id === p.id);
+  const inThisChain = (p: any) => [...chainParts, ...before].some((c) => c.id === p.id);
   const stalePendingIds = (pendingPlans || [])
-    // deno-lint-ignore no-explicit-any
-    .filter((p: any) => (p.coach_plan_items || []).some((i: any) => i.kind === "corrida" || i.kind === "ginasio"))
+    .filter(isTrainingPlanRow)
     // deno-lint-ignore no-explicit-any
     .filter((p: any) => !inThisChain(p))
     // deno-lint-ignore no-explicit-any
@@ -6929,27 +6965,54 @@ export function isMealsOnlyPlan(plan: any): boolean {
   return Array.isArray(items) && items.length > 0 && items.every(isMealOnlyItem);
 }
 
-/** A proposta por decidir que vai no contexto, com os treinos por fazer. Havendo
- *  uma aceite a meio (halfAcceptedError), é essa: é a que trava as outras. */
+/** As semanas de um plano em partes por responder: as propostas de treino seguidas
+ *  da mesma prova (a regra da app, rebuildPlanChain). [] com menos de duas. */
 // deno-lint-ignore no-explicit-any
-export async function readProposal(sb: any, userId: string): Promise<{ items: any[]; halfAccepted: any | null }> {
+export function pendingChain(plans: any[]): any[] {
+  const sorted = plans.filter(isTrainingPlanRow).sort((a, b) => String(a.period_start).localeCompare(String(b.period_start)));
+  // deno-lint-ignore no-explicit-any
+  let chain: any[] = [];
+  for (const p of sorted) {
+    const prev = sorted.find((q) => (q.race_id ?? null) === (p.race_id ?? null) && q.period_end && addDaysISO(q.period_end, 1) === p.period_start);
+    if (prev) chain = [...(chain.at(-1) === prev ? chain : [prev]), p];
+  }
+  return chain;
+}
+
+/** A proposta por decidir que vai no contexto, com os treinos por fazer; num plano
+ *  em partes, as partes todas. Havendo uma aceite a meio (halfAcceptedError), é
+ *  essa: é a que trava as outras. */
+// deno-lint-ignore no-explicit-any
+export async function readProposal(sb: any, userId: string): Promise<{ items: any[]; halfAccepted: any | null; chain: any[] }> {
   const { data: plans } = await sb
     .from("coach_plans")
-    .select("id, period_start, period_end, accepted_at")
+    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind)")
     .eq("user_id", userId)
     .eq("status", "proposto");
   // deno-lint-ignore no-explicit-any
   const halfAccepted = (plans || []).find((p: any) => p.accepted_at) ?? null;
   const plan = halfAccepted ?? plans?.[0];
-  if (!plan) return { items: [], halfAccepted: null };
+  if (!plan) return { items: [], halfAccepted: null, chain: [] };
+  const chain = halfAccepted ? [] : pendingChain(plans);
   const { data: items } = await sb
     .from("coach_plan_items")
     .select("planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")
-    .eq("plan_id", plan.id)
+    .in("plan_id", chain.length ? chain.map((p) => p.id) : [plan.id])
     .eq("status", "pendente")
     .order("planned_date", { ascending: true })
-    .limit(20);
-  return { items: items || [], halfAccepted };
+    .limit(chain.length ? 40 : 20);
+  return { items: items || [], halfAccepted, chain };
+}
+
+/** O que ela precisa de saber para mudar um plano em partes sem perder a semana que ele já aceitou. */
+function pendingChainText(chain: { period_start: string; period_end: string; race_id?: string | null }[]): string {
+  const first = chain[0], last = chain[chain.length - 1];
+  const race = last.race_id ? `, race_id="${last.race_id}"` : "";
+  return `PLANO PROPOSTO EM PARTES (só entra no calendário quando ele aceitar a última): de ${first.period_start} a ${chain[chain.length - 2].period_end} ` +
+    `já está ACEITE PROVISORIAMENTE; de ${last.period_start} a ${last.period_end} está por decidir. ` +
+    `Se ele quiser mudar o que está por decidir, propõe essa semana inteira outra vez, também os dias que não mudam, com ` +
+    `period_start=${last.period_start}, period_end=${last.period_end}${race} e sem plan_until: a semana aceite fica, e ele aceita as duas juntas. ` +
+    `Se quiser mudar a que já aceitou, propõe-a inteira com plan_until=${last.period_end}: a seguinte refaz-se depois de ele a aceitar`;
 }
 
 export function buildPlanContext(
@@ -6975,6 +7038,8 @@ export function buildPlanContext(
   /* A proposta que ele começou a aceitar e ficou a meio (readProposal). Pode já
      não ter treinos por fazer: passaram para o plano, e falta apagá-la. */
   halfAccepted: { period_start?: string | null; period_end?: string | null } | null = null,
+  // As partes por responder de um plano em partes (readProposal).
+  chain: { period_start: string; period_end: string; race_id?: string | null }[] = [],
 ): string | null {
   const sections: string[] = [];
   const mealPlans = (activeMeta || []).filter(isMealsOnlyPlan);
@@ -7014,6 +7079,7 @@ export function buildPlanContext(
       ? `PLANO PROPOSTO, ACEITE A MEIO (de ${String(halfAccepted.period_start ?? "?").slice(0, 10)} a ${String(halfAccepted.period_end ?? "?").slice(0, 10)}): ` +
         `o atleta começou a aceitá-lo e a aceitação não chegou ao fim. Só pode acabar de o aceitar, aqui no Coach (tocar outra vez em aceitar); ` +
         `recusar já não dá. Até lá não podes propor outro plano: se ele pedir um, ou mudanças a este, diz-lhe isto primeiro, antes de qualquer pergunta sobre o plano`
+      : chain.length > 1 ? pendingChainText(chain)
       : `PLANO PROPOSTO (aguarda aceitação do atleta — não propões outro sem ele decidir)`;
     sections.push(lines.length ? `${head}:\n${lines.join("\n")}` : `${head}.`);
   }
@@ -9441,7 +9507,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // ── Treinos do plano ────────────────────────────────────────────────
     // Plano PROPOSTO: existe um plano com status='proposto' e os seus itens.
     // O atleta ainda não aceitou — não devemos propor outro por cima.
-    const { items: proposedItems, halfAccepted } = await readProposal(sb, userId);
+    const { items: proposedItems, halfAccepted, chain: proposedChain } = await readProposal(sb, userId);
 
     // Plano ACEITE em curso: microciclo que ainda tem dias futuros.
     // O modelo precisa de saber que existe para não propor outro sem sinal claro.
@@ -9507,7 +9573,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       console.warn("coach-chat: execução dos treinos do plano não lida —", e instanceof Error ? e.message : e);
     }
 
-    const planContext = buildPlanContext(proposedItems, activePlanItems, todayISO, boundPlan, everHadPlan, activePlans || [], recentExecution, halfAccepted);
+    const planContext = buildPlanContext(proposedItems, activePlanItems, todayISO, boundPlan, everHadPlan, activePlans || [], recentExecution, halfAccepted, proposedChain);
 
     // ── Bloco 7 — Hábitos alimentares reais + sugestões vs. registado ────
     // Uma janela mais larga do que a de 7 dias usada acima (nutritionSummary/
@@ -10585,11 +10651,13 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
               if (fresh?.active) planSeriesIntents = fresh.intentByRaceId;
               planSeriesIntentsStale = false;
             }
-            result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,
+            // Uma cópia: a proposta acerta o plan_until, e as partes do modelo não se mexem.
+            const planArgs = { ...(args || {}) };
+            result = await runProposeTrainingPlan(sb, userId, planArgs, planSeriesIntents, planContinuationIn, planGymRules,
               planGapAsked ? { from: planGapAsked.from, to: planGapAsked.to, raceId: planGapAsked.raceId } : null);
             planWasProposed = planWasProposed || result.startsWith("Plano criado");
             // A parte que falta (se falta): vai na resposta como plan_continuation.
-            if (result.startsWith("Plano criado")) planContinuationOut = nextPlanContinuation(args || {}, planContinuationIn);
+            if (result.startsWith("Plano criado")) planContinuationOut = nextPlanContinuation(planArgs, planContinuationIn);
           }
         } else if (name === "update_goals" || name === "update_nutrition_goals") {
           // "update_nutrition_goals" mantido por retrocompatibilidade com histórico de conversa.

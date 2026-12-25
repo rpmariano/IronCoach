@@ -100,11 +100,11 @@ const hasTraining = (planId, items) => (items || []).some((i) => i?.plan_id === 
  * TREINO (com itens corrida/ginasio: um plano só de refeições, que o
  * save_meal_suggestions também cria como proposto, nunca entra) com o mesmo
  * race_id (ou todas sem prova), de períodos seguidos (o period_start de uma é o
- * dia a seguir ao period_end da anterior) E ligadas por uma mensagem do modelo
- * com plan_continuation cujo `from` é o period_start da seguinte. Sem essa
- * ligação não há cadeia: duas propostas encostadas por acaso são propostas
- * normais. Uma só pendente conta se uma mensagem prometer a semana a seguir
- * (parte 1 de N, continuação por pedir).
+ * dia a seguir ao period_end da anterior). Não precisa da promessa de uma
+ * mensagem: o servidor só deixa ficar por responder, ao lado de uma proposta
+ * nova, as semanas que acabam antes dela (runProposeTrainingPlan, before). Uma só
+ * pendente conta se uma mensagem prometer a semana a seguir (parte 1 de N,
+ * continuação por pedir).
  *
  * O total são as partes que há, mais a prometida que ainda se possa pedir: a
  * continuação devolve-se com ela (desarmada, atada à última parte). Uma cadeia
@@ -114,9 +114,6 @@ const hasTraining = (planId, items) => (items || []).some((i) => i?.plan_id === 
  *   latestPlanId: string, continuation: null | object }}
  */
 export function rebuildPlanChain(plans, modelMessages = [], planItems = []) {
-  const conts = (modelMessages || []).map((m) => m?.plan_continuation).filter(validCont);
-  if (!conts.length) return null;
-  const starts = new Set(conts.map((c) => c.from));
   const pending = (plans || []).filter((p) => p?.status === 'proposto' && p.period_start && p.period_end && hasTraining(p.id, planItems));
   const groups = new Map();
   for (const p of pending) {
@@ -133,7 +130,7 @@ export function rebuildPlanChain(plans, modelMessages = [], planItems = []) {
     let run = [];
     for (const p of sorted) {
       const prev = run.at(-1);
-      const linked = prev && dayAfter(prev.period_end) === String(p.period_start).slice(0, 10) && starts.has(String(p.period_start).slice(0, 10));
+      const linked = prev && dayAfter(prev.period_end) === String(p.period_start).slice(0, 10);
       if (linked) run.push(p);
       else { if (run.length) consider(run); run = [p]; }
     }

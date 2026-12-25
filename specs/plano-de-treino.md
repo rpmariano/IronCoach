@@ -161,15 +161,21 @@ planos para a proposta aparecer no Início sem refrescar a página.
 treinos a fazer nem ajustam objetivos de nutrição. Só depois de `aceite`.
 
 **Um plano em partes aceita-se inteiro ou não se aceita** (2026-12-24: ele
-aceitou o plano todo e a primeira semana não ficou). Três regras:
+aceitou o plano todo e a primeira semana não ficou). Quatro regras:
 
 - Uma proposta que promete outra é uma parte, e grava o período da semana dela,
   peça ela o que pedir. A mesma função (`planPart`, coach-chat) decide as duas
   coisas.
 - O turno de uma parte nunca recusa as anteriores da mesma cadeia, e fica com a
   prova delas.
+- Escrever a meio não perde a semana já aceite: uma proposta nova só recusa as
+  pendentes que acabam no primeiro dia dela ou depois. A que acaba na véspera, da
+  mesma prova e ainda não passada, fica, e a nova é a última parte da cadeia. Na
+  app, a cadeia são as pendentes seguidas da mesma prova. Um plano novo desde o
+  início recusa tudo, e com duas semanas por aceitar não se propõe a terceira.
 - Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
-  aceitar não grava nada e a proposta fica por rever.
+  aceitar não grava nada e a proposta fica por rever. De cada semana conta só a
+  proposta mais recente.
 
 **Mudar alguns dias não mexe nos que vêm depois:** ao aceitar, substitui-se até
 ao último item que não é a prova. O dia da prova trata-se à parte, só esse dia:

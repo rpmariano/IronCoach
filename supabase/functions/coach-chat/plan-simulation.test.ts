@@ -957,5 +957,5 @@ Deno.test("PERCURSO L4: o handler lê os itens dos planos e o plano de cada dia,
   assert(src.includes('.select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at, coach_plan_items(kind, categories)")'));
   assert(src.includes('.select("plan_id, planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")\n        .in("plan_id", activePlanIds)'));
   assert(src.includes("(activePlans || []).some((p: any) => !isMealsOnlyPlan(p)),\n    );"));
-  assert(src.includes("await readProposal(sb, userId);") && src.includes("activePlans || [], recentExecution, halfAccepted);"));
+  assert(src.includes("await readProposal(sb, userId);") && src.includes("activePlans || [], recentExecution, halfAccepted, proposedChain);"));
 });

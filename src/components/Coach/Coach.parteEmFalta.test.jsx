@@ -64,11 +64,14 @@ function servidor(_nome, { body }) {
   const { message, plan_continuation: pedida } = JSON.parse(body);
   if (!message && !pedida) return Promise.resolve({ data: { skipped: 'targets_ok' }, error: null });
   if (message) base.tabelas.coach_messages.push({ id: `m${base.id += 1}`, user_id: 'u1', role: 'user', content: message, created_at: agora() });
-  const n = pedida ? pedida.part : /quero treino/i.test(message) ? 1 : 0;
+  // Uma troca escrita a meio: a segunda semana refeita, sem mexer na que ele já aceitou.
+  const troca = !!message && /trocar um dia/i.test(message);
+  const n = pedida ? pedida.part : troca ? 2 : /quero treino/i.test(message) ? 1 : 0;
   let promessa = null;
   if (n) {
     if (n === 1 || recusaAParte1) planos().filter((p) => p.status === 'proposto' && (n === 1 || p.period_end === PROVA)).forEach((p) => { p.status = 'recusado'; });
-    const id = `p${n}`;
+    if (troca) planos().filter((p) => p.status === 'proposto' && p.period_end >= inicio(2)).forEach((p) => { p.status = 'recusado'; });
+    const id = troca ? 'p2b' : `p${n}`;
     // O servidor de então gravava a parte 1 com o período até à prova.
     planos().push({ id, user_id: 'u1', status: 'proposto', race_id: 'r1', supersedes_plan_id: null, accepted_at: null, summary: `Semana ${n}`, period_start: inicio(n), period_end: n === 1 && recusaAParte1 ? PROVA : mais(inicio(n), 6), created_at: agora() });
     base.tabelas.coach_plan_items.push(...[1, 3].map((d) => ({ id: `${id}-${d}`, user_id: 'u1', plan_id: id, planned_date: mais(inicio(n), d), kind: 'corrida', status: 'pendente', training_type: 'continuo' })));
@@ -140,6 +143,35 @@ describe('Coach — a primeira semana nunca se perde sem se dizer', () => {
     expect(treinosAceites()).toEqual(['2026-12-20']);
     expect(planos().filter((p) => p.id !== 'bloco').map((p) => [p.id, p.status])).toEqual([['p1', 'recusado'], ...Array.from({ length: PARTES - 1 }, (_, i) => [`p${i + 2}`, 'proposto'])]);
     expect(ditas()).not.toContain('Aceitei o plano.');
+  }, 30000);
+
+  it.each([false, true])('aceita a 1, vê a 2 e escreve a pedir uma troca: ficam as duas semanas (sair e voltar: %s)', async (sair) => {
+    recusaAParte1 = false;
+    const ecra = abrir();
+    const escrever = async (texto) => {
+      const antes = base.tabelas.coach_messages.length;
+      fireEvent.change(screen.getByPlaceholderText('Escreve a tua pergunta...'), { target: { value: texto } });
+      fireEvent.keyDown(screen.getByPlaceholderText('Escreve a tua pergunta...'), { key: 'Enter' });
+      if (base.tabelas.coach_messages.length === antes) await act(async () => { fireEvent.click(screen.getByRole('button', { name: /enviar/i })); });
+      await espera(750);
+    };
+    await escrever('Quero treino no dia 26 e 27');
+    await aceitar();
+    await screen.findByRole('button', { name: 'Aceitar plano' }, { timeout: 5000 });
+    await escrever('Dá para trocar um dia desta semana?');
+    if (sair) {
+      ecra.unmount();
+      carregar();
+      abrir();
+      await espera(300);
+    }
+    for (let n = 0; n < 4 && planos().some((p) => p.status === 'proposto'); n += 1) {
+      const porRever = screen.queryByRole('button', { name: /Proposta de plano por rever/ });
+      if (!screen.queryByRole('button', { name: /^Aceitar/ }) && porRever) { fireEvent.click(porRever); await espera(750); }
+      await aceitar();
+    }
+    expect(treinosAceites()).toEqual(['2026-12-20', '2026-12-26', '2026-12-28', '2027-01-02', '2027-01-04']);
+    expect(ditas()).toContain('Aceitei o plano.');
   }, 30000);
 
   it('aceitar a semana da prova, de amanhã à véspera, junta-a ao bloco e o dia da prova fica', async () => {

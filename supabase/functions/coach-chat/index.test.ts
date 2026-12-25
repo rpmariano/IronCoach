@@ -5532,7 +5532,7 @@ Deno.test("handler: o bloco, as ferramentas e o turno do mapa só com inscriçã
   // A guarda do plano relê os papéis se uma ferramenta da competição gravou
   // neste pedido (revisão das correções da Fase 2).
   assertStringIncludes(src, "planSeriesIntentsStale = planSeriesIntentsStale || (cupToolOn && !result.startsWith(\"Erro\"));");
-  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,");
+  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, planArgs, planSeriesIntents, planContinuationIn, planGymRules,");
   assertStringIncludes(src, "      seriesBlock?.text ?? null,\n      planDoctrine,\n    );");
   // cup_updated só aparece quando é true — a resposta de quem não está inscrito fica igual.
   assertEquals(src.includes("cup_updated: cupWasUpdated"), false);
@@ -6335,7 +6335,7 @@ Deno.test("handler: plano partido — o pedido de continuação, o guião, a jan
   const parse = src.indexOf("let planContinuationIn = message ? null : parsePlanContinuation(body.plan_continuation);");
   assert(parse > 0 && parse < src.indexOf('return jsonResponse({ error: "Mensagem vazia" }, 400);'));
   assertStringIncludes(src, "planContinuationIn ? buildPlanContinuationTurn(planContinuationIn) : onboardingStartPrompt");
-  assertStringIncludes(src, "if (result.startsWith(\"Plano criado\")) planContinuationOut = nextPlanContinuation(args || {}, planContinuationIn);");
+  assertStringIncludes(src, "if (result.startsWith(\"Plano criado\")) planContinuationOut = nextPlanContinuation(planArgs, planContinuationIn);");
   // Nas três respostas com o plano: a normal, a da mensagem por gravar e a das escritas sem texto.
   assertEquals(src.split("...(planContinuationOut ? { plan_continuation: planContinuationOut } : {}),").length - 1, 3);
   const sys = sysCarol();
@@ -6579,7 +6579,7 @@ Deno.test("handler: plan_resume — a regra volta a correr no turno, no «Manda�
   assertStringIncludes(src, "const planResumeLaterAsked = chipText === PLAN_RESUME_LATER.toLowerCase() && await lastModelIsPlanResume(sb, userId);");
   assertStringIncludes(src, "|| targetsUpdateAsked || planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");
   assertStringIncludes(src, 'if (proactiveTrigger === "plan_resume" || (proactiveTrigger === "week_review" && turnPlanGap)) suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];');
-  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,");
+  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, planArgs, planSeriesIntents, planContinuationIn, planGymRules,");
   // O chip «Manda» sem retoma válida: só leitura, não é turno de plano, e ela diz que o plano já não está a meio.
   assertStringIncludes(src, "const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked && !planGapAsked;");
   assertStringIncludes(src, "|| planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");
