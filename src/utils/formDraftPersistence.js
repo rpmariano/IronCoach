@@ -186,7 +186,9 @@ export function cancelAllPendingFormDrafts() {
 }
 
 /** Remove o rascunho guardado — chamar ao gravar com sucesso ou ao descartar. */
-export function clearPersistedFormDraft(key) {
+/* `keepRequest`: o rascunho que ficou vazio apaga-se, mas o pedido fica (revisão de 2629a2da): a refeição já
+   enviada sem resposta, com a foto trocada, saía com outro client_request_id e podia ficar a dobrar. */
+export function clearPersistedFormDraft(key, { keepRequest = false } = {}) {
   if (!key) return;
   // Cancela um write de debounce ainda pendente para esta key ANTES de
   // limpar — senão ele pode disparar a seguir e "ressuscitar" o rascunho
@@ -201,7 +203,7 @@ export function clearPersistedFormDraft(key) {
   // (draftMediaPersistence.js) — vão juntas.
   clearDraftMedia(key);
   // E o pedido dele (o id e os resumos do reenvio, clientRequestId.js).
-  clearRequestState(key);
+  if (!keepRequest) clearRequestState(key);
   try {
     localStorage.removeItem(key);
   } catch (_) {

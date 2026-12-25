@@ -404,7 +404,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const teveFotosRef = useRef(false);
   useEffect(() => {
     if (photos.length) { teveFotosRef.current = true; return; }
-    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey); }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
   }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* Desde 2026-09-28 a hora vai no próprio pedido à analyze-meal, que a

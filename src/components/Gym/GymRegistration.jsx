@@ -437,7 +437,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const teveFotosRef = useRef(false);
   useEffect(() => {
     if (photos.length) { teveFotosRef.current = true; return; }
-    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey); }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
   }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB

@@ -131,3 +131,25 @@ it('o caminho contrário: com duas fotos, tirar uma deixa o rascunho', async () 
   unmount();
   expect(rascunho('refeicao-rascunho:nova')).not.toBeNull();
 });
+
+/* Revisão de 2629a2da (bloqueava): a refeição enviada sem resposta, com a foto tirada e outra junta, saía com outro
+   client_request_id e podia ficar a dobrar. O rascunho vazio apaga-se; o pedido fica. */
+it.each([
+  ['refeição', Meal, 'Foto da refeição 1', 'Remover foto 1', 'refeicao-rascunho:nova'],
+  ['ginásio', Gym, 'Print 1', 'Remover print 1', null],
+])('%s: tirar a única foto apaga o rascunho, mas não o pedido', async (_n, Comp, alt, remover, fim) => {
+  mem.clear();
+  const { unmount } = render(<T><Comp onClose={vi.fn()} /></T>);
+  await foto(alt);
+  await sleep(700);
+  const chave = fim ? Object.keys(localStorage).find((x) => x.endsWith(fim))
+    : Object.keys(localStorage).find((k) => /rascunho/.test(k) && !/:(scroll|pedido)$/.test(k) && 'date' in (JSON.parse(localStorage.getItem(k)) || {}));
+  expect(chave).toBeTruthy();
+  // O envio que ficou sem resposta: o pedido com o id e o resumo do que foi.
+  localStorage.setItem(`${chave}:pedido`, JSON.stringify({ id: 'req-1', sums: ['s1'], recordId: null }));
+  fireEvent.click(btn(remover));
+  await sleep(700);
+  expect(localStorage.getItem(chave)).toBeNull();
+  expect(JSON.parse(localStorage.getItem(`${chave}:pedido`))).toMatchObject({ id: 'req-1' });
+  unmount();
+});
