@@ -349,6 +349,18 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       }
       if (m.kind === 'prova' && !ecra.of) continue;
       if (!ecra.dist || (m.kind === 'treino' && !ecra.dur)) continue;
+      /* Um campo com problema (o ritmo de um print a 2:39 /km, mais rápido do que a app aceita): nada se envia, e a frase
+         desse campo está no ecrã (revisão da semente 976). O tempo mínimo sorteado fica como está, para o travão se ver. */
+      const comProblema = [...document.querySelectorAll('input[data-problem]')].filter((x) => x.getAttribute('data-problem'));
+      if (comProblema.length) {
+        const g1 = btn(/^(Guardar (corrida|resultado)|Tentar de novo)$/);
+        const n1 = envios.length; if (g1 && !g1.disabled) { fireEvent.click(g1); await T(60); }
+        if (envios.length > n1) return `guarda: enviou com um campo com problema (${comProblema[0].id}: ${comProblema[0].getAttribute('data-problem')})`;
+        const texto = document.body.textContent;
+        const semFrase = comProblema.find((x) => !texto.includes(x.getAttribute('data-problem')));
+        if (semFrase) return `guarda: ${semFrase.id} com problema, sem a frase no ecrã («${semFrase.getAttribute('data-problem')}»)`;
+        continue;
+      }
       const g = btn(/^(Guardar (corrida|resultado)|Tentar de novo)$/);
       if (!g) { if (m.fotos.length && !m.lida && !m.tentou) return null; return `guarda: sem botão (${[...document.querySelectorAll('button')].map((b) => b.textContent).filter((x) => /Guardar|Tentar/.test(x))}) lida ${m.lida}`; }
       /* À vista quando ele carrega. Um lido na secção fechada que o conta («1 dado lido do relógio») conta como visto:
