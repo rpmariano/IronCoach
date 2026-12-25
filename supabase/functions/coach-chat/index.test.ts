@@ -6342,6 +6342,8 @@ Deno.test("handler: plano partido — o pedido de continuação, o guião, a jan
   assertStringIncludes(sys, "PLANOS COM MAIS DE 7 DIAS");
   assertStringIncludes(sys, "Faço-te isto em partes, 7 dias de cada vez");
   assertStringIncludes(sys, "NO MÁXIMO DUAS SEMANAS À FRENTE");
+  assertStringIncludes(sys, "As duas semanas contam com os treinos já marcados");
+  assertStringIncludes(sys, "Mudar dias já marcados é sempre possível");
   assertStringIncludes(JSON.stringify(buildTools(allowedToolsFor("E"))), '"plan_until"');
 });
 

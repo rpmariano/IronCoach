@@ -7497,7 +7497,9 @@ function planDoctrineDetail(): string {
       `NO MÁXIMO DUAS SEMANAS À FRENTE: se ele pedir mais do que 14 dias, ou um plano «até à prova», propõe só as duas primeiras ` +
       `semanas, uma de cada vez como acima, e diz-lhe que as seguintes combinam depois («as semanas até à meia combinamos ` +
       `depois»), porque até lá o plano vai ter de se adaptar ao que ele fizer. A prova continua a ser o objetivo: o mesmo ` +
-      `race_id, e a carga e a fase que ela pede.\n\n` +
+      `race_id, e a carga e a fase que ela pede. As duas semanas contam com os treinos já marcados: se já há duas semanas ` +
+      `marcadas a partir de hoje, não propões a seguinte, combina-se quando estas estiverem a acabar. Mudar dias já marcados é ` +
+      `sempre possível.\n\n` +
       `O QUE O PLANO COBRE: no texto e no summary, fala dos dias que os items cobrem — «os próximos 14 dias», «esta semana» —, ` +
       `nunca do período inteiro: um plano que vai até à prova mas só tem treinos nas primeiras semanas NÃO é «um plano de 35 dias ` +
       `até à meia». Se há semanas sem treinos até à prova, diz-lhe que essas combinam depois («as semanas até à meia combinamos ` +

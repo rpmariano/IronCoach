@@ -192,6 +192,9 @@ de treino, uma de cada vez»). A regra está em `_shared/formulas/planResume.ts`
 - Um pedido de mais de 7 dias parte-se em duas partes de 7, no máximo. Com 15 ou
   60 dias pedidos, ou «até à prova», os treinos param no 14.º dia. A prova
   continua a ser o objetivo (`race_id`, fase, carga).
+- As duas semanas contam com os treinos já marcados: com duas marcadas, a
+  seguinte combina-se quando estas estiverem a acabar. Mudar dias já marcados é
+  sempre possível. Está no prompt da Carol, não é recusa do servidor.
 - Cada parte grava só o período da semana dela, e a segunda começa no dia a
   seguir ao `period_end` da primeira. Aceitar a segunda aplica as duas.
 - Uma cadeia antiga, que ia até à prova, acaba na parte à vista: a app não pede
