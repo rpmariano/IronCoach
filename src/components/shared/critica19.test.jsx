@@ -256,6 +256,37 @@ describe.each([
   });
 });
 
+/* Revisão de e0525e9c, 6: no Sheet, a faixa por cima da pega (o próprio painel) conta como pega, pela posição do toque. */
+describe('Sheet · a faixa por cima da pega', () => {
+  const toque = (alvo, type, ys) => fireEvent[type](alvo, { touches: ys.map((clientY) => ({ clientY })) });
+  const monteRolado = async (onClose) => {
+    const { Sheet } = await import('./Sheet');
+    monta(<Sheet title="Calculadora" onClose={onClose} testId="folha"><div style={{ height: 2000 }}>conteúdo</div></Sheet>);
+    const painel = screen.getByTestId('folha');
+    const corpo = painel.querySelector('.v2-sh-body');
+    corpo.getBoundingClientRect = () => ({ top: 120, bottom: 600, left: 0, right: 300, width: 300, height: 480 });
+    corpo.scrollTop = 300;
+    return painel;
+  };
+  const arrasta = (painel, y0) => {
+    toque(painel, 'touchStart', [y0]);
+    toque(painel, 'touchMove', [y0 + 80]);
+    toque(painel, 'touchMove', [y0 + 160]);
+    toque(painel, 'touchEnd', [y0 + 160]);
+  };
+  it('com o texto rolado, um toque no painel por cima do corpo arrasta e fecha', async () => {
+    const onClose = vi.fn();
+    arrasta(await monteRolado(onClose), 10);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 1500 });
+  });
+  it('o contrário: com o texto rolado, um toque no painel à altura do corpo não fecha', async () => {
+    const onClose = vi.fn();
+    arrasta(await monteRolado(onClose), 200);
+    await new Promise((r) => setTimeout(r, 450));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe('A2-7 · A3-5 · o cabeçalho do PremiumModal', () => {
   it('o título quebra em linhas e o grupo dele encolhe; o ✕ fica', async () => {
     const { default: PremiumModal } = await import('./PremiumModal');

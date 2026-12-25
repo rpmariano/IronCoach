@@ -223,7 +223,11 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
       const b = bodyRef.current;
       let aMeio = false;
       for (let n = e.target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) { aMeio = true; break; }
-      dragRef.current = { startY: e.touches[0].clientY, y: 0, active: !aMeio, fora: !!b && !b.contains(e.target) && e.target !== el };
+      /* A faixa por cima da pega conta como pega, pela posição do toque (revisão de e0525e9c, 6): o toque nasce no
+         próprio painel, e com o texto rolado não arrastava. */
+      const y = e.touches[0].clientY;
+      const acimaDoCorpo = !!b && y < b.getBoundingClientRect().top;
+      dragRef.current = { startY: y, y: 0, active: !aMeio, fora: !!b && ((!b.contains(e.target) && e.target !== el) || acimaDoCorpo) };
     };
     const move = (e) => {
       if (!dragRef.current.active) return;
