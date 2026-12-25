@@ -40,6 +40,16 @@ beforeEach(() => {
 afterEach(() => act(() => setDesignV2(false)));
 
 describe('Calendário — Design v2', () => {
+  /* Bloco C da 20.ª: o plano, o registo e «Registar neste dia» ficavam colados (0 px): a margin: 0 das listas v2
+     anulava o space-y. A lista do dia separa-os com gap, que nenhuma margem anula. */
+  it('a lista do dia separa os cartões com gap (e não com space-y)', () => {
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const lista = screen.getByTestId('calendar-day-list');
+    expect(lista).toHaveClass('flex', 'flex-col', 'gap-3');
+    expect(lista.className).not.toMatch(/space-y/);
+  });
+
   it('desligado: o Calendário de sempre', () => {
     renderCalendario();
     expect(screen.queryByTestId('calendar-v2')).toBeNull();

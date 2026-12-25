@@ -535,7 +535,9 @@ export default function Calendar({ header = null }) {
       )}
 
       {/* Selected Date Details */}
-      <div className="space-y-3">
+      {/* gap, e não space-y (bloco C da 20.ª): a margin: 0 das listas v2 anulava o space-y, e o plano, o registo e
+          «Registar neste dia» ficavam colados (0 px). */}
+      <div className="flex flex-col gap-3" data-testid="calendar-day-list">
         {/* Com um filtro ligado, o nome dele fica ao lado do dia — a lista
             está lá em baixo, longe dos botões do filtro, e um dia "vazio"
             tem de dizer porquê. Tocar tira o filtro. */}
@@ -648,7 +650,7 @@ export default function Calendar({ header = null }) {
         {/* Também num dia que já tem registos ou plano (19.ª crítica, P2: juntar o jantar de ontem
             obrigava a mudar a data à mão). O dia vazio tem o seu, acima. */}
         {v2 && !isRaceList && (hasRecords || planoDoDia.length > 0) && selectedDayStr <= hojeISO && (
-          <RegisterButton data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
+          <RegisterButton className="self-start" data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
         )}
       </div>
       

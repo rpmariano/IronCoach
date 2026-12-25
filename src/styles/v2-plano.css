@@ -53,7 +53,8 @@
 .v2-plano-reg { margin: 8px 0 4px; white-space: normal; }
 .v2-plano-act:hover { color: var(--v2-ink); }
 .v2-plano-act.is-carol { color: var(--coach); }
-.v2-plano-act.is-fix { color: var(--v2-acc); }
+/* O conserto parece uma ação (bloco C da 20.ª): era negrito igual aos títulos; sublinhado, como no Início. */
+.v2-plano-act.is-fix { color: var(--v2-acc); text-decoration: underline; text-underline-offset: 3px; }
 .v2-plano-act .v2-plano-meal-ic { color: var(--nutrition); }
 .v2-plano-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 
