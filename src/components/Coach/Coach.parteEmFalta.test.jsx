@@ -151,4 +151,22 @@ describe('Coach — a primeira semana nunca se perde sem se dizer', () => {
     expect(treinosAceites()).toEqual(['2026-12-20', '2027-02-06', PROVA]);
     expect(planos().filter((p) => p.status === 'aceite').map((p) => [p.id, p.period_end])).toEqual([['bloco', PROVA]]);
   });
+
+  // Uma proposta já gravada pelo servidor de antes: os treinos que muda, mais o item da prova.
+  it.each([
+    ['1 e 3/1, com 5 e 7/1 marcados', ['2027-01-01', '2027-01-03'], ['2026-12-25', '2027-01-01', '2027-01-03', '2027-01-05', '2027-01-07', PROVA], []],
+    ['25 e 27/12', ['2026-12-25', '2026-12-27'], ['2026-12-25', '2026-12-27', '2027-01-05', '2027-01-07', PROVA], []],
+    ['com uma secundária a 6/1', ['2026-12-25', '2026-12-31'], ['2026-12-25', '2026-12-31', '2027-01-04', '2027-01-06', '2027-01-07', PROVA], ['2027-01-06']],
+  ])('mudar só alguns dias não apaga os que vêm depois, e a prova fica uma vez: %s', async (_nome, muda, ficam, outras) => {
+    const item = (plan_id, d, training_type) => ({ id: `${plan_id}-${d}`, user_id: 'u1', plan_id, planned_date: d, kind: 'corrida', training_type, status: 'pendente' });
+    const provas = [...outras, PROVA];
+    const velhos = ficam.filter((d) => !provas.includes(d) && !(muda.includes(d) && d !== muda[0]));
+    base.tabelas.coach_plan_items.push(...velhos.map((d) => item('bloco', d, 'continuo')), ...provas.map((d) => item('bloco', d, 'prova')));
+    planos().push({ id: 'nova', user_id: 'u1', status: 'proposto', race_id: 'r1', supersedes_plan_id: null, accepted_at: null, summary: 'Muda', period_start: muda[0], period_end: PROVA, created_at: agora() });
+    base.tabelas.coach_plan_items.push(...muda.map((d) => item('nova', d, 'continuo')), ...provas.map((d) => item('nova', d, 'prova')));
+    carregar();
+    await act(async () => { await useAppStore.getState().respondToPlan('nova', true); });
+    expect(treinosAceites()).toEqual(['2026-12-20', ...ficam]);
+    expect(base.tabelas.coach_plan_items.filter((i) => i.plan_id === 'bloco' && i.id.startsWith('nova-')).length).toBe(muda.length + provas.length);
+  });
 });

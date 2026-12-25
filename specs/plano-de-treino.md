@@ -171,9 +171,11 @@ aceitou o plano todo e a primeira semana não ficou). Três regras:
 - Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
   aceitar não grava nada e a proposta fica por rever.
 
-**Uma semana só não mexe nas outras:** com treinos do mesmo bloco marcados
-depois dela, a proposta não leva o item da prova, porque ao aceitar apaga-se do
-bloco tudo até ao último item.
+**Mudar alguns dias não mexe nos que vêm depois:** ao aceitar, substitui-se até
+ao último item que não é a prova. O dia da prova trata-se à parte, só esse dia:
+não se repete nem se perde. Para a app publicada antes disto, que apaga até ao
+último item, o servidor tira o item da prova quando o bloco tem treinos entre o
+último dia proposto e ela.
 
 **No máximo duas semanas de treinos à frente, uma de cada vez** (pedido do Rui,
 2026-12-25: «o objetivo é a meia, mas no máximo deve de apresentar duas semanas

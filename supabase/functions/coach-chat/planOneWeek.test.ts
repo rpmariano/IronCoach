@@ -36,8 +36,26 @@ Deno.test("sem nada marcado depois da semana, ou com um bloco de outra prova: a 
   }
 });
 
-Deno.test("na semana da prova, a prova entra mesmo com o bloco marcado", async () => {
-  const sb = mundo(["2027-02-04"]);
+Deno.test("mudar 1 e 3/1 com 5 e 7/1 marcados: a prova sai da proposta, que a app antiga apagava-os; mudar até ao último dia, entra", async () => {
+  const dias = ["2026-12-31", "2027-01-01", "2027-01-03", "2027-01-05", "2027-01-07"];
+  const mudar = (...d: string[]) => ({ ...SEMANA, period_start: "2027-01-01", items: d.map(corrida) });
+  const sb = mundo(dias);
+  await runProposeTrainingPlan(sb, U, mudar("2027-01-01", "2027-01-03"));
+  assertEquals(novos(sb), ["2027-01-01 continuo", "2027-01-03 continuo"]);
+  const fim = mundo(dias);
+  await runProposeTrainingPlan(fim, U, mudar("2027-01-01", "2027-01-07"));
+  assertEquals(novos(fim).at(-1), `${RACE} prova`);
+});
+
+Deno.test("uma secundária pelo caminho: sai só a prova que tem treinos do bloco antes dela", async () => {
+  const sb = mundo(["2027-01-10"]);
+  sb.tables.race_events.push({ id: "r2", user_id: U, name: "10 km", date: "2027-01-06", status: "agendada", race_priority: "b", distance_km: 10 });
+  await runProposeTrainingPlan(sb, U, structuredClone(SEMANA));
+  assertEquals(novos(sb), ["2026-12-26 continuo", "2026-12-28 continuo", "2027-01-06 prova"]);
+});
+
+Deno.test("na semana da prova, a prova entra se não houver treinos do bloco antes dela", async () => {
+  const sb = mundo(["2027-02-01"]);
   const r = await runProposeTrainingPlan(sb, U, { ...SEMANA, period_start: "2027-02-01", items: [{ planned_date: "2027-02-02", kind: "corrida", training_type: "recuperacao", target_distance_km: 5 }] });
   assertStringIncludes(r, "Plano criado com 2 treino(s)");
   assertEquals(novos(sb).at(-1), `${RACE} prova`);

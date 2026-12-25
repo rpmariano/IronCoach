@@ -4973,26 +4973,26 @@ export async function runProposeTrainingPlan(
   }
   rows.sort((a, b) => a.planned_date.localeCompare(b.planned_date));
 
-  /* Uma semana de um plano com período até à prova leva o item da prova, e a app,
-     ao aceitar, apaga do bloco da mesma prova tudo até ao último item: pedir só
-     os treinos de 26 a 31/12 tirava-lhe os de janeiro. Com treinos marcados no
-     bloco depois desta semana, a prova lá longe não entra (o dia dela é o da
-     prova na mesma). Sem conseguir ler, também não. */
+  /* Uma proposta com período até à prova leva o item da prova, e a app publicada
+     antes de 2026-12-25, ao aceitar, apaga do bloco da mesma prova tudo até ao
+     último item: mudar 1 e 3/1 tirava-lhe os de 5 e 7/1. O item de uma prova sai se
+     o bloco tiver treinos entre o último dia proposto e ela (o dia dela é o da prova
+     na mesma). Sem conseguir ler, também sai. */
   {
-    const first = rows.find((r) => r.training_type !== "prova")?.planned_date;
-    const weekEnd = first ? addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1) : null;
-    const far = (r: { training_type: string | null; planned_date: string }) => r.training_type === "prova" && !!weekEnd && r.planned_date > weekEnd;
-    if (weekEnd && rows.some(far)) {
+    const lastDay = rows.filter((r) => r.training_type !== "prova").at(-1)?.planned_date;
+    const far = (r: { training_type: string | null; planned_date: string }) => r.training_type === "prova" && !!lastDay && r.planned_date > lastDay;
+    if (lastDay && rows.some(far)) {
       const { data: blocks, error: blocksErr } = await sb.from("coach_plans")
-        .select("id, race_id, coach_plan_items(kind, training_type, planned_date)")
+        .select("id, race_id, coach_plan_items(training_type, planned_date, status)")
         .eq("user_id", userId)
         .eq("status", "aceite")
-        .gte("period_end", weekEnd);
-      if (blocksErr) console.warn("plano: treinos depois desta semana não lidos:", blocksErr.message);
+        .gte("period_end", lastDay);
+      if (blocksErr) console.warn("plano: treinos depois desta proposta não lidos:", blocksErr.message);
       // deno-lint-ignore no-explicit-any
-      const later = !!blocksErr || (blocks || []).some((p: any) => (p.race_id ?? null) === raceId && (p.coach_plan_items || []).some((i: any) =>
-        (i.kind === "corrida" || i.kind === "ginasio") && i.training_type !== "prova" && i.planned_date > weekEnd));
-      if (later) rows.splice(0, rows.length, ...rows.filter((r) => !far(r)));
+      const later: string[] = (blocks || []).filter((p: any) => (p.race_id ?? null) === raceId).flatMap((p: any) => p.coach_plan_items || [])
+        // deno-lint-ignore no-explicit-any
+        .filter((i: any) => i.training_type !== "prova" && i.status === "pendente" && i.planned_date > lastDay).map((i: any) => i.planned_date);
+      rows.splice(0, rows.length, ...rows.filter((r) => !far(r) || (!blocksErr && !later.some((d) => d < r.planned_date))));
     }
   }
 

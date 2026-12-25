@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
 import { planChainHasGap } from '../utils/planContinuation';
+import { isRacePlanItem } from '../utils/homeModels';
 import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { absorbMeals, acceptMeals, carryMeals, dropKept } from './planMealsFlow';
@@ -1308,7 +1309,7 @@ export const useAppStore = create((set, get) => ({
     // Obter dados da proposta a aceitar
     const { data: newPlan, error: fetchErr } = await supabase
       .from('coach_plans')
-      .select('id, status, period_start, period_end, summary, supersedes_plan_id, race_id, accepted_at, coach_plan_items(id, kind, status, planned_date, categories, meal_suggestion, meal_macros, created_at)')
+      .select('id, status, period_start, period_end, summary, supersedes_plan_id, race_id, accepted_at, coach_plan_items(id, kind, training_type, status, planned_date, categories, meal_suggestion, meal_macros, created_at)')
       .eq('id', planId)
       .maybeSingle();
 
@@ -1593,15 +1594,23 @@ export const useAppStore = create((set, get) => ({
         //    O fim do que se substitui é o último dia com itens da proposta, não
         //    o period_end dela: com race_id o period_end é o dia da prova, e uma
         //    proposta de 7 dias levava consigo as semanas seguintes do bloco
-        //    (plano em partes / "plano ajustado"). O dia da prova só conta se a
-        //    proposta trouxer o item da prova. Sem itens datados, não se apaga nada.
+        //    (plano em partes / "plano ajustado"). O item da prova também não o
+        //    alarga: mudar 1 e 3/1 com a prova a 7/2 apagava os de 5 e 7/1. O dia dela
+        //    trata-se à parte, só esse dia. Sem itens datados, não se apaga nada.
         //    As refeições que uma aceitação falhada já lhe juntou também não contam.
-        const propostaDatas = (newPlan.coach_plan_items || []).filter((i) => !isMealOnlyItem(i))
+        const datasDe = (which) => (newPlan.coach_plan_items || []).filter((i) => !isMealOnlyItem(i) && which(i))
           .map((i) => (typeof i?.planned_date === 'string' ? i.planned_date.slice(0, 10) : null))
           .filter(Boolean).sort();
-        const ultimoDia = propostaDatas.length
+        const propostaDatas = datasDe((i) => !isRacePlanItem(i));
+        const ultimoTreino = propostaDatas.length
           ? (propostaDatas.at(-1) < newPlan.period_end ? propostaDatas.at(-1) : newPlan.period_end)
           : null;
+        const substitui = [
+          ...(ultimoTreino ? [[newPlan.period_start, ultimoTreino]] : []),
+          ...[...new Set(datasDe(isRacePlanItem))].filter((d) => d <= newPlan.period_end && !(ultimoTreino && d <= ultimoTreino)).map((d) => [d, d]),
+        ];
+        const ultimoDia = substitui.at(-1)?.[1] ?? null;
+        const substituido = (i) => substitui.some(([de, ate]) => i.planned_date.slice(0, 10) >= de && i.planned_date.slice(0, 10) <= ate);
         // Um a um, e não só pelo intervalo: um pedido atrasado apagava as refeições que outro já lá tinha posto.
         let velhos = [];
         if (ultimoDia) {
@@ -1609,15 +1618,16 @@ export const useAppStore = create((set, get) => ({
              e tipo, apareciam os dois: cancela-se o novo (como no bloco novo,
              pelo dia em que o treino foi FEITO). Antes de os itens mudarem de
              plano, enquanto ainda são da proposta. */
-          const { data: doIntervalo, error: feitosReadErr } = await supabase
+          const { data: ateAoFim, error: feitosReadErr } = await supabase
             .from('coach_plan_items')
             .select('id, planned_date, actual_date, kind, status')
             .eq('plan_id', targetPlanId)
             .gte('planned_date', newPlan.period_start)
             .lte('planned_date', ultimoDia);
           if (feitosReadErr) { console.error('Error reading the items of the plan:', feitosReadErr); return failed(); }
-          const feitos = (doIntervalo || []).filter((i) => i.status === 'concluido');
-          velhos = (doIntervalo || []).filter((i) => i.status !== 'concluido').map((i) => i.id);
+          const doIntervalo = (ateAoFim || []).filter(substituido);
+          const feitos = doIntervalo.filter((i) => i.status === 'concluido');
+          velhos = doIntervalo.filter((i) => i.status !== 'concluido').map((i) => i.id);
           const feitosPorDia = feitos.map((i) => ({ ...i, planned_date: i.actual_date || i.planned_date }));
           for (const { planned_date, kind } of doneItemKeys(feitosPorDia)) {
             const { error: dupErr } = await supabase
@@ -1657,8 +1667,10 @@ export const useAppStore = create((set, get) => ({
         // As refeições primeiro, e também sem nada a apagar: um dia já feito tem as dele.
         // `moved`: os que um bloco novo que falhou a meio já tinha passado para a proposta.
         const moved = (newPlan.coach_plan_items || []).filter((i) => i.status === 'concluido').map((i) => i.id);
-        const haltKeep = ultimoDia ? await keepMeals({ sources: [targetPlanId], from: newPlan.period_start, last: ultimoDia, moved }) : null;
-        if (haltKeep) return haltKeep;
+        for (const [from, last] of substitui) {
+          const haltKeep = await keepMeals({ sources: [targetPlanId], from, last, moved });
+          if (haltKeep) return haltKeep;
+        }
         if (velhos.length > 0) {
           const { error: delErr } = await keepingNewItems(supabase
             .from('coach_plan_items')

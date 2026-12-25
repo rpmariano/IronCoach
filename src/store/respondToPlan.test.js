@@ -243,15 +243,19 @@ describe('respondToPlan — a fusão só substitui até onde a proposta chega', 
     expect(apagaria.map((i) => i.planned_date)).toEqual([dia(2), dia(5)]);
   });
 
-  it('o dia da prova só entra no apagar se a proposta trouxer o item da prova', async () => {
+  it('o item da prova troca o do dia dela, e não alarga o que se apaga', async () => {
     db.plans['p-antigo'] = plano({ id: 'p-antigo', period_start: '2026-11-02', period_end: '2026-11-30', race_id: 'r1' });
-    db.items = [{ id: 'o1', plan_id: 'p-antigo', planned_date: dia(25), status: 'pendente', kind: 'corrida' }];
+    db.items = [
+      { id: 'o1', plan_id: 'p-antigo', planned_date: dia(23), status: 'pendente', kind: 'corrida' },
+      { id: 'o2', plan_id: 'p-antigo', planned_date: dia(25), status: 'pendente', kind: 'corrida' },
+      { id: 'o3', plan_id: 'p-antigo', planned_date: dia(30), status: 'pendente', kind: 'corrida', training_type: 'prova' },
+    ];
     db.plans['p-novo'] = plano({
       id: 'p-novo', period_start: '2026-11-23', period_end: '2026-11-30', race_id: 'r1', supersedes_plan_id: 'p-antigo',
       coach_plan_items: [{ kind: 'corrida', planned_date: dia(24) }, { kind: 'corrida', training_type: 'prova', planned_date: dia(30) }],
     });
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(true);
-    expect(limite(apagadosDe()[0])).toBe(dia(30));
+    expect(apagadosDe()[0].filters.find(([c, , op]) => c === 'id' && op === 'in')?.[1]).toEqual(['o1', 'o3']);
   });
 
   it('proposta sem itens datados: não se apaga nada', async () => {
