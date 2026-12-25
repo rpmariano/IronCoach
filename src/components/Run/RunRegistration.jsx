@@ -2365,6 +2365,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       failValidation(dateBlock());
       return;
     }
+    /* Com os prints lidos, a distância e o tempo que a leitura não trouxe, ou que se apagaram em «Confirma os números»,
+       faltam como à mão (21.ª crítica, P1): «Guardar corrida» gravava sem eles e só depois avisava. A mesma guarda
+       (missingCoreV2), com o erro e o foco no campo. Só com a leitura dos prints de agora feita: com ela falhada,
+       a Carol lê-os ao guardar. A editar, pede-se só o que a corrida já tinha (missingCoreV2). */
+    const leuOsPrints = !!readState && readState.count === runPhotos.length;
+    const coreMissing = v2 && leuOsPrints ? missingCoreV2() : null;
+    if (coreMissing) {
+      failValidation(coreMissing);
+      return;
+    }
     if (runKind === 'treino' && !runTrainingType) {
       failValidation('Escolhe o tipo de treino.');
       return;
