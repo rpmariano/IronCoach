@@ -65,6 +65,15 @@ describe('registo de corrida: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Revisão de e3847db8 (bloqueava): nunca se envia o que não se vê. Do Início, sem campos à vista, o «Guardar» não
+     envia os alvos do plano; o D+ do plano numa secção fechada abre-a. */
+  it.each([
+    ['do Início, sem tocar em nada', [{ t: 'guarda' }]],
+    ['do Início, juntar e tirar um print', [{ t: 'junta', c: {} }, { t: 'tira', i: 0 }, { t: 'guarda' }]],
+    ['do Início, ler um print com a distância e o tempo (o D+ do plano fica na secção fechada)', [{ t: 'junta', c: { dist: 15.2, dur: 5500 } }, { t: 'ler', ja: true }, { t: 'guarda' }]],
+  ])('%s: tudo o que vai no pedido está à vista', async (_n, seq) => {
+    expect(await corre(mocks, 'inicio', seq)).toBeNull();
+  });
   /* Revisão de 7674f3f8, 2 e 6: dois prints lidos tirados seguidos dão um só aviso, que repõe os dois e o que foi lido. */
   it('ler dois prints, tirar os dois, escrever a FC e «Anular»: voltam os prints e os lidos, e a FC escrita fica', async () => {
     const f = await corre(mocks, 'livre', [

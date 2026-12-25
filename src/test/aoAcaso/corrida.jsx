@@ -54,7 +54,14 @@ const nrm = (v) => String(v ?? '').replace(',', '.');
 export const ver = (f) => { const e = el(f); return e ? nrm(e.value) : null; };
 const fmtRead = (f, v) => (f === 'dur' || f === 'of' ? formatDuration(v) : String(v));
 const btn = (re) => screen.queryAllByRole('button', { name: re, hidden: true }).find((b) => !b.disabled) || null;
-const abre = () => { const b = btn(/^Preencher à mão$/); if (b) fireEvent.click(b); document.querySelectorAll('details').forEach((d) => { d.open = true; }); };
+/* Abre só o que o passo precisa, como ele faria (revisão de e3847db8): «Preencher à mão» se os campos não estão no ecrã,
+   e a secção fechada onde está o campo a escrever. Antes abria tudo a cada passo, e o passo do print e as secções
+   fechadas nunca se viam. */
+const abre = (f = null) => {
+  const b = btn(/^Preencher à mão$/); if (b) fireEvent.click(b);
+  const d = f && el(f)?.closest('details:not([open])'); if (d) d.open = true;
+};
+const aVista = (f) => { const x = el(f); return !!x && !x.closest('details:not([open])'); };
 
 /* op: { t: tipo, ... }. Devolve null se tudo certo, ou a primeira falha. O modelo (m) é escrito da regra. */
 export async function corre(mocks, cenario, ops, { log = null } = {}) {
@@ -75,7 +82,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   const completePlanItem = (id, o = {}) => { concluidos.push([id, o.source || null]); return Promise.resolve(true); };
   const base = { profile: { id: 'user-1' }, runs: [], shoes: [], raceEvents: [PR.A, PR.B], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }], coachPlanItems: [IT.A, IT.B, { id: 'itP', plan_id: 'p1', planned_date: HOJE, kind: 'corrida', training_type: 'prova', status: 'pendente', title: 'Prova' }], runRacePrefill: null, planItemPrefill: null, navGuard: null, completePlanItem, reopenPlanItem: () => Promise.resolve(true) };
   const monta = () => { useAppStore.setState({ ...base, ...prefill }); return render(<ToastProvider><RunRegistration onClose={() => {}} /></ToastProvider>); };
-  let r = monta(); await T(5); abre(); await T(0); abre();
+  let r = monta(); await T(5);
 
   const prova0 = cenario === 'hub' ? 'A' : null;
   const alvos0 = () => (cenario === 'inicio' ? { ...alvoPlano(IT.A) } : cenario === 'hub' ? { ...alvoProva(PR.A) } : { ...SEM });
@@ -97,7 +104,11 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   const visiveis = () => Object.keys(IDS).filter((f) => { if (f === 'tipo') return m.kind === 'treino'; if (f === 'of' || f === 'pos') return m.kind === 'prova'; return true; });
   const nParc = () => { let n = 0; while (document.getElementById(`rr-parcial-km-${n}`)) n += 1; return n; };
   const compara = (op) => {
-    abre();
+    // No passo do print, sem campos à vista: só se nada foi lido ou escrito (o que ele escreveu nunca se esconde).
+    if (!el('dist')) {
+      const esc = Object.keys(IDS).filter((f) => m.c[f].o === 'lido' || m.c[f].o === 'escrito');
+      return esc.length ? `${op}: campos escondidos com ${esc.map((f) => `${f} ${m.c[f].o}`).join(', ')}` : null;
+    }
     const np = nParc(); const esp = m.parc ? m.parc.n : 0;
     if (np !== esp) return `${op}: ${np} parciais no ecrã, pela regra ${esp}${m.parc ? ` (do print ${m.parc.p})` : ''}`;
     for (const f of visiveis()) {
@@ -111,7 +122,8 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
 
   for (const op of ops) {
     const nome = JSON.stringify(op);
-    abre();
+    if (op.t === 'escreve' || op.t === 'mesmo') abre(op.f);
+    else if (['plano', 'prova', 'treino', 'diploma'].includes(op.t)) abre();
     if (op.t === 'escreve' || op.t === 'mesmo') {
       const e = el(op.f); if (!e || !visiveis().includes(op.f)) continue;
       const alvo = op.t === 'mesmo' ? m.c[op.f].v : op.v;
@@ -221,18 +233,18 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
     if (op.t === 'recarrega') {
       if (!sujo) continue;
       await T(620); window.dispatchEvent(new Event('pagehide')); r.unmount(); m.leitura = null; pend = null; anula = null; desfaz = null;
-      r = monta(); await T(10); abre(); await T(0);
+      r = monta(); await T(10);
       if (fotosNoEcra() !== m.fotos.length) return `${nome}: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
       m.tentou = false;
     }
     if (op.t === 'novo') {
       const b = btn(/^Começar de novo$/); if (!b) continue;
-      await T(620); const antes = JSON.parse(JSON.stringify(m)); fireEvent.click(b); await T(15); abre(); m = novo(); pend = null; anula = null; desfaz = null;
+      await T(620); const antes = JSON.parse(JSON.stringify(m)); fireEvent.click(b); await T(15); m = novo(); pend = null; anula = null; desfaz = null;
       const c = compara('Começar de novo'); if (c) return c;
       if (fotosNoEcra()) return 'Começar de novo: ficaram prints';
       if (op.anula) {
         const a = btn(/^Anular$/); if (!a) return 'sem Anular';
-        fireEvent.click(a); await T(20); abre(); await T(0); m = antes; m.leitura = null; m.tentou = false; sujo = true;
+        fireEvent.click(a); await T(20); m = antes; m.leitura = null; m.tentou = false; sujo = true;
         if (fotosNoEcra() !== m.fotos.length) return `Anular: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
       }
     }
@@ -282,10 +294,23 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       if (m.leitura) continue;
       const c0 = compara('antes de guardar'); if (c0) return c0;
       const ecra = Object.fromEntries(visiveis().map((f) => [f, ver(f)]));
+      // Nunca se envia o que não se vê (revisão de e3847db8): sem campos à vista, o «Guardar» não envia.
+      if (!el('dist')) {
+        const g0 = btn(/^Guardar (corrida|resultado)$/);
+        if (g0 && !g0.disabled && !(m.fotos.length && !m.lida && !m.tentou)) {
+          const n0 = envios.length; fireEvent.click(g0); await T(60);
+          if (envios.length > n0) return `guarda: enviou sem campos à vista ${JSON.stringify(envios[n0].typed || {})}`;
+        }
+        continue;
+      }
       if (m.kind === 'prova' && !ecra.of) continue;
       if (!ecra.dist || (m.kind === 'treino' && !ecra.dur)) continue;
       const g = btn(/^(Guardar (corrida|resultado)|Tentar de novo)$/);
       if (!g) { if (m.fotos.length && !m.lida && !m.tentou) return null; return `guarda: sem botão (${[...document.querySelectorAll('button')].map((b) => b.textContent).filter((x) => /Guardar|Tentar/.test(x))}) lida ${m.lida}`; }
+      /* À vista quando ele carrega. Um lido na secção fechada que o conta («1 dado lido do relógio») conta como visto:
+         o desenho fecha-a por omissão e o resumo diz-o (P2a). Um alvo ali não (revisão de e3847db8, 3). */
+      const contado = (f) => m.c[f].o === 'lido' && /lidos? do relógio/.test(el(f)?.closest('details')?.querySelector('summary')?.textContent || '');
+      const vistos = Object.fromEntries(Object.keys(IDS).map((f) => [f, aVista(f) || contado(f)]));
       const n = envios.length; mocks.updates.length = 0; concluidos.length = 0; fireEvent.click(g); await T(60);
       const segue = btn(/Prosseguir sem estas métricas/); if (segue) { fireEvent.click(segue); await T(60); }
       const e = envios[n]; if (!e) return `guarda: não enviou (${[...document.querySelectorAll('[role=alert]')].map((x) => x.textContent.slice(0, 90))})`;
@@ -300,6 +325,12 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
         if (p && !m.fotos.some((x) => x.pid === p)) return `guarda: ${f} ${env} veio de um print que já saiu [${e.mode || (e.reviewed ? 'prints revistos' : 'prints por ler')}]`;
       }
       if (m.kind === 'treino' && e.training_type !== ecra.tipo) return `guarda: tipo ${e.training_type} em vez de ${ecra.tipo}`;
+      // Tudo o que vai no pedido está à vista: no ecrã e fora de uma secção fechada (o tipo de omissão não conta).
+      for (const [f, k] of Object.entries(RK)) {
+        const v = typed[k] ?? e[k] ?? null;
+        if (v === null || v === '' || f === 'hora' || (f === 'tipo' && v === 'continuo')) continue;
+        if (!vistos[f]) return `guarda: ${f} ${v} foi no pedido sem estar à vista`;
+      }
       const hr = mocks.updates.filter(([t, p]) => t === 'runs' && 'start_time' in p).at(-1);
       if ((hr ? String(hr[1].start_time || '').slice(0, 5) : '') !== (ecra.hora || '')) return `guarda: hora ${hr && hr[1].start_time} em vez de ${ecra.hora}`;
       // A conclusão do treino chega depois de gravada: espera por ela (até 600 ms).

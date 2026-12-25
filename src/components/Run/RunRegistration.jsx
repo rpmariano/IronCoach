@@ -689,6 +689,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [manualOpenV2, setManualOpenV2] = useState(false);
   // O passo 5 no v2: null = segue os dados (aberto se houver); depois, o que o atleta escolheu.
   const [step5OpenV2, setStep5OpenV2] = useState(null);
+  const [moreOpenV2, setMoreOpenV2] = useState(null);
   // O tipo e a data que o atleta escolheu à mão não se trocam pelo que a leitura trouxer.
   const dateTouchedRef = useRef(false);
   /* "Do plano": o treino de corrida que a Carol marcou para o dia, escolhido
@@ -3380,9 +3381,22 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* Com algum valor, lido ou escrito, os campos ficam à vista (revisão de 27eda745, 1), como no ginásio e na avaliação:
      juntar ou tirar um print e a releitura falhar voltava ao passo do print, e «Guardar corrida» enviava o que não se via. */
   // Só o que foi lido ou escrito: os alvos do plano e da prova não contam (abre-se no passo do print, como antes).
+  /* A hora, o tipo, as notas, o esforço, o nome e as sapatilhas contam também, lidos ou escritos (revisão de e3847db8,
+     2; bloqueava): só os números contavam, e o que ele escreveu nesses ia no pedido com os campos escondidos. A hora e
+     o tipo de omissão não contam, nem o nome de omissão, o do plano ou o da prova. */
+  const nomeDeOmissao = (n) => {
+    const s = String(n || '').trim();
+    return !s || isDefaultRunName(s) || isDefaultWalkName(s) || s === 'Prova' || s === initialRace?.name
+      || s === trazidoDaProvaRef.current.name || (planItem && s === planRunName(planItem))
+      || (completingPlanItemRef.current && s === planRunName(completingPlanItemRef.current));
+  };
+  const tipoContaV2 = ['lido', 'escrito'].includes(origemDe(origens, 'runTrainingType', runTrainingType))
+    && !(runTrainingType === TIPO_OMISSAO && !origens.runTrainingType);
   const temValoresV2 = Object.entries(liveForm.current).some(([k, v]) => (Array.isArray(v)
     ? v.some((x) => x && Object.values(x).some((y) => String(y ?? '').trim() !== ''))
-    : ['lido', 'escrito'].includes(origemDe(origens, k, v))));
+    : ['lido', 'escrito'].includes(origemDe(origens, k, v))))
+    || ['lido', 'escrito'].includes(origemDe(origens, 'runStartTime', runStartTime)) || tipoContaV2
+    || !!String(runNotes || '').trim() || runEffortRpe > 0 || !nomeDeOmissao(runName) || !!shoeId;
   const v2Stage = !v2 || !showToggle || manualOpenV2 || (!readOut && temValoresV2) ? 'full' : (readOut ? 'confirm' : 'shot');
   /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
      da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
@@ -3409,6 +3423,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      pelos campos (handleSaveCorrida, com o mesmo guard da distância e do tempo). No passo do print,
      abre o formulário para se ver o que falta. Com print, o mesmo «Guardar corrida»; na prova, «Guardar resultado». */
   const saveManualV2 = v2 && !runIdToEdit && !isRaceMode && !runPhotos.length;
+  /* Nunca se envia o que não se vê (revisão de e3847db8, 1; bloqueava): no passo do print, sem campos à vista, o
+     «Guardar» fica inativo, com o motivo de quando nada está preenchido. Do «Registar» do Início, um treino de 15 km
+     e 1:30:00 gravava 15 km e 5400 s sem se tocar em nada. Na prova sem print já estava inativo, com a frase dela. */
+  const shotBlockedV2 = v2Stage === 'shot' && !runIdToEdit && !(isRaceMode && !runPhotos.length);
   // O que falta (4.ª crítica, P2), dito por cima do botão, como nos outros registos (8.ª crítica, P2).
   const saveMissingLabelV2 = (() => {
     if (!saveManualV2) return null;
@@ -3428,9 +3446,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
      não ia dar; diz-se o que falta. Com print, gravar é a leitura, e pode trazer o que falta. */
-  const leaveMissingV2 = saveManualV2
-    ? (!runName.trim() ? `Para guardar, falta o nome da ${nomeReg}.` : missingCoreV2())
-    : null;
+  // O «Guardar e sair» também não envia o que não se vê (o mesmo caminho que o botão).
+  const leaveMissingV2 = shotBlockedV2 && !needsRead ? 'Para guardar, faltam a distância e o tempo.'
+    : saveManualV2
+      ? (!runName.trim() ? `Para guardar, falta o nome da ${nomeReg}.` : missingCoreV2())
+      : null;
   // As etiquetas do v2 (unidades por extenso, vírgula decimal); com o v2 desligado, as de sempre.
   const lbl = (v1Text, v2Text) => (v2 ? v2Text : v1Text);
 
@@ -3468,6 +3488,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     />
   ) : needsRead ? (
     <AwaitingReadAction label={saveLabel} />
+  ) : shotBlockedV2 && !isSubmitting ? (
+    <BlockedAction label={saveLabel} reason="Falta a distância e o tempo." testId="v2-runreg-save" />
   ) : saveManualV2 && saveMissingLabelV2 && !isSubmitting ? (
     <BlockedAction label={`Guardar ${nomeReg}`} reason={saveMissingLabelV2} testId="v2-runreg-save" />
   ) : saveManualV2 ? (
@@ -3925,10 +3947,18 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
   /* Design v2 (P2a): o resto do que o relógio dá, fechado por omissão (mesmo quando a leitura o
      encheu). O resumo diz quantos desses dados vieram do print. */
+  /* Abre se tiver um alvo do plano que vai no pedido (revisão de e3847db8, 3; bloqueava): o D+ do plano ia escondido
+     num «1 dado lido do relógio» fechado. Depois, abre e fecha como ele quiser. */
   const renderMoreV2 = (children) => {
     const n = countMoreReadV2(readOut);
+    const alvoDentro = origemDe(origens, 'elevationGain', elevationGain) === 'alvo';
     return (
-      <details className="v2-runreg-more" data-testid="v2-reg-more">
+      <details
+        className="v2-runreg-more"
+        data-testid="v2-reg-more"
+        open={moreOpenV2 ?? alvoDentro}
+        onToggle={(e) => setMoreOpenV2(e.currentTarget.open)}
+      >
         <summary>{n > 0 ? `${n} ${n === 1 ? 'dado lido' : 'dados lidos'} do relógio` : 'Mais dados do relógio'}</summary>
         <div className="v2-runreg-more-in">{children}</div>
       </details>
