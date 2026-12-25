@@ -2019,10 +2019,20 @@ export default function Coach() {
   // a Carol já disse o que vem e o atleta pode pedir "e a semana seguinte?".
   useEffect(() => {
     if (!pendingContinuation?.armed || coachLoading) return;
-    const { from, to, part, of, until } = pendingContinuation;
+    const { from, to, part, of, until, planId } = pendingContinuation;
     const sent = { from, to, part, of, ...(until ? { until } : null) };
     setPendingContinuation(null);
     continuationRunsRef.current += 1;
+    /* O turno acaba sem a parte seguinte, ou falha (revisão de cfd45c37): a continuação limpa-se antes de enviar, e a
+       parte 1 reabria com «Aceitar plano» quando a mensagem do store não trazia o plan_continuation; o 1.º toque dava
+       «Não consegui guardar a tua decisão…» sem escrever nada. Repõe-se desarmada, atada à mesma parte, nas três vias
+       (direta, por sondagem e a falhar): a promessa do envio só acaba depois de todas, e na direta depois do
+       queuePlanContinuation, que põe null no fim. Não se repõe se entretanto abriu outra proposta. */
+    const propostaAntes = lastProposedPlanIdRef.current;
+    const repor = () => {
+      if (lastProposedPlanIdRef.current !== propostaAntes) return;
+      setPendingContinuation((c) => c || { ...sent, planId, armed: false });
+    };
     const mandar = () => {
       inflightContinuationRef.current = sent;
       return sendCoachInitiatedPayload({
@@ -2031,7 +2041,7 @@ export default function Coach() {
         plan_continuation: sent,
         userData: profile || {},
         activeInsights: activeInsightsPayload(),
-      }, { again: () => mandar() }).finally(() => { inflightContinuationRef.current = null; });
+      }, { again: () => mandar() }).finally(() => { inflightContinuationRef.current = null; repor(); });
     };
     mandar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
