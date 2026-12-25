@@ -327,6 +327,11 @@ export default function Coach() {
     if (pending.length === 0) return null;
     const chain = continuationTurn ? planChainRef.current : null;
     const known = new Set((chain?.parts || []).map((p) => p.planId));
+    /* Num turno de continuação sem proposta nova fora da cadeia (a Carol não gravou a parte seguinte), não se abre a
+       folha nem se mexe na cadeia (revisão de 0500edbb, 14): recorrer a pending[0] reabria a parte 1 como «Parte 2 de 2
+       … ao aceitar, o plano todo fica guardado», e «Aceitar plano» gravava só a semana 1. A parte 1 fica por rever,
+       como quando a resposta vem direta; abri-la depois mostra «Parte 1 de 2» e volta a pedir a seguinte. */
+    if (chain && !pending.some((p) => !known.has(p.id))) return null;
     const plan = pending.find((p) => !known.has(p.id)) || pending[0];
     lastProposedPlanIdRef.current = plan.id;
     const next = validContinuation(continuation) ? continuation : null;
