@@ -219,6 +219,9 @@ export default function Coach() {
   const pendingGoalProposals = coachGoalProposals || [];
 
   const [activeProposalSheetPlan, setActiveProposalSheetPlan] = useState(null);
+  // A folha à vista agora, para quem espera (o toque durante a procura da cadeia).
+  const sheetPlanRef = useRef(null);
+  sheetPlanRef.current = activeProposalSheetPlan;
   /* Plano longo em partes: a resposta traz `plan_continuation: { from, to,
      part, of }` (a Carol avisou e propôs a 1.ª semana). Só pode haver uma
      proposta pendente — o servidor recusa a anterior quando grava outra —, por
@@ -1012,6 +1015,16 @@ export default function Coach() {
     return promised ? { ...promised, planId: plan.id, armed: false } : null;
   };
 
+  /* A parte seguinte da cadeia, quando já existe e está por responder (revisão de bc039036, 2): aceitar esta não a
+     aplica, abre a seguinte, como com uma continuação. Uma parte com o aceite a meio acaba-se com «Aceitar plano». */
+  const nextPartPlan = (plan, chain = planChainRef.current) => {
+    if (!plan || (plan.status === 'proposto' && plan.accepted_at)) return null;
+    const mine = chain?.parts.find((p) => p.planId === plan.id);
+    const next = mine && chain.parts.find((p) => p.part === mine.part + 1);
+    const nextPlan = next && (coachPlans || []).find((p) => p.id === next.planId);
+    return nextPlan && nextPlan.status === 'proposto' ? nextPlan : null;
+  };
+
   const handleRespond = async (planId, accept) => {
     // Plano longo em partes — tudo-ou-nada: aceitar uma parte que não é a última
     // NÃO aplica nada, arma o pedido da seguinte; na última, aplica-se a cadeia
@@ -1027,6 +1040,8 @@ export default function Coach() {
         setActiveProposalSheetPlan(null);
         return;
       }
+      const seguinte = accept && mine.part < chain.of ? nextPartPlan(findPlan(planId), chain) : null;
+      if (seguinte) { setActiveProposalSheetPlan(seguinte); return; }
       // Sem continuação possível, a parte é a última: aplica a cadeia que existe.
       const before = chain.applied || [];
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
@@ -1140,6 +1155,8 @@ export default function Coach() {
      uma parte sozinha. Os botões não ficam travados por ela (revisão de c7be6244: sem rede nunca se soltavam): um toque
      durante a procura mostra «A guardar…» e espera por ela, com prazo (CHAIN_LOOKUP_MS). `{ planId, promise }`. */
   const chainLookupRef = useRef(null);
+  // O plano de um toque à espera da procura (revisão de bc039036, 3): fechar a folha não a acaba.
+  const toqueEsperaRef = useRef(null);
   const respondBusyRef = useRef(null);
   /* A folha do plano lê do store se a resposta dela (ou, num plano em partes, a de qualquer parte) está a
      correr: «A guardar…» e os botões travados, mesmo depois de mudar de separador. */
@@ -1181,10 +1198,22 @@ export default function Coach() {
   const respondAfterLookup = async (planId, accept, partesVistas) => {
     const busca = chainLookupRef.current;
     if (busca && busca.planId === planId) {
-      await busca.promise;
-      const parts = planChainRef.current?.parts || [];
-      const partesAgora = parts.some((p) => p.planId === planId) ? parts.length : 1;
-      if (partesAgora !== partesVistas) return;
+      toqueEsperaRef.current = planId;
+      // Não passa para outra conta (revisão de bc039036, 4): com a conta trocada, nunca acaba.
+      try { await sameAccount(busca.promise); } finally { if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null; }
+    }
+    /* A comparação corre sempre (revisão de bc039036, 1): a cadeia pode ter chegado entre o redesenho e o toque, e o
+       botão de uma proposta não responde a duas partes. */
+    const parts = planChainRef.current?.parts || [];
+    const partesAgora = parts.some((p) => p.planId === planId) ? parts.length : 1;
+    if (partesAgora !== partesVistas) {
+      // Com a folha fechada a meio, volta a abrir na 1.ª parte, para ele ver as partes e tocar outra vez.
+      if (!sheetPlanRef.current && mountedRef.current) {
+        const primeira = [...parts].sort((a, b) => a.part - b.part)[0];
+        const plano = primeira && (useAppStore.getState().coachPlans || []).find((p) => p.id === primeira.planId);
+        if (plano) setActiveProposalSheetPlan(plano);
+      }
+      return;
     }
     await handleRespond(planId, accept);
   };
@@ -1562,6 +1591,7 @@ export default function Coach() {
     const prazo = setTimeout(() => { ctrl.abort(); acabar(); }, CHAIN_LOOKUP_MS);
     const busca = { planId: plan.id, promise: fim };
     chainLookupRef.current = busca;
+    busca.cancel = () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar(); if (chainLookupRef.current === busca) chainLookupRef.current = null; };
     (async () => {
       try {
         let q = supabase
@@ -1593,9 +1623,12 @@ export default function Coach() {
         if (chainLookupRef.current === busca) chainLookupRef.current = null;
       }
     })();
-    return () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar(); if (chainLookupRef.current === busca) chainLookupRef.current = null; };
+    /* Fechar a folha com um toque à espera não acaba a procura (revisão de bc039036, 3): vai até ao prazo e o toque
+       responde com o que ficou. Sair da Carol acaba-a (o efeito abaixo), como antes. */
+    return () => { if (toqueEsperaRef.current !== busca.planId || !mountedRef.current) busca.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
+  useEffect(() => () => { chainLookupRef.current?.cancel?.(); }, []);
 
   const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false } = {}) => {
     const waitingId = `waiting-${Date.now()}`;
@@ -2393,8 +2426,11 @@ export default function Coach() {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
             if (!mine || !activeProposalSheetPlan) return null;
             const c = mine.part < planChain.of ? continuationFor(activeProposalSheetPlan) : null;
-            const last = !c;
-            const days = c ? Math.round((Date.parse(`${c.to}T00:00:00Z`) - Date.parse(`${c.from}T00:00:00Z`)) / 86400000) + 1 : null;
+            // A parte seguinte já existente também a faz não ser a última (revisão de bc039036, 2).
+            const seguinte = !c && mine.part < planChain.of ? nextPartPlan(activeProposalSheetPlan, planChain) : null;
+            const last = !c && !seguinte;
+            const dias = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1;
+            const days = c ? dias(c.from, c.to) : seguinte?.period_start && seguinte?.period_end ? dias(seguinte.period_start, seguinte.period_end) : null;
             return { part: mine.part, of: planChain.of, last, nextDays: days, from: activeProposalSheetPlan.period_start, to: activeProposalSheetPlan.period_end };
           })()}
           goalProposal={activeGoalProposal}
