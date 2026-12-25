@@ -7,6 +7,7 @@ import { formatDuration, formatPace } from '../../utils/run';
 import { FUEL_LABEL, renderRacePlanFile, downloadFile, shareOrDownload, canShareFiles } from '../../utils/racePlanImage';
 import { clockText } from '../../utils/startTime';
 import { pacingRouteInput } from '../../utils/coursePacing';
+import { runRaceAction } from '../../utils/raceActions';
 
 /* O hub da prova no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js), antes da prova.
    Só a forma: o RaceHubView continua a calcular tudo (o momento, o plano, a previsão, o plano para
@@ -152,7 +153,8 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
       ) : (
         <div className="v2-plan-row">
           <p className="v2-sub" data-testid="race-pacing-start-time-missing">{moment === 'dia' ? 'A hora de partida está por marcar.' : 'Sem hora de partida: marca-a para eu planear a véspera.'}</p>
-          {onGoToEdit && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={onGoToEdit}>Marcar a hora</button>}
+          {/* Um só «Marcar a hora» no hub (revisão da 20.ª), com o destino do Início: os Detalhes, com o foco na hora. */}
+          {(onGoToEdit || race?.id) && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={() => (race?.id ? runRaceAction({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: race.id }) : onGoToEdit())}>Marcar a hora</button>}
         </div>
       )}
       {plan?.effortMode && (
@@ -386,7 +388,7 @@ export function doneSentence(breakdown) {
 
 export function RaceDoneV2({
   race, finalSeconds, runDistanceKm = null, breakdown, details, carolText, onEditRun, onRegister, onNext, onTalk,
-  markCompleted, extras, sections, sheets, framed = false,
+  markCompleted, extras, sections, sheets, framed = false, dateLine = null, meta = null,
 }) {
   const [aberto, setAberto] = useState(false);
   /* «Oficial» só quando o tempo é o da organização (details.official_time_seconds); sem ele é a
@@ -424,6 +426,8 @@ export function RaceDoneV2({
           {/* Um estado de cada vez (P2 da 2.ª crítica): «Concluída» só com o tempo, ou marcada à mão;
               por registar, o estado é o número grande, em baixo. */}
           {(finalSeconds > 0 || race?.status === 'concluida') && <p className="v2-sub" data-testid="race-done-v2-state">Concluída</p>}
+          {/* A linha do hub antes da prova (20.ª crítica, bloco C): só dizia «Concluída». */}
+          {dateLine && <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>{meta ? `, ${meta}` : ''}</p>}
         </header>
 
         {finalSeconds > 0 ? (

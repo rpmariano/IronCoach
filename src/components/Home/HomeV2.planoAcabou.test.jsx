@@ -90,6 +90,19 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     expect(hasCurrentAcceptedPlan([p], items, HOJE)).toBe(false);
   });
 
+  /* Revisão do bloco B (WeeklyPlanCard:93): um plano só de refeições caía no period_end e contava como plano
+     de treino em curso; o «Hoje» não dizia «Sem plano acordado». */
+  it('um plano só de refeições não é um plano de treino em curso', () => {
+    const refeicoes = { id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' };
+    const itens = [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }];
+    expect(planTrainingEnd(refeicoes, itens)).toBe('');
+    expect(hasCurrentAcceptedPlan([refeicoes], itens, HOJE)).toBe(false);
+    // As refeições continuam na janela do plano (a semana e O plano mostram-nas).
+    expect(computeAcceptedWindow([refeicoes], itens, HOJE)).toEqual({ start: HOJE, days: 7 });
+    // Sem itens nenhuns, como antes: vale o period_end.
+    expect(hasCurrentAcceptedPlan([refeicoes], [], HOJE)).toBe(true);
+  });
+
   it('os itens só de refeição não contam para o fim do plano', () => {
     const [p] = PLANO_ATE_A_PROVA.coachPlans;
     const refeicoes = [{ id: 'm', plan_id: 'p1', planned_date: '2026-12-20', kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }];
@@ -130,6 +143,49 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     });
     expect(noPlanCopy({ hadPlan: true, nextRace: { name: 'X', days: 1 } }).body).toMatch(/^Falta 1 dia para a prova/);
     expect(noPlanCopy({ hadPlan: true })).toMatchObject({ title: 'O último plano acabou' });
+  });
+});
+
+describe('Início v2 — um plano só de refeições (revisão do bloco B, WeeklyPlanCard:93)', () => {
+  it('o «Hoje» não o trata como plano de treino', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' }],
+      coachPlanItems: [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato', status: 'pendente' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.getByTestId('home-v2-no-plan-cta')).toBeInTheDocument();
+  });
+
+  /* Revisão da navegação, 2: a quem só aceitou planos de refeições, o «Hoje» dizia «O último plano acabou»
+     (nunca teve plano de treino), e a linha «O plano» saía do Início (o ecrã mostra as refeições). */
+  it('não diz «O último plano acabou», e a linha «O plano» fica', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' }],
+      coachPlanItems: [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato', status: 'pendente' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.queryByText('O último plano acabou')).toBeNull();
+    expect(screen.getByTestId('home-v2-plano')).toHaveTextContent('O plano');
+    // Sem treinos, o subtítulo não os promete: «Refeições sugeridas», como n'O plano.
+    expect(screen.getByTestId('home-v2-plano').querySelector('.v2-row-s')).toHaveTextContent('Refeições sugeridas');
+  });
+
+  it('o caminho contrário: com um plano de treino que acabou, diz «O último plano acabou»', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pv', status: 'aceite', period_start: '2026-11-23', period_end: '2026-11-29' }],
+      coachPlanItems: [{ id: 't1', plan_id: 'pv', planned_date: '2026-11-25', kind: 'corrida', training_type: 'continuo', status: 'concluido' }],
+      // Uma corrida já registada: sem registos, o Início é o do primeiro dia.
+      runs: [{ id: 'run-1', date: '2026-11-25', distance_km: 8, duration_seconds: 2880, kind: 'treino' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.getByText('O último plano acabou')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-plano')).toBeNull();
   });
 });
 

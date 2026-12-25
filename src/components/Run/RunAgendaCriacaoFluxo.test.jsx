@@ -39,6 +39,8 @@ function preencher() {
   fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
   fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
   fireEvent.change(screen.getByPlaceholderText('ex.: Lisboa'), { target: { value: 'Porto' } });
+  // A distância começa vazia (20.ª crítica, P2).
+  if (!document.getElementById('ra-distancia').value) fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '10' } });
   const nivel = screen.getAllByRole('combobox').find((s) => s.value === '');
   fireEvent.change(nivel, { target: { value: 'medio' } });
   fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:00:00' } });

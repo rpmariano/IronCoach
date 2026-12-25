@@ -179,6 +179,26 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
   });
 
+  // 20.ª crítica, P2: «2 400» dava «2 00»: a tecla que passa o texto de legível a ilegível perdia-se.
+  /* No browser, entre o ouvinte de captura e o de bolha do React, correm os microtasks, e o React desenha
+     o que ficou por desenhar. O jsdom não o faz (o dispatchEvent vem do próprio JS): aqui, um ouvinte no
+     campo, entre os dois, faz esse desenho com flushSync. */
+  it('escrever «2 400» tecla a tecla nas calorias não perde teclas', async () => {
+    const { flushSync } = await import('react-dom');
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(<Perfil />);
+    abrirMetas();
+    const campo = document.getElementById('perfil-calorias');
+    campo.addEventListener('input', () => flushSync(() => {}));
+    await user.clear(campo);
+    await user.type(campo, '2 400');
+    expect(campo).toHaveValue('2 400');
+    // E ao apagar: «2 4» é ilegível, «2 » volta a ler-se.
+    await user.type(campo, '{Backspace}{Backspace}{Backspace}1');
+    expect(campo).toHaveValue('2 1');
+  });
+
   it('deixa navegar sem alterações pendentes', () => {
     render(<Perfil />);
     abrirMetas();
@@ -187,6 +207,41 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
 
     expect(permitido).toBe(true);
     expect(useAppStore.getState().activeTab).toBe('ginasio');
+  });
+
+  // 20.ª crítica, P2: uma nota da Memória escrita e por guardar perdia-se ao ir para o Início.
+  it('uma nota da Memória por guardar trava a saída; «Guardar e sair» guarda-a e sai', async () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    let permitido;
+    act(() => { permitido = useAppStore.getState().setActiveTab('hub'); });
+    expect(permitido).toBe(false);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('hub'));
+    expect(addCoachNote).toHaveBeenCalledWith(expect.objectContaining({ note: 'Corro sempre de manhã' }));
+    expect(mocks.updates).toHaveLength(0);
+  });
+
+  it('a nota da Memória: «Sair sem guardar» sai sem a guardar; sem nada escrito, sai sem perguntar', () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    act(() => { useAppStore.getState().setActiveTab('hub'); });
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(useAppStore.getState().activeTab).toBe('hub');
+    expect(addCoachNote).not.toHaveBeenCalled();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    // Aberto mas vazio: não há nada a perder.
+    fireEvent.click(screen.getByTestId('cm-add'));
+    let permitido;
+    act(() => { permitido = useAppStore.getState().setActiveTab('hub'); });
+    expect(permitido).toBe(true);
   });
 
   it('sair sem gravar reverte os campos para os valores do perfil', () => {
@@ -933,5 +988,26 @@ describe('Perfil — interruptores da v1 lite', () => {
     expect(screen.getByRole('tab', { name: /Vitrina/ })).toBeInTheDocument();
     expect(screen.getByText(/Ver tutorial da app/)).toBeInTheDocument();
     expect(screen.getByText(/Lembretes de água/)).toBeInTheDocument();
+  });
+});
+
+// 20.ª crítica, P1 2: um desenho novo (escrever num campo) subia a página ao topo; só a troca de separador sobe.
+describe('Perfil — o scroll fica onde está', () => {
+  beforeEach(() => {
+    useAppStore.setState({ profile: PROFILE, session: { user: { email: 'atleta@ironhealth.app' } }, navGuard: null, activeTab: 'perfil' });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('escrever num campo não sobe ao topo; trocar de separador sobe (conquistas desligadas, o caso normal)', () => {
+    useAppStore.setState({ featureFlags: { ...(useAppStore.getState().featureFlags || {}), badges: false } });
+    render(<Perfil />);
+    const sobe = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    abrirMetas();
+    expect(sobe).toHaveBeenCalledTimes(1);
+    sobe.mockClear();
+    const calorias = screen.getByDisplayValue('2100');
+    fireEvent.change(calorias, { target: { value: '2200' } });
+    fireEvent.change(calorias, { target: { value: '2300' } });
+    expect(sobe).not.toHaveBeenCalled();
   });
 });

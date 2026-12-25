@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Award } from 'lucide-react';
 import { useEscapeClose } from '../shared/Sheet';
 import PfsScreenV2 from '../Perfil/PfsScreenV2';
 import '../../styles/v2-provas-folhas.css';
 import Warning, { WarningAction } from '../shared/Warning';
+import UnsavedChangesModal from '../shared/UnsavedChangesModal';
 import RaceMemoriesFields from './RaceMemoriesFields';
 import { useAppStore } from '../../store';
+import { useToast } from '../shared/ToastProvider';
 import { pickDiploma, pickMedal, pickPhotos, signRaceMemories, persistRaceMemories, MAX_RACE_PHOTOS } from '../../utils/raceMemories';
 import { applyDiplomaToRun } from '../../utils/diplomaReading';
 import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
@@ -34,6 +36,7 @@ import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
    oficial de chip e a classificação em runs.details, na hora. O diploma em
    si continua a guardar-se com "Guardar as memórias". */
 export default function RaceMemoriesSheet({ race, run = null, userId, onClose, onSaved, diplomaOnly = false }) {
+  const { showToast } = useToast();
   const [diploma, setDiploma] = useState(null);
   const [medal, setMedal] = useState(null);
   const [photos, setPhotos] = useState([]);
@@ -42,7 +45,28 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Sair com alterações pergunta, como nos registos (20.ª crítica, P1 8): a seta, o Escape e o «voltar».
+  const [askLeave, setAskLeave] = useState(false);
   const diplomaReading = useDiplomaReading();
+  /* A leitura do diploma fica à espera do «Guardar» (20.ª crítica, P1 8): aplicava-se logo à corrida, por
+     cima do que estava, e sair sem guardar deixava os números mudados e a corrida sem o diploma. */
+  const [pendingReading, setPendingReadingState] = useState(null);
+  const pendingReadingRef = useRef(null);
+  const setPendingReading = (r) => { pendingReadingRef.current = r; setPendingReadingState(r); };
+  /* Guardar a meio da leitura (revisão da 20.ª, ponto 1): o «Guardar» espera por ela, com o botão em
+     «A guardar…»; lendo, vai para a corrida; falhando, grava-se só o diploma. */
+  const readingPromiseRef = useRef(null);
+  /* Revisão do bloco A, 3: guardar enquanto a imagem do diploma era comprimida gravava diploma_path null e
+     fechava (a promessa só nascia depois de comprimir). Agora cada escolha (diploma, medalha, fotografias)
+     fica em `picksRef` desde o primeiro instante; o «Guardar» espera por todas e volta a correr já com
+     elas no estado. `diplomaSeqRef` ignora um diploma ultrapassado (outro, ou removido). */
+  const picksRef = useRef(new Set());
+  const diplomaSeqRef = useRef(0);
+  const trackPick = (p) => { picksRef.current.add(p); p.finally(() => picksRef.current.delete(p)); return p; };
+  const latestSaveRef = useRef(null);
+  // As memórias já gravadas, quando só falhou a leitura na corrida: repetir não as grava outra vez.
+  const memoriesSavedRef = useRef(false);
+  const mudou = () => { memoriesSavedRef.current = false; setDirty(true); };
 
   // O que já está guardado, com as URLs assinadas na hora (bucket privado).
   useEffect(() => {
@@ -60,75 +84,112 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [race?.id]);
 
-  const onDiplomaFile = async (file) => {
-    const { memory, error: err } = await pickDiploma(file);
-    setError(err);
-    if (memory) {
+  const onDiplomaFile = (file) => {
+    const seq = ++diplomaSeqRef.current;
+    return trackPick((async () => {
+      const { memory, error: err } = await pickDiploma(file);
+      if (seq !== diplomaSeqRef.current) return;
+      setError(err);
+      if (!memory) return;
       setDiploma(memory);
-      setDirty(true);
+      mudou();
       /* Só há onde aplicar com a corrida registada; um PDF não se lê. A
          leitura aplica-se SOZINHA: o diploma é o documento oficial da prova
          e ganha ao que foi escrito à mão (pedido do utilizador). */
+      setPendingReading(null);
       if (run?.id) {
-        const reading = await diplomaReading.ask(memory);
-        if (reading) await aplicarLeitura(reading);
+        const p = diplomaReading.ask(memory).then((reading) => {
+          if (readingPromiseRef.current !== p) return null;
+          readingPromiseRef.current = null;
+          if (reading) { setPendingReading(reading); diplomaReading.markApplied(); }
+          return reading;
+        });
+        readingPromiseRef.current = p;
+        await p;
+      } else {
+        readingPromiseRef.current = null;
       }
-    }
+    })());
   };
 
+  // Ao guardar: a leitura vai para a corrida depois do diploma (sem ele gravado, a corrida não muda);
+  // falhando, o diploma fica guardado e a leitura fica para repetir.
   const aplicarLeitura = async (reading) => {
-    if (!reading || !run?.id) return;
+    if (!reading || !run?.id) return true;
     diplomaReading.markApplying();
     try {
       const updated = await applyDiplomaToRun(run, reading);
       const store = useAppStore.getState();
       store.setRuns((store.runs || []).map((r) => (r.id === updated.id ? { ...r, details: updated.details } : r)));
       diplomaReading.markApplied();
+      return true;
     } catch (err) {
       console.warn('Leitura do diploma não aplicada à corrida', err);
       diplomaReading.failApply(err?.message ? `Não consegui guardar na corrida: ${err.message}` : 'Não consegui guardar na corrida. Tenta outra vez.');
+      return false;
     }
   };
-  const onMedalFile = async (file) => {
+  const onMedalFile = (file) => trackPick((async () => {
     const { memory, error: err } = await pickMedal(file);
     setError(err);
-    if (memory) { setMedal(memory); setDirty(true); }
-  };
-  const onPhotoFiles = async (files) => {
+    if (memory) { setMedal(memory); mudou(); }
+  })());
+  const onPhotoFiles = (files) => trackPick((async () => {
     const { added, error: err } = await pickPhotos(files, photos.length);
     setError(err);
     // Teto outra vez no estado: duas seleções seguidas contavam com o mesmo `length`.
-    if (added.length) { setPhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); setDirty(true); }
-  };
+    if (added.length) { setPhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); mudou(); }
+  })());
 
   const save = async () => {
     if (!race?.id || !userId) return;
     setSaving(true);
     setSaveFailed(false);
+    /* As escolhas a comprimir (e a leitura do diploma, que vem a seguir à compressão): espera por elas e volta
+       a correr com o estado de agora; o `diploma` deste render ainda era o de antes (revisão do bloco A, 3). */
+    if (picksRef.current.size || readingPromiseRef.current) {
+      await Promise.all([...picksRef.current, readingPromiseRef.current].filter(Boolean).map((x) => Promise.resolve(x).catch(() => {})));
+      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 0));
+      return latestSaveRef.current();
+    }
     try {
-      const patch = await persistRaceMemories({ userId, raceId: race.id, current: race, diploma, medal, photos });
-      if (onSaved) {
-        onSaved(patch);
-      } else {
-        const store = useAppStore.getState();
-        store.setRaceEvents((store.raceEvents || []).map(e => (e.id === race.id ? { ...e, ...patch } : e)));
+      if (!memoriesSavedRef.current) {
+        const patch = await persistRaceMemories({ userId, raceId: race.id, current: race, diploma, medal, photos });
+        memoriesSavedRef.current = true;
+        if (onSaved) {
+          onSaved(patch);
+        } else {
+          const store = useAppStore.getState();
+          store.setRaceEvents((store.raceEvents || []).map(e => (e.id === race.id ? { ...e, ...patch } : e)));
+        }
       }
+      if (!(await aplicarLeitura(pendingReadingRef.current))) { setAskLeave(false); return; }
+      setPendingReading(null);
+      /* Guardar confirma (20.ª crítica, P2): o ecrã fechava sem uma palavra. Aprovado pelo Rui (2026-12-24): «Diploma guardado.»
+         e «Memórias guardadas.». */
+      // Sem diploma (tirou-o), não há diploma guardado: «Memórias guardadas.» (revisão do bloco B, pequenos).
+      showToast(diplomaOnly && diploma ? 'Diploma guardado.' : 'Memórias guardadas.', { haptic: 'success' });
       onClose?.();
     } catch (err) {
       console.error('Falha a guardar as memórias da prova', err);
       // Uma recusa do bucket (tamanho, tipo) diz-se como é, e não se oferece repetir.
       setSaveFailed(err?.noRetry ? { text: err.message, final: true } : true);
+      setAskLeave(false);
     } finally {
       setSaving(false);
     }
   };
+
+  latestSaveRef.current = save;
 
   // Esc fecha, como fechava a persiana — pela mesma pilha do Sheet.jsx
   // (useEscapeClose), não um listener à parte: nada empilha por baixo
   // deste ecrã hoje, mas se algum dia empilhar, o mecanismo já está certo
   // (achado 2026-09-15 na revisão pré-push da promoção de um ecrã irmão a
   // ecrã inteiro — um listener próprio não sabe o que está por baixo dele).
-  useEscapeClose(onClose);
+  const pedirSaida = () => { if (dirty && !saving) setAskLeave(true); else if (!saving) onClose?.(); };
+  useEscapeClose(pedirSaida);
 
   const nome = race?.name || 'A prova';
   return (
@@ -136,8 +197,17 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       title={<><span className="v2-pvf-kick">{diplomaOnly ? 'Diploma' : 'Memórias'}</span>{nome}</>}
       ariaLabel={`Memórias: ${race?.name || 'a prova'}`}
       backLabel="Fechar"
-      onBack={onClose}
+      onBack={pedirSaida}
       testId="race-memories-sheet"
+      after={(
+        <UnsavedChangesModal
+          isOpen={askLeave}
+          isSaving={saving}
+          onSaveAndLeave={save}
+          onDiscardAndLeave={() => { setAskLeave(false); onClose?.(); }}
+          onCancel={() => setAskLeave(false)}
+        />
+      )}
     >
       <p className="v2-pvf-lead">
         {diplomaOnly ? 'O diploma da prova: eu leio-o e o tempo e a classificação ficam na corrida. Podes juntar agora ou voltar cá quando chegar.' : 'O diploma, a medalha e as fotografias do dia. Podes juntar agora ou voltar cá quando chegarem.'}
@@ -153,16 +223,18 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
             onDiplomaFile={onDiplomaFile}
             onMedalFile={onMedalFile}
             onPhotoFiles={onPhotoFiles}
-            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); setDirty(true); }}
-            onRemoveMedal={() => { setMedal(null); setDirty(true); }}
-            onRemovePhoto={(i) => { setPhotos(prev => prev.filter((_, idx) => idx !== i)); setDirty(true); }}
+            onRemoveDiploma={() => { diplomaSeqRef.current += 1; setDiploma(null); diplomaReading.clear(); readingPromiseRef.current = null; setPendingReading(null); mudou(); }}
+            onRemoveMedal={() => { setMedal(null); mudou(); }}
+            onRemovePhoto={(i) => { setPhotos(prev => prev.filter((_, idx) => idx !== i)); mudou(); }}
             error={error}
             afterDiploma={(
               <DiplomaReadingCard
                 state={diplomaReading.state}
-                appliedLabel="Aplicado à corrida"
-                appliedHint="O que o diploma diz ficou na corrida, por cima do que estava. Guarda as memórias para ficares com o diploma."
-                manualHint="Podes acrescentar à mão em «Editar a corrida»."
+                appliedLabel={pendingReading ? 'Lido no diploma' : 'Aplicado à corrida'}
+                appliedHint={pendingReading
+                  ? `Fica na corrida, por cima do que estava, quando guardares ${diplomaOnly ? 'o diploma' : 'as memórias'}.`
+                  : 'O que o diploma diz ficou na corrida, por cima do que estava.'}
+                manualHint="Podes acrescentar à mão em «Editar o registo»."
               />
             )}
           />

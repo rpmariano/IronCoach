@@ -157,3 +157,53 @@ describe('a calculadora, 19.ª crítica', () => {
     expect(screen.getByText('escrito por ti')).toBeInTheDocument();
   });
 });
+
+/* Bloco C, formatos: o ritmo lê-se como nos outros campos de ritmo (parsePaceToSeconds). «4m15» e «4:15 /km»
+   não se liam (o leitor de durações), e «415» eram 415 minutos. */
+describe('PaceCalculatorSheet — o ritmo lê-se como nos outros campos', () => {
+  it.each(['4m15', '4:15 /km', "4'15\""])('«%s» em 10 km são 42:30', (escrito) => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: escrito } });
+    fireEvent.blur(ritmo());
+    expect(tempo()).toHaveValue('42:30');
+    expect(screen.queryByTestId('pace-problema')).toBeNull();
+  });
+
+  it('o caminho contrário: «5:99» continua a não ser um ritmo', () => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: '5:99' } });
+    fireEvent.blur(ritmo());
+    expect(screen.getByTestId('pace-problema')).toHaveTextContent('5:99 não é um tempo');
+  });
+});
+
+/* Revisão da ligação ao plano, 4 e 5: «4.5» e «4:5» não se leem (4:05, 4:30 ou 4:50?), «4» é 4:00, e «4:15 /km»
+   escrito tecla a tecla lê-se como colado (a máscara tirava o espaço e a barra e ficava «4:15km»). */
+describe('PaceCalculatorSheet — o ritmo que não se sabe ler, e tecla a tecla', () => {
+  const teclas = (campo, texto) => { for (const c of texto) fireEvent.change(campo, { target: { value: campo.value + c } }); };
+  it('«4:15 /km» tecla a tecla em 10 km são 42:30, como colado', () => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: '' } });
+    teclas(ritmo(), '415 /km');
+    expect(ritmo()).toHaveValue('4:15 /km');
+    fireEvent.blur(ritmo());
+    expect(tempo()).toHaveValue('42:30');
+    expect(screen.queryByTestId('pace-problema')).toBeNull();
+  });
+  it.each(['4.5', '4:5'])('«%s» não se lê: diz como escrever e não faz a conta', (escrito) => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: escrito } });
+    expect(ritmo()).toHaveValue(escrito);
+    fireEvent.blur(ritmo());
+    expect(ritmo()).toHaveAccessibleDescription('Escreve o ritmo em minutos e segundos, por exemplo 4:15.');
+    expect(tempo()).toHaveValue('');
+  });
+  it('o contrário: «4» é 4:00, e em 10 km são 40:00', () => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: '4' } });
+    expect(ritmo()).toHaveValue('4');
+    fireEvent.blur(ritmo());
+    expect(ritmo()).toHaveValue('4:00');
+    expect(tempo()).toHaveValue('40:00');
+  });
+});

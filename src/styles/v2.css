@@ -226,6 +226,8 @@ html.design-v2 [data-testid="bottom-nav"] > button[aria-expanded] {
 html.design-v2 [data-testid="bottom-nav"] > button.fab-open { background: var(--v2-rule) !important; color: var(--v2-ink) !important; }
 
 /* O CreatedRecordModal no v2 (montado em vários ecrãs, por isso aqui). Só existe com o v2 ligado. */
+.v2-crm-title { display: inline-flex; align-items: center; gap: 10px; }
+.v2-crm-title svg { flex: none; color: var(--ok); }
 .v2-crm-ok { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px var(--v2-font); color: var(--ok); }
 .v2-crm-note { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-carol); font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 .v2-crm-delete { color: var(--danger) !important; }
@@ -270,6 +272,9 @@ html.design-v2 [data-testid="action-bar"] { --mod-prova: var(--v2-ink); backgrou
 .v2-notice-t { font-size: 15px; font-weight: 700; line-height: 1.3; }
 .v2-modal.is-dialog { border-radius: var(--v2-radius); }
 .v2-modal.is-sheet { border-radius: var(--v2-radius) var(--v2-radius) 0 0; }
+/* A área segura do telemóvel, como nas outras folhas (v2-sh-sheet): no fundo da folha, ou no rodapé fixo quando o há. */
+.v2-modal.v2-pm-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.v2-pm-foot { border-top: 1px solid var(--v2-rule); background: var(--v2-panel); padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); }
 .v2-modal .data-form { background: var(--v2-panel) !important; }
 .v2-btn-danger { background: var(--danger); color: var(--danger-ink); }
 .v2-btn-danger:hover { background: color-mix(in srgb, var(--danger) 88%, var(--v2-ink)); }
@@ -666,4 +671,3 @@ html.design-v2 .v2-cena-escura {
   --carol-ring: rgba(34, 211, 238, .55);
 }
 /* O «+1» de um segundo treino no dia (19.ª crítica): pequeno, para caber na coluna. */
-.v2-week-more { font-size: 0.85em; font-weight: 700; }

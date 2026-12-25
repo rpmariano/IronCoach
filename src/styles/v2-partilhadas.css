@@ -15,6 +15,10 @@
   padding: 12px 18px calc(26px + env(safe-area-inset-bottom, 0px));
   font-family: var(--v2-font);
 }
+/* O corpo com scroll corta o que lhe sai da caixa: um botão ou um campo encostado à direita perdia o contorno
+   do foco (revisão do «Como se faz», 7: o «Escrever» e o campo do objetivo). 4 px de folga de cada lado,
+   devolvidos pela margem: o conteúdo fica onde estava. */
+.v2-sh-body { margin-inline: -4px; padding-inline: 4px; }
 .v2-sh-handle { display: block; width: 44px; height: 4px; border-radius: 2px; background: var(--text-4); }
 .v2-sh-head { border-bottom: 1px solid var(--v2-rule); }
 .v2-sh-eyebrow { font-size: 12px; font-weight: 700; line-height: 1.3; }
@@ -188,3 +192,5 @@
 .v2-sh-empty-text { margin: 9px 0 0; max-width: 260px; font-size: var(--text-sm); line-height: 1.55; color: var(--v2-ink2); }
 .v2-sh-empty-action { margin-top: 16px; width: auto; padding: 0 18px; }
 .v2-sh-empty-plot { position: absolute; inset: 0; border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius); }
+/* O rodapé fixo de uma persiana (`footer`), fora do corpo com scroll. */
+.v2-sh-foot { border-top: 1px solid var(--v2-rule); margin: 12px -18px 0; padding: 12px 18px 0; }

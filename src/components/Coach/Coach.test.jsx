@@ -7,6 +7,13 @@ import { ToastProvider } from '../shared/ToastProvider';
 import { readRaceBalanceCache } from '../../utils/coachProactive';
 import { stopStrayRequests } from '../../test/noStrayRequests';
 import Coach, { LOAD_TOPIC_UNAVAILABLE_TEXT, COACH_ASYNC_FALLBACK_TEXT, COACH_EMPTY_REPLY_TEXT, COACH_IMMEDIATE_FAILURE_TEXT, COACH_INITIATED_FALLBACK_TEXT, COACH_INITIATED_NETWORK_TEXT, COACH_INITIATED_LATER_TEXT } from './Coach';
+
+/* O Coach responde pela answerPlan ({ ok, reason, already?, shared? }) quando o store a tem (revisão do bloco B,
+   folha da proposta, 1). Com o store da dev-back ela existe sempre, e um mock só da respondToPlan deixava a
+   verdadeira a responder: aqui a answerPlan passa pela respondToPlan do teste, com a forma dela. */
+const answerPlanDoTeste = (planId, accept) => Promise.resolve(useAppStore.getState().respondToPlan(planId, accept))
+  .then((ok) => ({ ok: !!ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' }));
+beforeEach(() => { useAppStore.setState({ answerPlan: answerPlanDoTeste, planAnswering: {} }); });
 // A região viva (só para o leitor de ecrã) repete a última mensagem: estes testes leem a conversa.
 configure({ defaultIgnore: 'script, style, [role="log"] *' });
 
@@ -2316,6 +2323,10 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
   beforeEach(() => {
     invokeEdgeFunctionWithTimeout.mockReset();
     supabase.from.mockReset();
+    /* A procura da cadeia na base acaba sem nada (regra única, revisão de 3c267d8b): sem saber que partes há, o toque
+       não responde. Antes, a procura rebentava aqui e respondia-se à parte à vista. */
+    const vazia = { select: () => vazia, eq: () => vazia, not: () => vazia, order: () => vazia, limit: () => Promise.resolve({ data: [], error: null }) };
+    supabase.from.mockImplementation((table) => (table === 'coach_messages' ? vazia : undefined));
     window.localStorage.clear();
     pendentes = [PLAN(1)];
     respondToPlan = vi.fn().mockResolvedValue(true);
@@ -2405,6 +2416,64 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
     expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]);
   }, 30000);
+
+  /* Revisão do bloco B, folha da proposta, 2 e 5. */
+  it('a parte 1 já recusada noutro aparelho sai da cadeia, e a seguinte pode ser aceite', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    const answerPlan = vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: false, reason: 'recusada' } : { ok: true, reason: 'aceite' }));
+    useAppStore.setState({ answerPlan });
+    await clicar('Aceitar plano');
+    expect(await screen.findByText('Esta proposta já não está ativa.')).toBeInTheDocument();
+    await clicar('Aceitar plano');
+    // Cada resposta leva as partes da folha (revisão de 917c1758): a 1.ª com as duas; a seguinte só com a que falta.
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', true, { partes: ['p1', 'p2'] }], ['p2', true, { partes: ['p2'] }]]));
+    await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
+  });
+
+  /* O espelho, ao recusar: a parte 1 já aceite noutro aparelho sai da cadeia, e a 2.ª fica por rever (fechava). */
+  it('recusar com a parte 1 já aceite noutro aparelho: a 1.ª sai da cadeia, e a 2.ª pode ser recusada', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    const answerPlan = vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: false, reason: 'aceite' } : { ok: true, reason: 'recusada' }));
+    useAppStore.setState({ answerPlan });
+    await clicar('Recusar todas as partes');
+    expect(await screen.findByText('Este plano já estava aceite.')).toBeInTheDocument();
+    await clicar('Recusar todas as partes');
+    // Cada resposta leva as partes da folha (revisão de 917c1758): a 1.ª com as duas; a seguinte só com a que falta.
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', false, { partes: ['p1', 'p2'] }], ['p2', false, { partes: ['p2'] }]]));
+  });
+
+  it('todas as partes já aceites noutro aparelho: «Este plano já estava aceite.», sem mensagem nova à Carol', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    useAppStore.setState({ answerPlan: vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true }) });
+    await clicar('Aceitar plano');
+    expect(await screen.findByText('Este plano já estava aceite.')).toBeInTheDocument();
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(bodies().some((b) => b.message === 'Aceitei o plano.')).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Plano aceite' })).toBeNull();
+  });
+
+  it('o caminho contrário: só uma parte já estava aceite, a outra aceita-se agora: «Aceitei o plano.» segue', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    useAppStore.setState({ answerPlan: vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: true, reason: 'aceite', already: true } : { ok: true, reason: 'aceite' })) });
+    await clicar('Aceitar plano');
+    await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
+  });
 
   it('aceitar a parte 2 (última) aplica a 1 e a 2 por ordem, e só então diz «Aceitei o plano.»', async () => {
     turnos();
@@ -2673,12 +2742,21 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       const b = await screen.findByRole('button', { name: new RegExp('Proposta de plano por rever [(]' + n + '[)]') });
       await act(async () => { fireEvent.click(b); });
     };
+    /* «por rever» abre sempre na 1.ª parte por responder (revisão de e0525e9c, 4); «Aceitar e ver» leva à seguinte, já
+       pendente, sem gravar nada. Espera a pausa da troca de parte. */
+    const abrirNaUltima = async (n = 2) => {
+      await abrir(n);
+      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de');
+      await clicar(/^Aceitar e ver/);
+      await act(async () => { await new Promise((r) => setTimeout(r, 750)); });
+    };
 
-    it('2 partes pendentes: a folha abre na mais recente («Parte 2 de 2»); «Aceitar plano» aplica as duas por ordem', async () => {
+    it('2 partes pendentes: a folha abre na 1.ª, «Aceitar e ver» leva à «Parte 2 de 2» sem gravar; «Aceitar plano» aplica as duas por ordem', async () => {
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2)] });
       script((b) => reply('ok', 'Boa.'));
       renderCoach();
-      await abrir();
+      await abrirNaUltima();
+      expect(respondToPlan).not.toHaveBeenCalled();
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
@@ -2699,7 +2777,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2de3, 'm1'), modelo(C3, 'm2')] });
       script(() => reply('a3', 'Terceira semana.'));
       renderCoach();
-      await abrir();
+      await abrirNaUltima();
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]));
@@ -2735,7 +2813,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo({ ...C2, of: 3, until: '2026-11-15' })] });
       script(() => reply('ok', 'Boa.'));
       renderCoach();
-      await abrir(2);
+      await abrirNaUltima(2);
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
       expect(screen.getByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
       await clicar('Aceitar plano');
@@ -2747,7 +2825,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       script(() => reply('ok', 'Boa.'));
       respondToPlan.mockImplementation((id, accept) => Promise.resolve(!(id === 'p2' && accept)));
       renderCoach();
-      await abrir(2);
+      await abrirNaUltima(2);
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
       expect(await screen.findByText(/Guardei 1 parte do plano, mas falhou a seguinte/)).toBeInTheDocument();
@@ -2760,6 +2838,25 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       expect(screen.queryByText('Plano recusado')).not.toBeInTheDocument();
       await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
       expect(bodies().some((b) => b.message === 'Recusei o plano.')).toBe(false);
+    });
+
+    /* Revisão do bloco B, D (answerPlan): a 1.ª parte fica a meio sem nenhuma gravada: diz que só aceitar outra
+       vez o acaba, e nunca «Guardei 1 parte…»; com a 1.ª gravada e a 2.ª a falhar, «Guardei 1 parte…». */
+    it.each([
+      ['a 1.ª fica a meio', { p1: { ok: false, reason: 'a_meio' } }, 'O plano ficou a meio. Aceita outra vez para o acabar.', /Guardei/],
+      ['a 2.ª falha', { p1: { ok: true, reason: 'aceite' }, p2: { ok: false, reason: 'falhou' } }, /Guardei 1 parte do plano, mas falhou a seguinte/, /ficou a meio/],
+    ])('partes com a answerPlan, %s', async (_n, respostas, texto, nunca) => {
+      const answerPlan = vi.fn((id) => Promise.resolve(respostas[id] || { ok: true, reason: 'aceite' }));
+      useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2)], answerPlan });
+      script(() => reply('ok', 'Boa.'));
+      renderCoach();
+      await abrirNaUltima(2);
+      await clicar('Aceitar plano');
+      expect(await screen.findByText(texto)).toBeInTheDocument();
+      expect(screen.queryByText(nunca)).toBeNull();
+      expect(respondToPlan).not.toHaveBeenCalled();
+      expect(bodies().some((b) => b.message === 'Aceitei o plano.')).toBe(false);
+      useAppStore.setState({ answerPlan: undefined });
     });
 
     // 19.ª crítica, P2: fixo a 140 px do fundo, o botão tapava 20 px do campo e do «Enviar».

@@ -25,7 +25,11 @@ export function keepFocusInView(main = typeof document !== 'undefined' ? documen
   if (!el || el === document.body || !main.contains(el)) return false;
   const r = el.getBoundingClientRect();
   const alto = window.innerHeight || document.documentElement.clientHeight;
-  if (r.top >= 0 && r.bottom <= alto) return false;
+  /* A barra de baixo tapa o fundo do ecrã (revisão da navegação, 3): a 320x844, o «Registar» focado ao voltar
+     de O plano ficava por baixo dela. Conta como fora de vista o que fica atrás da barra. */
+  const barra = document.querySelector('[data-testid="bottom-nav"]')?.getBoundingClientRect?.();
+  const fundo = barra && barra.height > 0 && barra.top > 0 && barra.top < alto ? barra.top : alto;
+  if (r.top >= 0 && r.bottom <= fundo) return false;
   el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
   return true;
 }

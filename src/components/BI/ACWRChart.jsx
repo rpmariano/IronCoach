@@ -213,9 +213,11 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
     scales: {
       // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
       x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
+      // De 0 ao máximo, os valores dos rótulos ao lado (20.ª crítica, P2): o topo arredondado enganava.
       load: {
         type: 'linear',
         position: 'left',
+        ...(maxLoad > 0 ? { min: 0, max: maxLoad } : {}),
         grid: { display: false },
         ticks: { display: false },
         border: { display: false },
@@ -229,7 +231,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         border: { display: false },
       }
     }
-  }), [reduced, n, hasBands, weeklyData, uiTheme]);
+  }), [reduced, n, hasBands, weeklyData, uiTheme, maxLoad]);
 
   // O estado é sempre o do rácio de cima (o do KPI, ou o da última semana
   // fechada no uso antigo) — a variação entre semanas saiu: não era o ACWR.

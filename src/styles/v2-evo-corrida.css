@@ -2,7 +2,10 @@
    variações do resumo. Só tokens (v2.css); peças partilhadas em v2-components.css. Secções planas:
    um painel por bloco, raio 8, sem vidro, sombra nem gradiente; linhas separadas pela régua. */
 
-.v2-evo-run { display: grid; gap: 12px; }
+.v2-evo-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Como no ginásio (20.ª crítica, P1 6): com as análises avançadas, 402 px a 320. */
+.v2-evo-run > *, .v2-evo-run canvas { min-width: 0; }
+.v2-evo-run canvas { max-width: 100%; }
 
 /* ── Uma secção ──────────────────────────────────────────────────────────── */
 .v2-evo-run-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); }

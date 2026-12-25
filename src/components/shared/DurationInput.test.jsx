@@ -165,3 +165,93 @@ describe('DurationInput: apagar mantém a regra (revisão da 17.ª)', () => {
     expect(screen.getByTestId('duration-reading')).toHaveTextContent('2 h 3 min');
   });
 });
+
+/* Bloco C, formatos: um campo de ritmo (`clock`, a calculadora) lê-se como os outros campos de ritmo, e o exemplo
+   da frase é um ritmo: o das durações («45:30, 1:05:10») passava o limite de 30:00 por km. */
+describe('DurationInput — um ritmo (clock)', () => {
+  function Ritmo() {
+    const [v, setV] = useState('');
+    return <DurationInput aria-label="Ritmo" clock value={v} onChange={setV} />;
+  }
+  it.each(['4m15', '4:15 /km'])('«%s» lê-se, sem erro; ao sair fica 4:15', (escrito) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: escrito } });
+    expect(input).not.toHaveAttribute('data-problem');
+    fireEvent.blur(input);
+    expect(input.value).toBe('4:15');
+  });
+  it('o que não se lê diz como se escreve um ritmo', () => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: 'rápido' } });
+    expect(input).toHaveAttribute('data-problem', 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.');
+  });
+  it('o caminho contrário: um tempo continua com o exemplo dos tempos', () => {
+    render(<Campo />);
+    const input = screen.getByLabelText('Tempo');
+    fireEvent.change(input, { target: { value: 'rápido' } });
+    expect(input.getAttribute('data-problem')).toMatch(/45:30, 1:05:10 ou 1h05/);
+  });
+});
+
+/* Revisão de b183ccb5: no ritmo (`clock`), «1230» escrito tecla a tecla ficava «1:230», com erro (antes dava 12:30).
+   O teclado de muitos telemóveis não tem «:». Tecla a tecla, e não colado. */
+describe('DurationInput — o ritmo escrito tecla a tecla', () => {
+  function Ritmo() {
+    const [v, setV] = useState('');
+    return <DurationInput aria-label="Ritmo" clock value={v} onChange={setV} />;
+  }
+  const teclar = (input, texto) => { for (const c of texto) fireEvent.change(input, { target: { value: input.value + c } }); };
+  it.each([['415', '4:15'], ['1030', '10:30'], ['1230', '12:30'], ['1500', '15:00'], ['4:15 /km', '4:15 /km']])('«%s» tecla a tecla fica «%s», sem erro', (escrito, fica) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    teclar(input, escrito);
+    expect(input.value).toBe(fica);
+    expect(input).not.toHaveAttribute('data-problem');
+  });
+  /* Bloco C, curtos: «4´15», «0:04:15», «00:04:15» e «4::15» também são 4:15, escritos tecla a tecla ou colados. */
+  it.each(['4´15', '0:04:15', '00:04:15', '4::15'])('«%s» lê-se, tecla a tecla e colado; ao sair fica 4:15', (escrito) => {
+    render(<><Ritmo /><Ritmo /></>);
+    const [a, b] = screen.getAllByLabelText('Ritmo');
+    teclar(a, escrito);
+    fireEvent.change(b, { target: { value: escrito } });
+    for (const input of [a, b]) {
+      expect(input).not.toHaveAttribute('data-problem');
+      fireEvent.blur(input);
+      expect(input.value).toBe('4:15');
+    }
+  });
+  /* Revisão de 25b06a64: «10-12» pode querer dizer entre 10 e 12: dá erro, escrito tecla a tecla ou colado. */
+  it('«10-12» dá erro, tecla a tecla e colado; «4-15» lê-se', () => {
+    render(<><Ritmo /><Ritmo /><Ritmo /></>);
+    const [a, b, c] = screen.getAllByLabelText('Ritmo');
+    teclar(a, '10-12');
+    fireEvent.change(b, { target: { value: '10-12' } });
+    fireEvent.change(c, { target: { value: '4-15' } });
+    expect(a).toHaveAttribute('data-problem');
+    expect(b).toHaveAttribute('data-problem');
+    expect(c).not.toHaveAttribute('data-problem');
+  });
+  /* Revisão de 667b7ee9: «0:46:35» é um tempo, e não um ritmo (a calculadora e o ritmo máximo). */
+  it.each(['0:46:35', '0:28:30'])('«%s» dá erro, tecla a tecla e colado', (escrito) => {
+    render(<><Ritmo /><Ritmo /></>);
+    const [a, b] = screen.getAllByLabelText('Ritmo');
+    teclar(a, escrito);
+    fireEvent.change(b, { target: { value: escrito } });
+    expect(a).toHaveAttribute('data-problem');
+    expect(b).toHaveAttribute('data-problem');
+  });
+  it.each(['4.5', '4:5'])('o contrário: «%s» continua a dar erro', (escrito) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: escrito } });
+    expect(input).toHaveAttribute('data-problem');
+  });
+  it('o contrário: «4:5» não vira 0:45', () => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    teclar(input, '4:5');
+    expect(input.value).toBe('4:5');
+  });
+});

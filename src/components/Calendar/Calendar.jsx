@@ -134,7 +134,8 @@ export default function Calendar({ header = null }) {
       t = setTimeout(() => {
         const card = document.querySelector(`[data-record-key="${savedKey}"]`)?.firstElementChild;
         if (!card) { setSavedKey(null); return; }
-        if (document.querySelector('[role="dialog"]')) { if (vezes > 0) tentar(vezes - 1); else setSavedKey(null); return; }
+        /* A folha da análise ao guardar não fecha sozinha: enquanto está aberta, espera-se por ela sem limite. */
+        if (document.querySelector('[role="dialog"]')) { if (vezes > 0 || useAppStore.getState().newlyCreatedRecord) tentar(Math.max(vezes - 1, 0)); else setSavedKey(null); return; }
         setSavedKey(null);
         card.scrollIntoView?.({ block: 'center', behavior: 'instant' });
         if (document.activeElement?.matches?.('input, select, textarea')) return;
@@ -340,6 +341,19 @@ export default function Calendar({ header = null }) {
 
   const firstWeekday = (startOfMonth(currentDate).getDay() + 6) % 7;
   const selectedDayStr = format(selectedDate, 'yyyy-MM-dd');
+  /* Tocar num dia leva a lista dele à vista (20.ª crítica, bloco C): a 390×844 o detalhe começava por baixo
+     dos filtros e da legenda, tapado pela faixa da Carol. Só quando o título do dia está na metade de baixo
+     do ecrã: com ele à vista, a grelha não salta. */
+  const escolherDia = (d) => {
+    setSelectedDate(d);
+    setTimeout(() => {
+      const el = raceListRef.current;
+      if (!el || typeof window === 'undefined') return;
+      if (el.getBoundingClientRect().top <= window.innerHeight * 0.55) return;
+      const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      el.scrollIntoView?.({ block: 'start', behavior: reduzido ? 'auto' : 'smooth' });
+    }, 0);
+  };
 
   const selectedRaces = racesByDay.get(selectedDayStr) || [];
   // Bug #117: a corrida que registou uma prova deste dia vai no cartão da prova, não à parte.
@@ -386,7 +400,7 @@ export default function Calendar({ header = null }) {
           daysInMonth={daysInMonth}
           firstWeekday={firstWeekday}
           selectedDate={selectedDate}
-          onSelect={setSelectedDate}
+          onSelect={escolherDia}
           racesByDay={racesByDay}
           runsByDay={runsByDay}
           allRuns={runs}
@@ -521,7 +535,9 @@ export default function Calendar({ header = null }) {
       )}
 
       {/* Selected Date Details */}
-      <div className="space-y-3">
+      {/* gap, e não space-y (bloco C da 20.ª): a margin: 0 das listas v2 anulava o space-y, e o plano, o registo e
+          «Registar neste dia» ficavam colados (0 px). */}
+      <div className="flex flex-col gap-3" data-testid="calendar-day-list">
         {/* Com um filtro ligado, o nome dele fica ao lado do dia — a lista
             está lá em baixo, longe dos botões do filtro, e um dia "vazio"
             tem de dizer porquê. Tocar tira o filtro. */}
@@ -543,7 +559,8 @@ export default function Calendar({ header = null }) {
               className="v2-act" style={{ margin: '-8px 0' }}
             >
               {activeFilterLabel}
-              <X size={16} aria-hidden="true" />
+              {/* shrink-0 (bloco C da 20.ª, área 1, P3 7): com um nome de duas linhas o × ficava com 0 px. */}
+              <X size={16} aria-hidden="true" className="shrink-0" />
             </button>
           )}
         </div>
@@ -634,7 +651,7 @@ export default function Calendar({ header = null }) {
         {/* Também num dia que já tem registos ou plano (19.ª crítica, P2: juntar o jantar de ontem
             obrigava a mudar a data à mão). O dia vazio tem o seu, acima. */}
         {v2 && !isRaceList && (hasRecords || planoDoDia.length > 0) && selectedDayStr <= hojeISO && (
-          <RegisterButton data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
+          <RegisterButton className="self-start" data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
         )}
       </div>
       
@@ -644,6 +661,8 @@ export default function Calendar({ header = null }) {
         isOpen={!!raceToDelete}
         race={raceToDelete}
         onClose={() => setRaceToDelete(null)}
+        // O «voltar» é «Cancelar»: o Calendário fica onde estava (revisão do reporScroll).
+        keepScrollOnBack
       />
 
       <CreatedRecordModal />

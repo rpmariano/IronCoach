@@ -493,12 +493,12 @@ describe('OverviewDashboard — Nutrição: "X de N dias" com o objetivo de cada
       profile: { calorie_goal: 2000 },
       bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 70, lean_body_mass_kg: 50 }],
     });
-    expect(within(pilar('Nutrição')).getByText('EA 40 kcal/kg (massa magra medida)')).toBeInTheDocument();
+    expect(within(pilar('Nutrição')).getByText('Disponibilidade energética: 40 kcal/kg (massa magra medida)')).toBeInTheDocument();
   });
 
   it('EA sem composição corporal diz que é uma estimativa', () => {
     renderOverview({ meals: [refeicao(1), refeicao(2), refeicao(3)], profile: { calorie_goal: 2000 } });
-    expect(within(pilar('Nutrição')).getByText(/EA .* kcal\/kg \(estimativa: sem composição corporal medida\)/)).toBeInTheDocument();
+    expect(within(pilar('Nutrição')).getByText(/Disponibilidade energética: .* kcal\/kg \(estimativa: sem composição corporal medida\)/)).toBeInTheDocument();
   });
 
   it('um dia de treino sem refeições não vira EA negativa', () => {
@@ -510,7 +510,7 @@ describe('OverviewDashboard — Nutrição: "X de N dias" com o objetivo de cada
     });
     const n = pilar('Nutrição');
     // só os 3 dias com refeições contam: (2000 − 0) / 50 = 40
-    expect(within(n).getByText('EA 40 kcal/kg (massa magra medida)')).toBeInTheDocument();
+    expect(within(n).getByText('Disponibilidade energética: 40 kcal/kg (massa magra medida)')).toBeInTheDocument();
   });
 
   it('a nota dos objetivos aproximados só aparece quando a semana tem dias antes de 3 out', () => {

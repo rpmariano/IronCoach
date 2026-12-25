@@ -31,11 +31,12 @@ vi.mock('../../lib/supabase', () => ({
   // O hub pede o balanço à Carol ao montar (RaceBalanceCard); a persiana
   // pede a leitura do diploma (analyze-diploma).
   invokeEdgeFunctionWithTimeout: (fn) => (fn === 'analyze-diploma'
-    ? Promise.resolve(mocks.diploma || { data: null, error: 'Não consegui ler nada neste diploma.' })
+    ? Promise.resolve(mocks.wait).then(() => mocks.diploma || { data: null, error: 'Não consegui ler nada neste diploma.' })
     : Promise.resolve({ data: { model_message: { id: 'm1', content: 'Balanço de teste.' }, suggestions: [] }, error: null })),
 }));
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  // `mocks.compressWait`: uma compressão que demora (revisão do bloco A, 3).
+  compressImage: () => Promise.resolve(mocks.compressWait).then(() => ({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })),
 }));
 
 const pastDateISO = (daysAgo) => {
@@ -57,6 +58,8 @@ beforeEach(() => {
   mocks.removed.length = 0;
   mocks.uploadError = null;
   mocks.diploma = null;
+  mocks.wait = null;
+  mocks.compressWait = null;
   useAppStore.setState({ profile: PROFILE, raceEvents: [RACE], runs: [RACE_RUN] });
 });
 
@@ -71,7 +74,9 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
      na corrida, por cima do que estava. Era preciso tocar em "Aplicar", e os
      números ficavam de fora quando ninguém tocava — foi o que aconteceu a
      quem o reportou, com três leituras bem sucedidas e nada aplicado. */
-  it('ao juntar o diploma, lê-o e grava sozinho em runs.details, por cima do manual', async () => {
+  /* 20.ª crítica, P1 8: aplicava-se logo à corrida; sair sem guardar deixava os números mudados e a corrida
+     sem o diploma. Agora lê-se sozinho, sem botão, e vai para a corrida ao guardar. */
+  it('ao juntar o diploma, lê-o sozinho; só ao guardar vai para runs.details, por cima do manual', async () => {
     mocks.diploma = { data: { reading: TEJO }, error: null };
     render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={() => {}} />);
     await screen.findByTestId('race-memories-save');
@@ -86,15 +91,100 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     expect(screen.getByText('Diploma').parentElement).toContainElement(leitura);
     // Sem passar por nenhum botão.
     expect(screen.queryByRole('button', { name: 'Aplicar à corrida' })).not.toBeInTheDocument();
+    // Ainda nada na corrida: fica para quando se guardar.
+    expect(mocks.updates).toEqual([]);
+    expect(leitura).toHaveTextContent('Fica na corrida, por cima do que estava, quando guardares as memórias.');
 
-    expect(mocks.updates).toEqual([{ table: 'runs', id: 'run-1', payload: { details: {
+    await act(async () => { fireEvent.click(screen.getByTestId('race-memories-save')); });
+    await waitFor(() => expect(mocks.updates.find((u) => u.table === 'runs')).toEqual({ table: 'runs', id: 'run-1', payload: { details: {
       official_time_seconds: 3087, position: 1668, age_group_position: 226, gun_time_seconds: 3111, official_splits: [{ km: 5, seconds: 1515 }],
-    } } }]);
+    } } }));
     // A corrida no store já leva o tempo oficial — o hub redesenha sem recarregar.
     expect(useAppStore.getState().runs[0].details.official_time_seconds).toBe(3087);
-    // O diploma em si ainda está por guardar.
-    expect(screen.getByTestId('race-memories-save')).toBeEnabled();
-    expect(leitura).toHaveTextContent('Guarda as memórias para ficares com o diploma');
+    // E o diploma guarda-se antes dela: sem ele gravado, a corrida não muda.
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
+  });
+
+  /* Revisão da 20.ª, ponto 1: guardar (ou «Guardar e sair») a meio da leitura perdia-a, e a corrida
+     ficava sem o tempo oficial. O «Guardar» espera por ela, em «A guardar…». */
+  it('guardar a meio da leitura: espera por ela e leva-a para a corrida', async () => {
+    let fim; mocks.wait = new Promise((r) => { fim = r; });
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    const g = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await screen.findByAltText('Diploma da prova');
+    expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'reading');
+    await act(async () => { fireEvent.click(g); });
+    expect(g).toHaveTextContent('A guardar…');
+    expect(g).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => { fim(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
+    expect(mocks.updates[1].payload.details.official_time_seconds).toBe(3087);
+  });
+
+  it('o caminho contrário: a leitura falha a meio do guardar e grava-se só o diploma', async () => {
+    let fim; mocks.wait = new Promise((r) => { fim = r; });
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    const g = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await act(async () => { fireEvent.click(g); });
+    await act(async () => { fim(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events']);
+  });
+
+  it('o diploma que falha a gravar: a corrida não muda sem ele', async () => {
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    mocks.uploadError = { message: 'rede' };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await waitFor(() => expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'applied'));
+    await act(async () => { fireEvent.click(screen.getByTestId('race-memories-save')); });
+    expect(await screen.findByText('Memórias por guardar')).toBeInTheDocument();
+    expect(mocks.updates.filter((u) => u.table === 'runs')).toEqual([]);
+    expect(useAppStore.getState().runs[0].details).toBeUndefined();
+    // Repetir com o envio de volta: grava o diploma e depois a leitura.
+    mocks.uploadError = null;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
+  });
+
+  it('sair com alterações pergunta (a seta, o Escape); «Sair sem guardar» não muda a corrida', async () => {
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } });
+    });
+    await waitFor(() => expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'applied'));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.updates).toEqual([]);
+  });
+
+  it('o caminho contrário: sem alterações, a seta fecha logo', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Tens alterações por guardar')).toBeNull();
   });
 
   it('sem corrida registada não há leitura; com a leitura falhada, diz porquê e deixa preencher à mão', async () => {
@@ -116,7 +206,7 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     });
     const leitura = await screen.findByTestId('diploma-reading');
     await waitFor(() => expect(leitura).toHaveAttribute('data-status', 'failed'));
-    expect(leitura).toHaveTextContent('Não consegui ler nada neste diploma. Podes acrescentar à mão');
+    expect(leitura).toHaveTextContent('Não consegui ler nada neste diploma. Podes acrescentar à mão em «Editar o registo».');
     expect(mocks.updates).toEqual([]);
   });
 });
@@ -251,5 +341,82 @@ describe('RaceHubView — memórias depois da prova', () => {
     fireEvent.click(screen.getByTestId('race-memories-edit'));
     const sheet = await screen.findByTestId('race-memories-sheet');
     await waitFor(() => expect(sheet.querySelector('img[alt="Medalha da prova"]')).toHaveAttribute('src', 'https://signed/user-1/race-1/medal.jpg'));
+  });
+});
+
+// 20.ª crítica, P2: guardar o diploma fechava o ecrã sem confirmar nada.
+describe('RaceMemoriesSheet — guardar confirma', () => {
+  it.each([[true, 'Diploma guardado.'], [false, 'Memórias guardadas.']])('diplomaOnly=%s: «%s»', async (diplomaOnly, frase) => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const onClose = vi.fn();
+    render(<ToastProvider><RaceMemoriesSheet race={RACE} userId="user-1" diplomaOnly={diplomaOnly} onSaved={vi.fn()} onClose={onClose} /></ToastProvider>);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta(diplomaOnly ? 'Adicionar o diploma' : 'Adicionar a medalha'), { target: { files: [ficheiroImagem()] } });
+    });
+    fireEvent.click(screen.getByTestId('race-memories-save'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+  });
+
+  /* Revisão do bloco B, pequenos: tirar o diploma guardado e guardar dizia «Diploma guardado.». */
+  it('diplomaOnly, tirar o diploma que lá estava e guardar: «Memórias guardadas.», não «Diploma guardado.»', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const onClose = vi.fn();
+    const race = { ...RACE, diploma_path: 'user-1/race-1/diploma.jpg' };
+    render(<ToastProvider><RaceMemoriesSheet race={race} userId="user-1" diplomaOnly onSaved={vi.fn()} onClose={onClose} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remover o diploma' }));
+    fireEvent.click(screen.getByTestId('race-memories-save'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Memórias guardadas.')).toBeInTheDocument();
+    expect(screen.queryByText('Diploma guardado.')).toBeNull();
+  });
+
+  it('se falhar, não confirma', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.uploadError = { message: 'rede' };
+    try {
+      render(<ToastProvider><RaceMemoriesSheet race={RACE} userId="user-1" onClose={vi.fn()} /></ToastProvider>);
+      await screen.findByTestId('race-memories-save');
+      await act(async () => {
+        fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem()] } });
+      });
+      fireEvent.click(screen.getByTestId('race-memories-save'));
+      expect(await screen.findByText('Memórias por guardar')).toBeInTheDocument();
+      expect(screen.queryByText('Memórias guardadas.')).toBeNull();
+    } finally {
+      mocks.uploadError = null;
+    }
+  });
+});
+
+/* Revisão do bloco A, 3: guardar enquanto a imagem do diploma era comprimida gravava diploma_path null e fechava. */
+describe('RaceMemoriesSheet — guardar a meio da compressão', () => {
+  it('o «Guardar» espera pela compressão do diploma e grava-o', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);
+    const guardar = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } }); });
+    await screen.findByAltText('Medalha da prova');
+    let soltar;
+    mocks.compressWait = new Promise((r) => { soltar = r; });
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    fireEvent.click(guardar);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mocks.updates.find((u) => u.table === 'race_events')).toBeUndefined();
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
+  });
+
+  it('o caminho contrário: sem nada a comprimir, guarda logo, como antes', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);
+    const guardar = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    fireEvent.click(guardar);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
   });
 });

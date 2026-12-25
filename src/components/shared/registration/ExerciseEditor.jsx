@@ -8,7 +8,7 @@ import { useToast } from '../ToastProvider';
 import { showUndoToast } from '../undoToast';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
 import { Field, FieldInput, FieldTextarea, WithFieldError, keepVisible } from './Field';
-import { isMeasurableGoal } from '@formulas/goalCheck.ts';
+import ComoSeFaz from '../howto/ComoSeFaz';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
   newExercise, newSet, nudgeSet, renameExercise, setSuggestion, toggleSetDone,
@@ -48,12 +48,17 @@ const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
  *  séries com valores diferentes dão o intervalo; cardio dá «20 min · 2 km». '' sem nada. */
 export function exerciseSummary(ex) {
   if (exerciseType(ex) === 'cardio') {
-    const s = ex.sets[0];
-    if (!s) return '';
+    if (!ex.sets.length) return '';
     const unit = distanceUnitOf(ex);
-    const dur = numOr(s.durationMin) ?? numOr(s.plan?.durationMin);
-    const dist = numOr(s.distance) ?? numOr(s.plan?.distance);
-    const laps = numOr(s.laps) ?? numOr(s.plan?.laps);
+    /* Com várias linhas, a soma de todas (revisão do bloco B, pequenos): mostrava só a primeira. Cada linha conta
+       com o que tem escrito, ou com o alvo do plano. */
+    const soma = (k) => {
+      const v = ex.sets.map((s) => numOr(s[k]) ?? numOr(s.plan?.[k])).filter((x) => x != null);
+      return v.length ? v.reduce((a, b) => a + b, 0) : null;
+    };
+    const dur = soma('durationMin');
+    const dist = soma('distance');
+    const laps = soma('laps');
     return [dur ? `${fmtNum(dur)} min` : null, dist ? `${fmtNum(dist)} ${unit === 'm' ? 'm' : 'km'}` : null, laps ? `${fmtNum(laps)} voltas` : null].filter(Boolean).join(' · ');
   }
   const range = (vals) => {
@@ -118,7 +123,7 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
   );
 }
 
-function StrengthSets({ ex, last, onExercise, setProblem }) {
+function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null }) {
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
@@ -180,6 +185,7 @@ function StrengthSets({ ex, last, onExercise, setProblem }) {
                   onClick={(e) => {
                     const grupo = e.currentTarget.closest('.v2-exed-sets');
                     onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+                    onSetRemoved?.(idx, s);
                     // 19.ª crítica: o «Remover» da série vizinha, ou «Série» sem nenhuma.
                     focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('[data-testid="exed-add-set"]') });
                   }}
@@ -277,42 +283,67 @@ function V2Block({ className = '', children, ...rest }) {
 
 const CARDIO_LABEL = { duration: 'Tempo (min)', laps: 'Voltas' };
 
-function CardioRow({ ex, onExercise, setProblem = null }) {
+function CardioRow({ ex, onExercise, setProblem = null, onSetRemoved = null }) {
   const fields = cardioFieldsOf(ex);
   const unit = distanceUnitOf(ex);
-  const s = ex.sets[0] || newSet();
-  const patch = (p) => onExercise({ ...ex, sets: [{ ...s, ...p }, ...ex.sets.slice(1)] });
   const keyOf = { duration: 'durationMin', distance: 'distance', laps: 'laps' };
   const idOf = { duration: 'cardio-min', distance: 'cardio-dist', laps: 'cardio-voltas' };
   const missing = ['distance', 'laps'].filter(f => !fields.includes(f));
-  const exWithRow = ex.sets.length ? ex : { ...ex, sets: [s] };
+  const rows = ex.sets.length ? ex.sets : [newSet()];
+  const exWithRow = ex.sets.length ? ex : { ...ex, sets: rows };
+  /* Com mais de uma linha, cada uma vê-se, corrige-se e tira-se (20.ª crítica, P2): o editor só
+     mostrava a primeira, e as outras seguiam no pedido sem se verem. */
+  const multi = rows.length > 1;
+  const name = label(ex);
+  const patchRow = (s, p) => onExercise({ ...ex, sets: ex.sets.length ? ex.sets.map(x => (x.key === s.key ? { ...x, ...p } : x)) : [{ ...s, ...p }] });
+  const row = (s, idx) => (
+    <div key={s.key} className="flex flex-wrap items-end gap-2">
+      {multi && <span className="w-full text-[12px] font-bold text-[var(--text-2)]">Série {idx + 1}</span>}
+      {fields.map(f => {
+        const text = f === 'distance' ? (unit === 'm' ? 'Distância (m)' : 'Distância (km)') : CARDIO_LABEL[f];
+        const target = s.plan?.[keyOf[f]];
+        return (
+          <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
+            {text}
+            <FieldInput
+              id={`gs-${idOf[f]}-${s.key}`}
+              problem={setProblem ? setProblem(exWithRow, s.key, keyOf[f]) : null}
+              number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
+              aria-label={multi ? `${text}, série ${idx + 1}, ${name}` : `${text}, ${name}`}
+              value={s[keyOf[f]]}
+              onChange={e => patchRow(s, { [keyOf[f]]: e.target.value })}
+              placeholder={target ? String(target) : ''}
+              className="w-24!"
+            />
+          </label>
+        );
+      })}
+      <DoneToggle
+        done={s.done}
+        onToggle={() => onExercise(toggleSetDone(exWithRow, s.key, null))}
+        ariaLabel={multi ? `Série ${idx + 1} de ${name} feita` : `${name} feito`}
+      />
+      {multi && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const grupo = e.currentTarget.closest('.v2-exed-cardio');
+            onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+            onSetRemoved?.(idx, s);
+            focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('input') });
+          }}
+          aria-label={`Remover série ${idx + 1} de ${name}`}
+          className={quietBtn}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
   return (
-    <div>
-      <div className="flex flex-wrap items-end gap-2">
-        {fields.map(f => {
-          const text = f === 'distance' ? (unit === 'm' ? 'Distância (m)' : 'Distância (km)') : CARDIO_LABEL[f];
-          const target = s.plan?.[keyOf[f]];
-          return (
-            <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
-              {text}
-              <FieldInput
-                id={`gs-${idOf[f]}-${s.key}`}
-                problem={setProblem ? setProblem(exWithRow, s.key, keyOf[f]) : null}
-                number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
-                aria-label={`${text}, ${label(ex)}`}
-                value={s[keyOf[f]]}
-                onChange={e => patch({ [keyOf[f]]: e.target.value })}
-                placeholder={target ? String(target) : ''}
-                className="w-24!"
-              />
-            </label>
-          );
-        })}
-        <DoneToggle
-          done={s.done}
-          onToggle={() => onExercise(toggleSetDone(exWithRow, s.key, null))}
-          ariaLabel={`${label(ex)} feito`}
-        />
+    <div className="v2-exed-cardio">
+      <div className={multi ? 'flex flex-col gap-3' : undefined}>
+        {rows.map(row)}
       </div>
       {missing.length > 0 && (
         <div className="flex gap-1.5 mt-1.5">
@@ -332,7 +363,7 @@ function CardioRow({ ex, onExercise, setProblem = null }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null, anularExercicio = null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
@@ -397,6 +428,24 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     if (openRequest?.key) setOpenKey(openRequest.key);
   }, [openRequest]);
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
+  /* O «Anular» de uma série tirada (textos do bloco C, aprovados a 2026-12-25), com o aviso de quem usa o editor
+     (`anularLinha`, useUndoToastChain): repõe a série no lugar dela, com os valores que tinha. Tirar outra substitui o
+     aviso. Eliminar esse exercício, ou mudá-lo de força para cardio (ou o contrário), também o tira; eliminar outro não
+     (revisão de b6fe3542). */
+  const serieDeRef = useRef(null);
+  const tirarSerieDe = (exKey) => { if (anularLinha && serieDeRef.current === exKey) { anularLinha.tirarTodos(); serieDeRef.current = null; } };
+  const serieTirada = (exKey) => (anularLinha ? (idx, serie) => {
+    anularLinha.tirarTodos();
+    serieDeRef.current = exKey;
+    anularLinha('Série removida.', () => {
+      const cur = latestRef.current;
+      const alvo = cur.find((e) => e.key === exKey);
+      if (alvo && !alvo.sets.some((x) => x.key === serie.key)) {
+        onChange(cur.map((e) => (e.key === exKey ? { ...e, sets: [...e.sets.slice(0, idx), serie, ...e.sets.slice(idx)] } : e)));
+      }
+      return true;
+    }, { encadear: false });
+  } : null);
   /* Eliminar um exercício leva as séries dele: com «Anular» (17.ª crítica, P2). O foco vai a «Adicionar
      exercício» (menuItem); o «Anular» repõe-no no mesmo sítio, sobre a lista desse momento, aberto. */
   const { showToast } = useToast();
@@ -410,6 +459,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     const i = exercises.findIndex(e => e.key === key);
     const ex = exercises[i];
     onChange(exercises.filter(e => e.key !== key));
+    tirarSerieDe(key);
     /* O foco vai ao exercício vizinho (o que subiu, ou o anterior) e só sem nenhum a «Adicionar exercício»
        (19.ª crítica, igual às séries, parciais, prints e zonas). */
     setTimeout(() => {
@@ -418,13 +468,18 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
       alvo?.focus();
     }, 0);
     if (!ex) return;
-    showUndoToast(showToast, `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`, () => {
+    const mensagem = `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`;
+    const repor = () => {
       const cur = latestRef.current;
       if (cur.some(e => e.key === key)) return true;
       onChange([...cur.slice(0, i), ex, ...cur.slice(i)]);
       setOpenKey(key);
       return true;
-    }, { afterUndo: (ok) => { if (ok) focusMenu(key); } });
+    };
+    const afterUndo = (ok) => { if (ok) focusMenu(key); };
+    // Com o aviso de quem usa o editor (`anularExercicio`), sai com os outros «Anular» do registo (revisão de b6fe3542).
+    if (anularExercicio) anularExercicio(mensagem, repor, { encadear: false, afterUndo });
+    else showUndoToast(showToast, mensagem, repor, { afterUndo });
   };
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);
   const toggleOpen = (key) => { openTouchedRef.current = true; setOpenKey((cur) => (cur === key ? null : key)); };
@@ -504,7 +559,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const menuOpen = isOpen && menuKey === ex.key;
             const menuId = `ex-menu-${ex.key}`;
             const machine = ex.machineSettings ?? last?.machine_settings ?? '';
-            const detailsFilled = !!(String(machine).trim() || (ex.goal || '').trim());
+            // O objetivo e o «Cumpriste?» vivem na persiana «Como se faz» (pedido do Rui, 2026-12-23).
+            const detailsFilled = !!String(machine).trim();
             const showDetails = detailsFilled || detailsOpen.has(ex.key);
             const menuItem = (text, onClick, danger = false) => (
               <button type="button" onClick={() => { setMenuKey(null); onClick(); setFocusMoreKey(ex.key); }}
@@ -528,36 +584,6 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                         />
                       )}
                     </Field>
-                  )}
-                  <Field label="Objetivo (opcional)">
-                    {(id) => (
-                      <FieldTextarea
-                        id={id}
-                        aria-label={`Objetivo, ${label(ex)}`}
-                        value={ex.goal || ''}
-                        maxLength={200}
-                        onChange={e => replace(ex.key, { ...ex, goal: e.target.value })}
-                        placeholder="ex.: descida controlada em 3 s"
-                      />
-                    )}
-                  </Field>
-                  {/* Decisão 9: o objetivo mensurável a Carol confere pelos números;
-                      o qualitativo ("descida em 3 s") confirma-o ele, com um toque. */}
-                  {(ex.goal || '').trim() && !isMeasurableGoal(ex.goal) && (
-                    <div role="group" aria-label={`Objetivo cumprido (${label(ex)})?`} className="flex items-center gap-2">
-                      <span className="flex-1 min-w-0 text-[12px] text-[var(--text-2)]">Cumpriste o objetivo?</span>
-                      {[[true, 'Sim'], [false, 'Não']].map(([value, text]) => (
-                        <button
-                          key={text}
-                          type="button"
-                          aria-pressed={ex.goalMet === value}
-                          onClick={() => replace(ex.key, { ...ex, goalMet: ex.goalMet === value ? null : value })}
-                          className="min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99] v2-exed-choice"
-                        >
-                          {ex.goalMet === value && <Check size={13} className="inline mr-1 -mt-0.5" aria-hidden="true" />}{text}
-                        </button>
-                      ))}
-                    </div>
                   )}
               </>
             );
@@ -598,6 +624,19 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     </span>
                     <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--text-4)] transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
                   </button>
+                  {/* «Como se faz»: entre a seta e os três pontos, no exercício aberto. O objetivo e o
+                      «Cumpriste?» (decisão 9: o qualitativo confirma-o ele) alteram-se lá. */}
+                  {isOpen && (ex.name || '').trim() && (
+                    <ComoSeFaz
+                      name={ex.name}
+                      target={resumo}
+                      goal={ex.goal || ''}
+                      goalMet={ex.goalMet ?? null}
+                      editable
+                      onGoal={(goal) => replace(ex.key, { ...ex, goal })}
+                      onGoalMet={(goalMet) => replace(ex.key, { ...ex, goalMet })}
+                    />
+                  )}
                   {isOpen && (
                     <button
                       type="button"
@@ -616,8 +655,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                 {menuOpen && (
                   <div id={menuId} className="v2-exed-menu" data-testid="exercicio-menu">
                     {type === 'forca'
-                      ? menuItem('Mudar para cardio', () => replace(ex.key, switchExerciseType(ex, 'cardio')))
-                      : menuItem('Mudar para força', () => replace(ex.key, switchExerciseType(ex, 'forca')))}
+                      ? menuItem('Mudar para cardio', () => { tirarSerieDe(ex.key); replace(ex.key, switchExerciseType(ex, 'cardio')); })
+                      : menuItem('Mudar para força', () => { tirarSerieDe(ex.key); replace(ex.key, switchExerciseType(ex, 'forca')); })}
                     {hasUnconfirmedPlanSets(ex) && menuItem('Marcar todas as séries como feitas', () => replace(ex.key, markAllDone(ex, last)))}
                     {type === 'forca' && (repUnitOf(ex) === 's'
                       ? menuItem('Contar em repetições', () => replace(ex.key, { ...ex, repUnit: 'reps' }))
@@ -647,15 +686,16 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     <p className="text-[12px] text-[var(--text-3)] break-words">da última vez: {lastText}</p>
                   )}
                   {type === 'cardio'
-                    ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />
-                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
-                  {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
-                  {showDetails ? (
+                    ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />
+                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />}
+                  {/* #124 (v2): a afinação da máquina depois das séries; vazia, num «Detalhes». O objetivo e o
+                      «Cumpriste?» vivem no «Como se faz» (2026-12-23). No cardio não há afinação: sem «Detalhes». */}
+                  {type !== 'forca' ? null : showDetails ? (
                     <div className="v2-exed-details space-y-2.5">{detailFields}</div>
                   ) : (
                     <button type="button" className="v2-exed-details-btn" aria-expanded={false}
                       onClick={() => setDetailsOpen((prev) => new Set(prev).add(ex.key))}>
-                      Detalhes <span className="v2-exed-details-hint">afinação da máquina, objetivo</span>
+                      Detalhes <span className="v2-exed-details-hint">afinação da máquina</span>
                     </button>
                   )}
                 </div>

@@ -19,6 +19,7 @@ import { runLoadInterventionKind } from '@formulas/runLoadAlert.ts';
 import { isLoadProfileRevertIntervention } from '@formulas/loadProfile.ts';
 import { adaptationKindOf, isAdaptationIntervention } from '@formulas/planAdaptation.ts';
 import { evaluateCheckinAlarms } from '@formulas/checkinAlarms.ts';
+import { raceDayPhaseAt } from './raceDayPhase';
 import { checkinOptions, checkinReasonNow, readCheckinReason } from './checkin';
 import { carolDay, lisbonParts, raceToday } from './carolWelcome';
 import { eventoDaVida } from './carolVida';
@@ -111,14 +112,10 @@ function oQueAindaHa(motivo, data, checkins, profile, hoje) {
   return checkinReasonNow(motivo, checkins, data, profile);
 }
 
-/** A prova de hoje ainda está por partir? A mesma régua das boas-vindas
- *  (carolWelcome.js, momentoDaProva): com hora marcada, até à partida; sem
- *  ela, até às 9h. */
+/** A prova de hoje ainda está por partir? A régua de raceDayPhase, a mesma das boas-vindas (20.ª crítica,
+ *  P1 9): com hora marcada, até à partida; sem ela, o dia todo. */
 function antesDaPartida(prova, hour, minute) {
-  const hora = prova?.start_time ? String(prova.start_time).slice(0, 5) : null;
-  if (!hora) return hour < 9;
-  const [hh, mm] = hora.split(':').map(Number);
-  return hh * 60 + mm > hour * 60 + minute;
+  return raceDayPhaseAt(prova, { hour, minute }) === 'antes';
 }
 
 /* Até que horas o treino por fazer ainda é "o treino de hoje", à frente

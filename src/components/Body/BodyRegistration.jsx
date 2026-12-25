@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -9,6 +12,7 @@ import { compressImage } from '../../lib/image';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
+import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import { ChevronDown, ScanLine, ImagePlus } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
@@ -23,11 +27,12 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { useToast } from '../shared/ToastProvider';
-import { showUndoToast } from '../shared/undoToast';
+import { showUndoToast, useUndoToastChain } from '../shared/undoToast';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
@@ -98,18 +103,38 @@ function payloadMetricsOf(metrics) {
   return out;
 }
 
-/** O lido nos prints entra só nos campos vazios — o que ele escreveu ganha. */
-export function mergeBodyPreview(metrics, previewMetrics) {
+/** Os campos que vieram de uma leitura e ninguém mudou desde então (20.ª crítica, P1 7). `fromRead` é
+ *  `{ campo: valor lido }`, só dos campos que a leitura preencheu. */
+export function readUntouched(metrics, fromRead) {
+  return Object.entries(fromRead || {})
+    .filter(([k, v]) => !isBlank(metrics?.[k]) && Number(metrics[k]) === v)
+    .map(([k]) => k);
+}
+
+const lidoValido = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** O lido nos prints entra nos campos vazios e nos que vieram da leitura anterior sem ninguém lhes mexer
+ *  (reler substitui os lidos; 20.ª crítica, P1 7). O que ele escreveu ganha, e só esses contam como
+ *  «ficaram os teus». Devolve também `fromRead`, os campos que vêm de uma leitura.
+ *  Revisão da 20.ª, ponto 2: uma leitura sem nenhum valor não mexe em nada; um lido intacto só muda se a
+ *  leitura nova trouxer valor para ele, ou se um print da leitura de onde veio já saiu (`sourceGone`). */
+export function mergeBodyPreview(metrics, previewMetrics, previousFromRead = null, { sourceGone = false } = {}) {
+  const trazidos = BODY_METRICS.filter((m) => lidoValido(previewMetrics?.[m.key]));
+  if (!trazidos.length) return { metrics: { ...metrics }, filled: 0, kept: 0, fromRead: { ...(previousFromRead || {}) } };
   const next = { ...metrics };
+  const fromRead = {};
+  for (const k of readUntouched(metrics, previousFromRead)) {
+    if (lidoValido(previewMetrics?.[k]) || sourceGone) next[k] = '';
+    else fromRead[k] = previousFromRead[k];
+  }
   let filled = 0;
   let kept = 0;
-  for (const m of BODY_METRICS) {
-    const v = previewMetrics?.[m.key];
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    if (isBlank(metrics?.[m.key])) { next[m.key] = String(v); filled += 1; }
-    else if (Number(metrics[m.key]) !== v) kept += 1;
+  for (const m of trazidos) {
+    const v = previewMetrics[m.key];
+    if (isBlank(next[m.key])) { next[m.key] = String(v); filled += 1; fromRead[m.key] = v; }
+    else if (Number(next[m.key]) !== v) kept += 1;
   }
-  return { metrics: next, filled, kept };
+  return { metrics: next, filled, kept, fromRead };
 }
 
 /** As etiquetas da Renpho só dos valores que ficaram como se leram — num valor
@@ -159,8 +184,13 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
 function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   const { showToast } = useToast();
+  const mostrarAnular = useUndoToastChain(showToast);
+  /* Todos os «Anular» do registo saem de uma vez (revisão de b6fe3542; bloqueava): quando se começa a guardar («Guardar
+     e sair» também), quando começa uma leitura, quando os valores de uma leitura entram e quando o formulário fecha (o
+     useUndoToastChain tira-os ao desmontar). Por cima do ecrã de análise, o «Anular» dizia «Anulado.» e o registo
+     ficava sem a linha; depois de uma leitura entrar, repunha a linha por cima das lidas. */
+  const tirarAvisos = () => { mostrarAnular.tirarTodos(); };
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
-  const requestId = useClientRequestId();
 
   const isEditing = !!assessmentIdToEdit;
 
@@ -173,6 +203,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
   const [openedDay] = useState(assessmentIdToEdit ? null : dateIso);
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
@@ -195,8 +227,13 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [failedSave, setFailedSave] = useState(null);
 
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
+  // Os prints à vista, para o «Anular» contar o limite e repor dois seguidos no mesmo toque (bloco C, revisão, 1 e 2).
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   // A espera e a falha da análise com prints (src/utils/useAnalysis.js).
   const analysis = useAnalysis({ kind: 'body' });
+  // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
+  const quotaHit = useQuotaHit();
   const isAnalyzing = analysis.isAnalyzing;
   /* "Ler os prints": `readState` guarda quantos prints havia quando a leitura
      correu e as etiquetas que a Renpho dava. Se ao gravar os prints são os
@@ -210,12 +247,25 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
      com o registo em carol_questions ao gravar. Uma leitura nova substitui-as. */
   const [printQuestions, setPrintQuestions] = useState([]);
   const [printAnswers, setPrintAnswers] = useState({});
+  /* Cada campo sabe se veio da leitura (20.ª crítica, P1 7): `{ campo: valor lido }`. Tirar o print larga
+     os que ninguém mudou; reler substitui-os. `readPhotosRef`: os prints que a leitura leu; `readSeqRef`
+     sobe a cada leitura começada ou print tirado (uma leitura ultrapassada é ignorada). */
+  const [fromRead, setFromRead] = useState({});
+  const readPhotosRef = useRef(null);
+  const readSeqRef = useRef(0);
+  /* Revisão da 20.ª, ponto 6: saiu um print da leitura e ficam outros; eles pedem nova leitura, e nessa os
+     lidos intactos que ela não trouxer saem (não se sabe de que print vinham). */
+  const readGoneRef = useRef(false);
+  // Os índices dos prints lidos, do rascunho, à espera de as fotos voltarem do IndexedDB.
+  const pendingReadIdxRef = useRef(null);
 
   const [metrics, setMetrics] = useState({});
   // As métricas de agora, para a leitura (que demora) se juntar ao que ele
   // escreveu entretanto e não ao que havia quando carregou em "Ler".
   const metricsRef = useRef(metrics);
   metricsRef.current = metrics;
+  const fromReadRef = useRef(fromRead);
+  fromReadRef.current = fromRead;
   const [isSaving, setIsSaving] = useState(false);
 
   // Edição — métricas, observações e data são dados ANALÍTICOS: mudá-los muda
@@ -242,12 +292,14 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     || date !== initialRef.current.date || assessmentTime !== initialRef.current.assessmentTime;
   const dirtyForReal = isFormDirty && changedForReal;
   const exit = useRegistrationExit({ isDirty: dirtyForReal, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   /* Ao gravar, o check do "Registo confirmado" corre PRIMEIRO e só depois o
      ecrã fecha e leva ao Calendário no dia da avaliação. Se isto veio de
      "Gravar e sair" a caminho de outro separador, respeita esse destino —
      por isso a saída pendente é lida ANTES de exit.close() a consumir. */
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Avaliação registada') => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     /* A analyze-body pode ter mexido no perfil (o peso de uma pesagem recente,
        a intervenção a propor objetivos): relê-se sem await — é a confirmação
@@ -259,12 +311,15 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       || bodyGoalMoment(createdRecord, st.bodyAssessments, st.profile));
     // Gravado: o rascunho apaga-se JÁ (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
-      exit.close();
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('body', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');
@@ -326,14 +381,30 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (persisted.metrics) setMetrics(persisted.metrics);
     if (persisted.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     if (persisted.readState) setReadState(persisted.readState);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted.readNote) setReadNote(persisted.readNote);
+    if (persisted.fromRead) setFromRead(persisted.fromRead);
+    if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
+    if (persisted.readGone) readGoneRef.current = true;
     setIsFormDirty(true);
   }, [assessmentIdToEdit, draftStorageKey]);
 
   // O rascunho (com debounce) enquanto houver alterações por gravar; as fotos
   // à parte, em IndexedDB (draftMediaPersistence.js). Com a confirmação à
   // vista o registo está gravado: não volta a guardar-se.
-  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState }, { isDirty: dirtyForReal && !confirmation });
-  usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => { setPhotos(v); setIsFormDirty(true); });
+  /* Os prints lidos vão no rascunho pela posição (revisão da 20.ª, menor): reaberto, sem eles, tirar o print
+     lido não largava os valores dele. */
+  const readIdx = readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null;
+  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState, fromRead, readIdx, readGone: readGoneRef.current, printQuestions, printAnswers, readNote }, { isDirty: dirtyForReal && !confirmation });
+  usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => {
+    if (pendingReadIdxRef.current && Array.isArray(v)) {
+      readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
+      pendingReadIdxRef.current = null;
+    }
+    setPhotos(v); setIsFormDirty(true);
+  });
 
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
   const requireAssessmentTime = () => {
@@ -411,10 +482,15 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   //   • Métricas, observações ou data mudaram → analyze-body em mode manual
   //     com assessment_id, que regenera o resumo.
   //   • Só a hora (ou só a data numa avaliação sem métricas) → update direto.
+  /* «Tentar de novo» envia sempre o formulário de agora (20.ª crítica, P1 5a): a função guardada na falha
+     ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
+  const latestSaveRef = useRef({});
   const handleSaveEdit = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving) return;
     if (requireAssessmentTime() || blockImpossibleMetric()) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       let savedAssessment = null;
@@ -447,13 +523,16 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
       savedAssessment = await persistAssessmentTime(savedAssessment);
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedAssessment, needsReanalysis ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
+      const reanalisada = needsReanalysis && reanalisou('body', (bodyAssessments || []).find(a => a.id === assessmentIdToEdit), savedAssessment);
+      finishCreateAndGoToCalendar(savedAssessment, reanalisada ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
     } catch (err) {
+      savedLock.unlock(); // a editar, a nova tentativa atualiza a mesma avaliação
       console.error(err);
       reportSaveFailure('body', err, { step: 'edit' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveEdit() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
     } finally {
       setIsSaving(false);
     }
@@ -475,7 +554,14 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        // O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4).
+        if (photosRef.current.length >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        /* A imagem entra: o «Anular» dos prints sai, na mesma atualização que a junta (revisão de b3283fdb; bloqueava).
+           Saía ao escolher o ficheiro, e um aviso nascido durante a compressão repunha por cima do que entrou. Uma
+           imagem que não se lê, ou que o limite recusa, não muda nada: o aviso fica. */
+        mostrarAnular.tirarTodos();
+        photosRef.current = [...photosRef.current, { dataUrl, base64 }];
+        setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReadState(null);
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
@@ -492,25 +578,53 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   /* Tirar um print já lido (19.ª crítica, P2): a leitura deixava de valer e obrigava a reler, com os valores
      dela à vista. Os valores ficam (são os do formulário), a leitura vale para os prints que ficam, e há
      «Anular». Sem prints, a leitura sai. */
+  /* Tirar um print lido. Com outros prints lidos, eles pedem nova leitura (revisão da 20.ª, ponto 6: na
+     19.ª a leitura valia para os que ficavam, e os valores do print errado ficavam sem aviso); nela, os
+     lidos intactos que ela não trouxer saem. Sem nenhum, os valores que vieram da leitura e ninguém mudou
+     saem com ele; os escritos ficam (20.ª crítica, P1 7). Uma leitura a meio fica ultrapassada. «Anular» repõe o print, e os valores e a leitura de antes; se entretanto houve leitura
+     nova, repõe só o print, por ler. */
   const removePhoto = (idx) => {
-    const antes = { photos, readState, readAttempt, printQuestions, printAnswers, readNote };
     const removido = photos[idx];
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = readState && readState.count === photos.length;
+    const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
+    const lidosQueFicam = readPhotosRef.current
+      ? readPhotosRef.current.filter((p) => p !== removido && restantes.includes(p)).length
+      : (lida ? restantes.length : 0);
+    const ultimoLido = foiLido && !lidosQueFicam;
+    const largar = ultimoLido ? readUntouched(metrics, fromRead) : [];
+    const antes = {
+      readState, readAttempt, printQuestions, printAnswers, readNote, fromRead,
+      readPhotos: readPhotosRef.current, gone: readGoneRef.current,
+      valores: Object.fromEntries(largar.map((k) => [k, metrics[k]])),
+    };
+    readSeqRef.current += 1;
+    if (reading) setReading(false);
     setPhotos(restantes);
-    if (lida && restantes.length) {
-      setReadState({ ...readState, count: restantes.length });
-    } else {
-      setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
-      if (!restantes.length) setReadNote(null);
+    if (largar.length) {
+      setMetrics((m) => { const n = { ...m }; for (const k of largar) n[k] = ''; return n; });
+      setMetricTexts((prev) => { const n = { ...prev }; for (const k of largar) delete n[k]; return n; });
     }
+    // Revisão da 20.ª, ponto 6: os prints lidos que ficam pedem nova leitura (os valores ficam, à espera dela).
+    setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+    /* E a nota da leitura sai (revisão do bloco A, 7): dizia «carrega em «Guardar avaliação»» com o botão à
+       espera da nova leitura. O «Anular» devolve-a. */
+    if (foiLido && lidosQueFicam) { readGoneRef.current = true; setReadNote(null); }
+    if (foiLido && readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
+    if (ultimoLido) { setFromRead({}); readPhotosRef.current = null; setReadNote(null); readGoneRef.current = false; }
+    if (!restantes.length) setReadNote(null);
     setIsFormDirty(true);
-    /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
-       lista inteira de antes, a apagar os juntados depois, e respondia «Não consegui anular». */
-    showUndoToast(showToast, 'Print removido.', () => {
-      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
+    /* «Anular» repõe o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9). Vale só enquanto
+       nada mudou nos prints (revisão de 7674f3f8): começar uma leitura, juntar um print ou fechar tiram-no. Repõe
+       exatamente o que havia: o print, a leitura, os valores lidos e as perguntas. */
+    mostrarAnular('Print removido.', () => {
+      const agoraFotos = photosRef.current;
+      photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+      setPhotos(photosRef.current);
       setReadState(antes.readState); setReadAttempt(antes.readAttempt);
       setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
+      setFromRead(antes.fromRead); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.gone;
+      setMetrics((m) => { const n = { ...m }; for (const [k, v] of Object.entries(antes.valores)) if (isBlank(n[k])) n[k] = v; return n; });
       return true;
     });
   };
@@ -522,6 +636,12 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading) return;
+    const seq = ++readSeqRef.current;
+    const lidas = [...photos];
+    // Começa uma leitura: os «Anular» saem (revisão de 7674f3f8 e de b6fe3542).
+    tirarAvisos();
+    // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
+    const haviaLeitura = !!readState;
     setReading(true);
     setReadNote(null);
     setErrorMsg('');
@@ -529,13 +649,19 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
         body: { mode: 'preview', images: photos.map(p => p.base64), mime_type: 'image/jpeg', notes: notes.trim() || null },
       }, ANALYZE_TIMEOUT_MS));
+      if (seq !== readSeqRef.current) return; // ultrapassada: um print saiu entretanto
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
+      // Os valores da leitura entram: os «Anular» saem.
+      tirarAvisos();
       const preview = data?.preview || {};
-      const merged = mergeBodyPreview(metricsRef.current, preview.metrics);
+      const merged = mergeBodyPreview(metricsRef.current, preview.metrics, fromReadRef.current, { sourceGone: readGoneRef.current });
       setMetrics(merged.metrics);
+      setFromRead(merged.fromRead);
+      readPhotosRef.current = lidas;
+      readGoneRef.current = false;
       /* O texto por ler de um campo que a leitura preencheu sai, e o campo mostra o valor lido (revisão da
          19.ª, médio 10: «abc» ficava no texto e travava o guardar). */
       const preenchidos = Object.keys(merged.metrics).filter((k) => merged.metrics[k] !== metricsRef.current[k]);
@@ -543,16 +669,28 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
         setMetricTexts((prev) => { const n = { ...prev }; for (const k of preenchidos) delete n[k]; return n; });
       }
       setReadState({ count: photos.length, read: preview.metrics || null, classifications: preview.classifications || null });
-      setPrintQuestions(readQuestions(data));
-      setPrintAnswers({});
+      // A mesma pergunta que volta numa releitura (o mesmo id e o mesmo texto) fica com a resposta que tinha.
+      const novas = readQuestions(data);
+      setPrintQuestions(novas);
+      setPrintAnswers((prev) => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => novas.some((q) => q.id === id && printQuestions.some((p) => p.id === id && p.question === q.question)))));
       setReadNote(bodyReadNote(merged));
+      quotaHit.clear();
       setIsFormDirty(true);
     } catch (err) {
+      if (seq !== readSeqRef.current) return;
+      quotaHit.note(err);
+      /* Reler que falha (429, rede) mantém a pergunta e a resposta, como nas refeições (revisão da ligação ao plano, 3). */
+      if (haviaLeitura) {
+        setReadNote({ text: `${err.message || READ_FALLBACK_TEXT} Fica a leitura de antes.`, tone: 'warn', retry: !!err.retry });
+        return;
+      }
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ text: err.message || READ_FALLBACK_TEXT, tone: 'warn', retry: !!err.retry });
     } finally {
-      setReadAttempt(photos.length);
-      setReading(false);
+      if (seq === readSeqRef.current) {
+        setReadAttempt(photos.length);
+        setReading(false);
+      }
     }
   };
 
@@ -563,7 +701,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const hasTyped = Object.keys(typed).length > 0;
     // Os prints já lidos e os mesmos, com valores no formulário: não se volta a ler.
     const reviewed = hasTyped && readState?.count === photos.length;
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-body', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -583,17 +721,20 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
     const saved = await persistAssessmentTime(data.assessment);
     setBodyAssessments(upsertById(useAppStore.getState().bodyAssessments, saved));
-    requestId.renew();
     finishCreateAndGoToCalendar(saved, 'Avaliação registada');
+    /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+       a nova tentativa leva o mesmo pedido, e o servidor devolve a avaliação já gravada em vez de gravar outra. */
+    requestId.renew();
   };
 
   // Sem prints: os valores do formulário (mode manual) — a Carol comenta na mesma.
   const saveFromFields = async () => {
     if (isSaving) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-body', {
         body: { mode: 'manual', date, assessment_time: normalizeStartTime(assessmentTime), notes: notes.trim() || null, metrics: payloadMetricsOf(metrics), ...fastingField(notes), client_request_id: requestId.get() },
       }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
@@ -602,14 +743,18 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
       const saved = await persistAssessmentTime(data.assessment);
       setBodyAssessments(upsertById(useAppStore.getState().bodyAssessments, saved));
-      requestId.renew();
       finishCreateAndGoToCalendar(saved, 'Avaliação registada');
+      requestId.renew(); // só com tudo fechado: como na dos prints
     } catch (err) {
+      savedLock.unlock(); // rebentou depois de gravada: «Tentar de novo» e o aviso de saída voltam (o mesmo pedido)
+      // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
+      if (err?.silent) return;
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.saveFromFields() });
     } finally {
       setIsSaving(false);
     }
@@ -618,13 +763,15 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // #106: com prints por ler, o primeiro passo é lê-los; o «Analisar» vem depois.
   const needsRead = !isEditing && printsNeedRead({ photosCount: photos.length, readCount: readState?.count ?? null, attemptedCount: readAttempt });
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing || isSaving || reading) return;
     if (needsRead) { handleRead(); return; }
     if (nothingToSave) return; // o botão está inativo e diz o que falta
     if (requireAssessmentTime()) return;
     if (blockImpossibleMetric()) return;
     setErrorMsg('');
-    if (photos.length) analysis.run(analyzePhotosTask);
+    tirarAvisos();
+    if (photos.length) analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
     else saveFromFields();
   };
 
@@ -666,6 +813,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     <AnalysisFailure
           detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
         >
@@ -714,13 +862,17 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     </div>
   );
 
+  latestSaveRef.current = { handleSaveEdit, saveFromFields };
   return (
     <RegistrationShell
+      savedLock={savedLock}
       leaveMissing={nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={leaveQuota(analysis.quota, quotaHit.hit)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {
@@ -764,6 +916,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                 onRemove={removePhoto}
                 // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
                 onRead={handleRead}
+                readDone={!!photos.length && readState?.count === photos.length}
                 reading={reading}
                 note={readNote}
                 accent={ACCENT}
@@ -772,7 +925,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                 emptyHint="Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres."
                 emptyExtra={renphoExtra}
               />
-              <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+              <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
             </>
           )}
         </RegistrationSection>

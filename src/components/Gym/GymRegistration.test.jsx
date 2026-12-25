@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
 import { todayISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
@@ -137,9 +138,12 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Extensões de pernas' } });
-    // O editor é só v2: o objetivo vazio vive em «Detalhes».
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
-    fireEvent.change(screen.getByLabelText(/^Objetivo/), { target: { value: 'chegar às 12' } });
+    // O objetivo vive na persiana «Como se faz» (2026-12-23); fechá-la não perde nada.
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Extensões de pernas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever' }));
+    fireEvent.change(screen.getByLabelText('Objetivo, Extensões de pernas'), { target: { value: 'chegar às 12' } });
+    fireEvent.click(within(screen.getByTestId('howto-sheet')).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByTestId('howto-sheet')).toBeNull());
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
@@ -414,6 +418,50 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(0);
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
+  });
+
+  /* Revisão de 7674f3f8 (bloqueava), 3: o «Anular» do «Seguir sem os prints» vale só enquanto nada mudou nos prints:
+     sai ao juntar um print ou ao começar uma leitura. */
+  it.each(['juntar um print', 'começar uma leitura'])('o aviso do «Seguir sem os prints» sai ao %s', async (como) => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    const juntaN = async (n, de) => {
+      const antes = document.querySelectorAll('img[alt^="Print"]').length;
+      const files = Array.from({ length: n }, (_, i) => new File([`p${de + i}`], `p${de + i}.jpg`, { type: 'image/jpeg' }));
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(antes + n));
+    };
+    await juntaN(2, 0);
+    await passarLeitura();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    expect(await screen.findByText('Prints retirados.')).toBeInTheDocument();
+    await juntaN(1, 10);
+    if (como === 'começar uma leitura') fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText('Prints retirados.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+  });
+  it('o aviso «Print removido.» sai ao carregar em «Seguir sem os prints»', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    const files = [0, 1, 2].map((i) => new File([`p${i}`], `p${i}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(3));
+    await passarLeitura();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    const seguir = await screen.findByRole('button', { name: 'Seguir sem os prints' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    expect(await screen.findByText('Print removido.')).toBeInTheDocument();
+    fireEvent.click(seguir);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText('Print removido.')).toBeNull();
   });
 
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar
@@ -1160,7 +1208,6 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
 
     expect(screen.getByText(/A usar o plano/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Extensões de pernas')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('chegar às 12 sem falhar')).toBeInTheDocument();
     // Os alvos são SUGESTÃO: vazios, com o alvo e o kg da última vez à vista.
     const reps = screen.getAllByLabelText(/Repetições da série/);
     expect(reps).toHaveLength(3);
@@ -1171,6 +1218,11 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     expect(screen.getByText(/Os números do plano são sugestão/)).toBeInTheDocument();
     // Os exercícios vêm colapsados (#91): abre-se o da Extensões de pernas.
     fireEvent.click(screen.getByRole('button', { name: /^Extensões de pernas/, expanded: false }));
+    // O objetivo do plano está na persiana «Como se faz» do exercício aberto.
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Extensões de pernas' }));
+    expect(screen.getByTestId('howto-sheet')).toHaveTextContent('chegar às 12 sem falhar');
+    fireEvent.click(within(screen.getByTestId('howto-sheet')).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByTestId('howto-sheet')).toBeNull());
     // "Marcar todas" confirma o exercício inteiro tal e qual.
     // No v2 está no ⋯ do exercício aberto.
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Extensões de pernas' }));
@@ -1352,6 +1404,41 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     expect(screen.getByLabelText('Duração')).toHaveValue('45');
     expect(screen.queryByLabelText('Nome do exercício')).not.toBeInTheDocument();
+  });
+});
+
+/* 20.ª crítica, P2: o peso «6o» dava '' e voltava vazio depois de recarregar. */
+describe('GymRegistration — o rascunho guarda os números que não se leem', () => {
+  const KEY = 'ironcoach:u:user-1:treino-rascunho:nova';
+  const onClose = vi.fn();
+  beforeEach(() => { localStorage.removeItem(KEY); useAppStore.setState({ session: { user: { id: 'user-1' } }, profile: PROFILE, gymSessions: [], exerciseLocker: [] }); });
+  afterEach(() => { localStorage.removeItem(KEY); useAppStore.setState({ session: null }); });
+
+  it('o peso «6o» volta como estava escrito depois de recarregar; o que se lê, como sempre', async () => {
+    const { unmount } = render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Supino' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '6o' } });
+    await waitFor(() => expect(Object.values(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts || {})).toEqual(['6o']), { timeout: 2000 });
+    unmount();
+    render(<GymRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByLabelText(/^Peso da série 1 \(kg\),/)).toHaveValue('6o'));
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('12');
+  });
+
+  // 20.ª crítica, P2: a pergunta e a resposta à Carol desapareciam ao recarregar.
+  it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+    // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+    const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::photos') ? [foto] : undefined));
+    onTestFinished(() => spy.mockRestore());
+    localStorage.setItem(KEY, JSON.stringify({ name: 'Peito', ...{ printQuestions: [{ id: 'q1', question: 'Foi em passadeira?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } } }));
+    render(<GymRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em passadeira?'));
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
   });
 });
 
@@ -1614,6 +1701,8 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    // Por terminar é uma série vazia (20.ª crítica, P2): a segunda fica por preencher.
+    fireEvent.click(screen.getByTestId('exed-add-set'));
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     expect(screen.getByTestId('gr-unfinished-dialog')).toHaveTextContent('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /Cancelar e continuar/ }));
@@ -1621,6 +1710,17 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar assim' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+  });
+
+  // 20.ª crítica, P2: quem regista depois do treino escreve os valores sem tocar no ✓ e via sempre o aviso.
+  it('#105: séries com valores, sem ✓, gravam sem perguntar', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
   });
 
@@ -1680,6 +1780,63 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     expect(sent[1].answered_at).toBeNull();
   });
 
+  /* Revisão da ligação ao plano, 3: «Ler outra vez» que falha (429, rede) mantém a pergunta e a resposta, como nas
+     refeições; gravar manda a resposta. */
+  it.each([
+    ['rede', { data: null, error: 'x', status: 500 }],
+    ['429', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('reler que falha (%s): a pergunta e a resposta ficam e seguem ao gravar', async (_n, falha) => {
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce(falha);
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    await waitFor(() => expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument());
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    expect(mocks.invoke.mock.calls[2][1].body.carol_questions.map(q => [q.id, q.answer])).toEqual([['q1', 'Não']]);
+  });
+  it('reler que corre bem e traz a mesma pergunta: a resposta fica; uma pergunta nova vem sem resposta', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    const vazio = { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' };
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: vazio, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: vazio, readable: true, questions: [Q, Q2] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    expect(await screen.findByTestId('carol-question-q2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('carol-question-q2')).getByRole('button', { name: 'Não' })).not.toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // 20.ª crítica, P2: uma leitura que não preenche nada não marcava o formulário, e responder também
+  // não: o rascunho não se gravava e a resposta perdia-se ao recarregar.
+  it('responder à Carol grava o rascunho com a pergunta e a resposta', async () => {
+    const KEY = 'ironcoach:u:user-1:treino-rascunho:nova';
+    localStorage.removeItem(KEY);
+    onTestFinished(() => localStorage.removeItem(KEY));
+    useAppStore.setState({ session: { user: { id: 'user-1' } } });
+    onTestFinished(() => useAppStore.setState({ session: null }));
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    expect(await screen.findByTestId('carol-question-q1')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    await waitFor(() => {
+      const d = JSON.parse(localStorage.getItem(KEY) || '{}');
+      expect(d.printQuestions?.map((q) => q.id)).toEqual(['q1']);
+      expect(d.printAnswers).toEqual({ q1: { picked: 'Não' } });
+    }, { timeout: 2000 });
+  });
+
   it('sem perguntas na leitura, o pedido não leva carol_questions (como antes)', async () => {
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
@@ -1708,6 +1865,17 @@ describe('GymRegistration — #106: trocar um print volta a pedir a leitura', ()
     await selectPhoto({ ler: false });
     expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeDisabled();
+  });
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»; uma leitura falhada continua «Ler e preencher»', async () => {
+    render(<GymRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    expect(await screen.findByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await selectPhoto();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument());
   });
 });
 
@@ -1786,6 +1954,40 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     expect(b).toBe(a);
   });
 
+  // 20.ª crítica, P1 5a: «Tentar de novo» ficava preso ao formulário da falha; uma escolha por botão depois dela perdia-se.
+  it('«Tentar de novo» envia o formulário de agora: o esforço escolhido depois da falha vai', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null })
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null });
+    render(<GymRegistration onClose={onClose} />);
+    preencherEGravar();
+    await screen.findByText(/^A ligação falhou\./);
+    expect(mocks.invoke.mock.calls[0][1].body.exertion).toBeNull();
+    fireEvent.click(within(screen.getByTestId('gr-effort')).getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    expect(mocks.invoke.mock.calls[1][1].body.exertion).toBe(7);
+    expect(mocks.invoke.mock.calls[1][1].body.client_request_id).toBe(mocks.invoke.mock.calls[0][1].body.client_request_id);
+  });
+
+  // 20.ª crítica, P1 5b: a 1.ª tentativa gravou e a resposta perdeu-se; a 2.ª, com o esforço mudado, vinha
+  // «replayed» e o esforço novo perdia-se. Agora reenvia-se o corpo de agora, com o id e resend.
+  it('«Tentar de novo» com o esforço mudado e a resposta repetida: reenvia com session_id e resend', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null })
+      .mockResolvedValueOnce({ data: { session: { id: 'sess-r', date: '2026-10-31' }, sets: [], replayed: true }, error: null })
+      .mockResolvedValueOnce({ data: { session: { id: 'sess-r', date: '2026-10-31', exertion: 7 }, sets: [] }, error: null });
+    render(<GymRegistration onClose={onClose} />);
+    preencherEGravar();
+    await screen.findByText(/^A ligação falhou\./);
+    fireEvent.click(within(screen.getByTestId('gr-effort')).getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const reenvio = mocks.invoke.mock.calls[2][1].body;
+    expect(reenvio).toMatchObject({ resend: true, session_id: 'sess-r', exertion: 7, mode: 'manual' });
+    await waitFor(() => expect(useAppStore.getState().gymSessions.find((s) => s.id === 'sess-r')?.exertion).toBe(7));
+  });
+
   it('replayed: true conta como sucesso e não aparece duas vezes no store', async () => {
     useAppStore.setState({ gymSessions: [{ id: 'sess-x', date: '2026-10-31' }] });
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-x', date: '2026-10-31' }, sets: [], replayed: true }, error: null });
@@ -1804,4 +2006,314 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty('client_request_id');
   });
+});
+
+/* Revisão do bloco A, 2 (já existia em master): lia um print errado, tirava-o, lia o certo e ficavam os
+   exercícios e os valores dos dois. */
+describe('GymRegistration — o print trocado', () => {
+  const pv = (exercises, metrics = {}) => ({ data: { preview: { session_name: null, categories: [], class_types: [], metrics, exercises }, readable: true }, error: null });
+  const ex = (name, reps) => ({ name, type: 'forca', plan_block_index: null, sets: [{ reps, weight: 40, duration_seconds: null, distance_km: null, laps: null }] });
+  const juntar = async (n) => {
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File([`p${n}`], `p${n}.jpg`, { type: 'image/jpeg' })] } });
+    await screen.findByAltText(`Print ${n}`);
+  };
+  const ler = async (vezes) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(vezes));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  };
+  const nomes = () => [...document.querySelectorAll('input[id^="gs-name-"]')].map((i) => i.value);
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, gymSessions: [] }); });
+
+  it('tirar o print errado larga os exercícios dele; o certo entra sozinho', async () => {
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 })).mockResolvedValueOnce(pv([ex('Prensa', 10)]));
+    render(<GymRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    expect(nomes()).toEqual(['Remada']);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    await juntar(1);
+    await ler(2);
+    expect(nomes()).toEqual(['Prensa']);
+    expect(screen.queryByText(/já tens esses exercícios/)).toBeNull();
+  });
+
+  /* Revisão do bloco A, print trocado, extra: tirar o print errado que tinha substituído a duração do plano
+     deixava-a vazia; volta ao alvo. */
+  it('tirar o print que substituiu a duração do plano: a duração volta ao alvo', async () => {
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    useAppStore.setState({ planItemPrefill: { id: 'it-dur', kind: 'ginasio', planned_date: hojeISO, target_duration_min: 50, prescription: null } });
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { duration_seconds: 3600 }));
+    render(<GymRegistration onClose={vi.fn()} />);
+    const dur = () => document.querySelector('input[id^="gr-duracao"]')?.value;
+    await juntar(1);
+    await ler(1);
+    expect(dur()).not.toBe('50');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(dur()).toBe('50'));
+    useAppStore.setState({ planItemPrefill: null });
+  });
+
+  /* Bloco C da 20.ª: «Anular» também ao tirar um print, como na avaliação. */
+  it('tirar o print lido e «Anular»: o print volta, com o exercício e a FC que vieram dele', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }));
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(await screen.findByText('Print removido.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    await screen.findByAltText('Print 1');
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('160');
+    expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+  });
+
+  /* Revisão de 7674f3f8 (bloqueava): começar outra leitura tira o «Anular»; a leitura nova fica. */
+  it('o caminho contrário: com outra leitura entretanto, o «Anular» já não está e ficam os exercícios da nova', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)])).mockResolvedValueOnce(pv([ex('Prensa', 10)]));
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await ler(2);
+    expect(nomes()).toEqual(['Prensa']);
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(1);
+  });
+
+  /* Revisão do bloco A, print trocado, extra: «Seguir sem os prints» tirava os prints e deixava o exercício e a
+     FC que só tinham vindo deles. O «Anular» devolve tudo. */
+  it('«Seguir sem os prints» tira também o exercício e a FC lidos; o «Anular» devolve-os', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    expect(nomes()).toEqual(['Remada']);
+    expect(fc()).toBe('160');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(fc()).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('160');
+  });
+
+  /* Revisão do bloco A, print trocado, 2.ª ronda: o «Anular» repunha o formulário inteiro de antes e apagava o que
+     ele escreveu entretanto. Devolve só o que saiu e continua como ficou. */
+  it('o «Anular» do «Seguir sem os prints» não apaga o que ele escreveu entretanto', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    // Entretanto escreve a FC máxima e a média à mão.
+    fireEvent.change(document.getElementById('gr-fc-maxima-bpm') || document.getElementById('gr-fc-max-bpm'), { target: { value: '181' } });
+    fireEvent.change(document.getElementById('gr-fc-media-bpm'), { target: { value: '155' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('155');
+    expect((document.getElementById('gr-fc-maxima-bpm') || document.getElementById('gr-fc-max-bpm')).value).toBe('181');
+  });
+
+  /* 2.ª ronda: trocar de treino do plano passa a duração que estava no alvo para o alvo novo; a escrita fica. */
+  it('trocar de treino do plano: a duração no alvo passa para o novo; «Mudar» tira-a', () => {
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    const it1 = { id: 'g1', plan_id: 'pg', kind: 'ginasio', planned_date: hojeISO, status: 'pendente', title: 'Força A', target_duration_min: 50, prescription: null };
+    const it2 = { ...it1, id: 'g2', title: 'Força B', target_duration_min: 35 };
+    useAppStore.setState({ coachPlans: [{ id: 'pg', status: 'aceite' }], coachPlanItems: [it1, it2] });
+    render(<GymRegistration onClose={vi.fn()} />);
+    const dur = () => document.querySelector('input[id^="gr-duracao"]')?.value;
+    const region = () => screen.getByRole('region', { name: /Treino do plano/ });
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Usar o plano/ })[0]);
+    if (!dur()) fireEvent.click(screen.getByRole('button', { name: /Preencher à mão|Escrever à mão/ }));
+    expect(dur()).toBe('50');
+    fireEvent.click(within(region()).getByRole('button', { name: 'Mudar' }));
+    expect(dur()).toBe('');
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Usar o plano/ })[1]);
+    expect(dur()).toBe('35');
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [] });
+  });
+
+  it('o caminho contrário: «Seguir sem os prints» deixa o que ele escreveu', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    fireEvent.change(document.getElementById('gr-fc-media-bpm'), { target: { value: '158' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(document.getElementById('gr-fc-media-bpm').value).toBe('158');
+  });
+
+  it('o caminho contrário: o exercício que ele mexeu fica ao tirar o print', async () => {
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)]));
+    render(<GymRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(nomes()).toEqual(['Remada']);
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('9');
+  });
+});
+
+/* A análise ao guardar, numa edição (regra 3): com nova análise da Carol, a folha mostra-a; uma edição que não
+   passa pela Carol fica com a confirmação de hoje. */
+describe('GymRegistration — a análise ao guardar, a editar', () => {
+  const SESS = { id: 'sess-a', date: '2026-01-05', kind: 'forca', name: 'Pernas', categories: ['Pernas'], notes: 'nota', duration_seconds: 3000, coach_notes: 'A análise antiga.', workout_session_sets: [] };
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => setDesignV2(true));
+    mocks.invoke.mockReset().mockResolvedValue({ data: { session: { ...SESS, notes: 'nota nova', coach_notes: 'A análise nova.' }, sets: [] }, error: null });
+    mocks.updateSession.mockReset().mockResolvedValue({ error: null });
+    useAppStore.setState({ profile: PROFILE, gymSessions: [SESS], loadInitialData: vi.fn().mockResolvedValue(), newlyCreatedRecord: null, activeTab: 'ginasio', navGuard: null });
+  });
+  afterEach(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null }); });
+
+  it('com nova análise (mudaram as observações): sem o visto, a folha leva a análise nova e «Treino reanalisado pela Carol»', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('nota'), { target: { value: 'nota nova' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ analysis: true, label: 'Treino reanalisado pela Carol', record: { coach_notes: 'A análise nova.' } }));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+  });
+
+  /* Revisão da análise ao guardar, 5: a Carol falhou e o servidor devolve a análise antiga. Não houve reanálise. */
+  it('com a Carol a falhar (veio a análise de antes): «Treino atualizado», a confirmação de hoje, sem folha', async () => {
+    mocks.invoke.mockReset().mockResolvedValue({ data: { session: { ...SESS, notes: 'nota nova' }, sets: [] }, error: null });
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('nota'), { target: { value: 'nota nova' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(document.body.textContent).toContain('Treino atualizado');
+    expect(document.body.textContent).not.toContain('reanalisado');
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+  });
+
+  it('sem passar pela Carol (só o nome): a confirmação de hoje, sem folha', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('Pernas'), { target: { value: 'Pernas A' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+  });
+});
+
+/* Bloco C, revisão, 1 a 4: o «Anular» de um print tirado, no ginásio. */
+describe('GymRegistration — o «Anular» dos prints tirados', () => {
+  const T = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const LIMITE = 'Já tens 6 prints, o máximo. Tira um para juntar outro.';
+  const nPrints = () => document.querySelectorAll('img[alt^="Print"]').length;
+  const duracao = () => document.getElementById('gr-duracao-ex-43m')?.value ?? null;
+  const leitura = (duration_seconds) => ({ data: { preview: { exercises: [], metrics: { duration_seconds }, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
+  const juntaN = async (n, de) => {
+    const antes = nPrints();
+    const files = Array.from({ length: n }, (_, i) => new File([`q${de + i}`], `q${de + i}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+    await waitFor(() => expect(nPrints()).toBe(antes + n));
+  };
+  const ler = async (vezes) => {
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(vezes));
+    await T(60);
+  };
+  const anular = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); await T(40); };
+  const montar = async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    return render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+  };
+  beforeEach(() => { mocks.invoke.mockReset(); localStorage.clear(); useAppStore.setState({ profile: PROFILE, gymSessions: [] }); });
+
+  /* Revisão de 7674f3f8 (bloqueava): o aviso «Print removido.» vale só enquanto nada mudou nos prints. Sai logo que
+     comece uma leitura, se junte um print ou se feche o formulário. */
+  it.each(['juntar um print', 'começar uma leitura'])('1) o aviso «Print removido.» sai ao %s', async (como) => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'x', status: 500 });
+    await montar();
+    await juntaN(2, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    if (como === 'juntar um print') await juntaN(1, 10);
+    else fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await T(30);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+  it('1) o contrário: sem mexer nos prints, o aviso fica e o «Anular» repõe o print', async () => {
+    await montar();
+    await juntaN(2, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    await anular();
+    expect(nPrints()).toBe(2);
+  });
+  /* Revisão de 7674f3f8, 4: o limite de 6 conta quando a imagem entra, depois de comprimir. */
+  it('1) dois prints escolhidos ao mesmo tempo com 5 à vista: entra um, e diz o limite', async () => {
+    await montar();
+    await juntaN(5, 0);
+    const input = document.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [new File(['x1'], 'x1.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(input, { target: { files: [new File(['x2'], 'x2.jpg', { type: 'image/jpeg' })] } });
+    await T(60);
+    expect(nPrints()).toBe(6);
+    expect(screen.getByText(LIMITE)).toBeInTheDocument();
+  });
+
+  it('2) dois prints tirados seguidos: um só aviso, e o «Anular» dele repõe os dois e a duração lida', async () => {
+    mocks.invoke.mockResolvedValueOnce(leitura(2580));
+    await montar();
+    await juntaN(2, 0);
+    await ler(1);
+    expect(duracao()).toBe('43:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(nPrints()).toBe(0);
+    expect(screen.getAllByText('Print removido.')).toHaveLength(1);
+    await anular();
+    expect(nPrints()).toBe(2);
+    expect(duracao()).toBe('43:00');
+  });
+
+  it('3) o aviso «Print removido.» sai quando o formulário fecha; o contrário: com ele aberto, fica', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const { rerender } = render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    await selectPhoto({ ler: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    rerender(<ToastProvider><div /></ToastProvider>);
+    await T(20);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+
 });

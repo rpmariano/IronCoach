@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { showUndoToast } from '../shared/undoToast';
 import { useToast } from '../shared/ToastProvider';
 import { focusAfterRemove, focusFirstField, rescueFocus } from '../../utils/usefulFocus';
@@ -8,6 +9,8 @@ import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -19,6 +22,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-mealreg.css';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
+import { leaveQuota } from '../../utils/useQuotaHit';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { suggestedMealTime } from '../../utils/dayOrder';
@@ -29,10 +33,11 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -95,7 +100,6 @@ function getDefaultMealType() {
 function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRestart = null }) {
   const { profile, meals, setMeals, loadInitialData, setNavGuard, coachPlans, coachPlanItems, session, pantryFoods: storedPantry, mealTemplates: storedTemplates, foodRules: storedRules, pantryLoaded, pantryUserId, loadPantry } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
-  const requestId = useClientRequestId();
   // A despensa (bugs #48/#52, fase C): sugestões ao escrever e os habituais
   // desta refeição. Um alimento da despensa já não é analisado.
   // A que está em memória pode ser de outra conta (sessão trocada sem recarregar).
@@ -119,10 +123,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
   const [openedDay] = useState(mealIdToEdit ? null : dateIso);
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  // O texto das gramas que não se leem, para o rascunho (Field.jsx, DraftTextsContext; 20.ª crítica, P2).
+  const draftTexts = useDraftTexts();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Comum aos dois caminhos
@@ -164,10 +172,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readState, setReadState] = useState(null); // { count, written, items, facts } | null
   const [readAttempt, setReadAttempt] = useState(null); // { count, written } | null
   // A leitura bateu na quota (429): guardar dava o mesmo, e a barra não promete «A análise vem logo a seguir».
+  // false, ou o âmbito ('day' | 'hour' | true), para a frase do aviso de saída. Limpa-se ao começar uma leitura.
   const [readQuota, setReadQuota] = useState(false);
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
+  /* As leituras com êxito (revisão do bloco B, dados e registos, 3): o «Anular» de juntar ou tirar fotos só deixa de
+     repor a leitura de antes se houve outra leitura que valeu. Contava as começadas (readSeqRef), e uma releitura
+     que falhou deitava fora a leitura corrigida. Como o readGenRef da Avaliação. */
+  const readGenRef = useRef(0);
   const { showToast } = useToast();
   /* Os «Anular» que repõem o que está neste registo (fotos, alimentos, a leitura) saem com ele (4.ª revisão):
      fechado o registo, diziam «Anulado.» sem repor nada. */
@@ -175,11 +188,21 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const avisoComAnular = (...args) => {
     const tirar = showUndoToast(showToast, ...args);
     if (typeof tirar === 'function') avisosDoRegisto.current.add(tirar);
+    return tirar;
   };
+  const relerAvisoRef = useRef(null);
   useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
   const photosInputRef = useRef(null);
+  /* O «Anular» que repõe a leitura de antes cancela a que está a meio (revisão dos dados e registos): as correções
+     voltavam e a leitura em curso acabava depois e substituía tudo. */
+  const cancelarLeitura = () => { readSeqRef.current += 1; setReading(false); };
   const forgetRead = () => {
     readSeqRef.current += 1;
+    if (typeof relerAvisoRef.current === 'function') relerAvisoRef.current();
+    relerAvisoRef.current = null;
+    /* A leitura a meio fica ultrapassada e o seu fim já não conta (o `finally` só limpa a da sequência de
+       agora): sem isto, tirar ou juntar uma foto a meio deixava o «Guardar» morto (20.ª crítica, P1 1). */
+    setReading(false);
     setReadState(null); setReadAttempt(null); setReadQs([]); setReadAnswers({}); setReadNote(null);
   };
 
@@ -232,6 +255,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   /* Só fotos já são alterações (19.ª crítica, P1): o ✕ fechava sem aviso e perdia-as. */
   const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   // Ao gravar uma refeição NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da refeição — mesmo padrão de RunAgenda.jsx
@@ -248,6 +272,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // `extras`: o que mais o ecrã do resultado mostra — pantryAdded, os
   // produtos que entraram já na despensa por um rótulo (bug #48, fase C).
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Refeição registada', extras = {}) => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     // O primeiro registo deste tipo: a Carol diz o que ele quer dizer
     // (utils/firstRecord.js). Só ao criar — editar a única corrida não é "a primeira".
@@ -256,12 +281,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
-      exit.close();
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('meal', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...extras });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...(analysis ? { analysis: true, label } : {}), ...extras });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');
@@ -301,6 +329,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
     restoredForKeyRef.current = draftStorageKey;
+    if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
 
     const canonicalItems = (meal.meal_items || []).map((it, i) => ({
       key: it.id || `${Date.now()}-${i}`,
@@ -339,6 +368,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
     setResumed({ savedAt: persisted.savedAt });
+    if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
     if (persisted.date) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
@@ -363,9 +393,19 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   usePersistedFormDraft(draftStorageKey, {
     date, mealTime, mealType, notes, manualItems, itemName, itemGrams, planChoice,
     readState, readQs, readAnswers, readNote, readAttempt,
+    numberTexts: draftTexts.texts,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation });
+  /* Só com fotos também (revisão do bloco B, dados e registos, 4): o rascunho ficava sem data, hora e tipo, e no
+     dia seguinte a refeição caía no dia errado. Não marca isFormDirty: o ecrã das fotos fica como está. */
+  }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation });
+  /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
+     deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
+  const teveFotosRef = useRef(false);
+  useEffect(() => {
+    if (photos.length) { teveFotosRef.current = true; return; }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
+  }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* Desde 2026-09-28 a hora vai no próprio pedido à analyze-meal, que a
      grava com a refeição — para a Carol a ler na análise (antes gravava-se
@@ -425,12 +465,18 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       return;
     }
     let failed = 0;
+    /* Juntar uma foto depois de ler deita fora a leitura, as correções e as respostas: com «Anular»
+       (20.ª crítica, P2), como tirar uma foto e reler. */
+    const antes = readState ? { readState, readNote, readAttempt, readQs, readAnswers } : null;
+    const juntadas = [];
     // O 7.º não se descarta em silêncio (18.ª crítica, P2).
     if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'fotos'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        const foto = { dataUrl, base64 };
+        juntadas.push(foto);
+        setPhotos(prev => [...prev, foto]);
         forgetRead();
       } catch (err) {
         failed += 1;
@@ -439,6 +485,23 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     // Uma foto que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
+    if (antes && juntadas.length) {
+      const seqDepois = readGenRef.current;
+      // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
+      avisoComAnular(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
+        setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
+        /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
+           sem a foto, pede-se nova leitura. */
+        if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+        cancelarLeitura();
+        setReadState(antes.readState);
+        setReadNote(antes.readNote);
+        setReadAttempt(antes.readAttempt);
+        setReadQs(antes.readQs);
+        setReadAnswers(antes.readAnswers);
+        return true;
+      });
+    }
   };
 
   // Tirar uma foto leva o que se leu: com «Anular», como «Remover todas» (17.ª crítica, P2).
@@ -449,8 +512,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
+    const seqDepois = readGenRef.current;
     avisoComAnular('Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
+      // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
+      if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+      cancelarLeitura();
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -465,8 +532,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setPhotos([]);
     forgetRead();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
+    const seqDepois = readGenRef.current;
     avisoComAnular(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
+      // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
+      if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+      cancelarLeitura();
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -499,6 +570,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
+    setReadQuota(false);
     setReading(true);
     const seq = ++readSeqRef.current;
     const count = photos.length;
@@ -522,6 +594,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
+      readGenRef.current += 1;
       // Reler sem ver nada não deita fora a leitura que havia (revisão da 19.ª, médio 11).
       if (!items.length && antes) {
         setReadNote({ tone: 'warn', text: 'Desta vez não vi alimentos nas fotos. Fica a leitura de antes.' });
@@ -536,7 +609,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
         setIsFormDirty(true);
         if (antes) {
-          avisoComAnular('Li as fotos outra vez.', () => {
+          // As fotos mudaram depois de reler (a regra do ponto 7 da 20.ª): o aviso sai (forgetRead), porque a
+          // leitura de antes já não é destas fotos.
+          relerAvisoRef.current = avisoComAnular('Li as fotos outra vez.', () => {
+            cancelarLeitura();
             setReadState(antes.readState);
             setReadQs(antes.readQs);
             setReadAnswers(antes.readAnswers);
@@ -548,7 +624,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
-      if (isQuotaError(err)) setReadQuota(true);
+      if (isQuotaError(err)) setReadQuota(err.quotaScope || true);
       // Reler que falha mantém a leitura, as correções e as respostas (revisão da 19.ª, médio 11).
       if (antes) {
         setReadNote({ tone: 'warn', text: `${err.message || 'Não consegui ler as fotos agora.'} Fica a leitura de antes.` });
@@ -627,7 +703,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       ...(atRead.length ? { items_written: atRead } : {}),
       ...(novos.length ? { items_new: novos } : {}),
     } : (manualItems.length ? { items: manualItems.map(i => ({ name: i.name, grams: i.grams })) } : {});
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -650,7 +726,6 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       console.warn('Aviso: análise retornou 0 itens', data);
     }
     setMeals(upsertById(useAppStore.getState().meals, mealWithItems));
-    requestId.renew();
     // A refeição ensinou a despensa (fase A): as sugestões seguintes já a contam.
     useAppStore.getState().loadPantry?.();
     // dev-back 33fccf8a: as respostas que a Carol não conseguiu aplicar ao gravar (a reestimativa
@@ -660,6 +735,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       ...(data.pantry_added?.length ? { pantryAdded: data.pantry_added } : {}),
       ...(unapplied.length ? { unappliedQuestionIds: unapplied } : {}),
     });
+    /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+       a nova tentativa leva o mesmo pedido, e o servidor devolve a refeição já gravada em vez de gravar outra. */
+    requestId.renew();
   };
 
   // ----------------------------------
@@ -735,6 +813,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setManualItems(prev => [...prev, { key: `${Date.now()}-${prev.length}`, name: variant.name, grams }]);
     setIsFormDirty(true);
     setVariantQueue((q) => q.slice(1));
+    setFoodError('');
     itemNameRef.current?.focus();
   };
   /* Desde 2026-10-05 só um alimento da despensa COMPLETO (os 7
@@ -915,7 +994,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const finalizeManualTask = async () => {
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         mode: 'manual',
@@ -932,9 +1011,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
     const savedMeal = await persistMealTime(data.meal);
     setMeals(upsertById(useAppStore.getState().meals, savedMeal));
-    requestId.renew();
     useAppStore.getState().loadPantry?.();
     finishCreateAndGoToCalendar(savedMeal, 'Refeição registada');
+    requestId.renew(); // só com tudo fechado: como na das fotos
   };
 
   // Um só "Guardar refeição": com fotos vai tudo junto (fotos + alimentos
@@ -963,14 +1042,30 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
   /* Um alimento escrito e não juntado com o + (19.ª crítica, P1): ia-se em silêncio ao guardar. Trava,
      com a frase no campo. */
+  // As gramas escritas no campo de juntar (também as que não se leem, que dão '').
+  const pendingGrams = () => String(itemGramsRef.current?.value ?? itemGrams ?? '').trim() !== '';
   const blockPendingItem = () => {
+    /* Uma variante por escolher (20.ª crítica, P1 11): o alimento ia-se em silêncio ao guardar. Trava como um
+       alimento por juntar, com a frase junto da escolha e o foco na primeira opção. */
+    if (variantPick) {
+      setFoodError(`Ainda não escolheste qual era «${variantPick.food.name}»: toca numa das opções, ou em «Cancelar».`);
+      setTimeout(() => document.querySelector('[data-testid="meal-variant-pick"] button')?.focus(), 0);
+      return true;
+    }
     const pendente = itemName.trim();
+    /* Só gramas, sem nome (20.ª crítica, P2): perdiam-se ao guardar, sem aviso. Trava, com o foco no nome. */
+    if (!pendente && pendingGrams()) {
+      setFoodError('Escreve o nome do alimento.');
+      itemNameRef.current?.focus();
+      return true;
+    }
     if (!pendente) return false;
     setFoodError(`Ainda não juntaste «${pendente}»: toca no + para o juntar, ou apaga o nome.`);
     itemNameRef.current?.focus();
     return true;
   };
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing || reading) return;
     if (blockPendingItem()) return;
     if (!canAnalyze) return;
@@ -987,7 +1082,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
-    analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
+    analysis.run(savedLock.releaseOnFail(photos.length ? analyzePhotosTask : finalizeManualTask));
   };
 
   // ----------------------------------
@@ -1032,11 +1127,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
       savedMeal = await persistMealTime(savedMeal);
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedMeal, needsReanalysis ? 'Refeição reanalisada pela Carol' : 'Refeição atualizada');
+      const reanalisada = needsReanalysis && reanalisou('meal', (meals || []).find(m => m.id === mealIdToEdit), savedMeal);
+      finishCreateAndGoToCalendar(savedMeal, reanalisada ? 'Refeição reanalisada pela Carol' : 'Refeição atualizada');
     }
   };
 
   const handleSaveEdit = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing) return;
     if (blockPendingItem()) return;
     const semNome = manualItems.find((it) => !String(it.name ?? '').trim());
@@ -1052,7 +1149,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     if (blockBadGrams()) return;
     setErrorMsg('');
-    analysis.run(saveEditTask);
+    analysis.run(savedLock.releaseOnFail(saveEditTask));
   };
 
   /* Ação primária do ecrã — vive na ActionBar fixa (ponto 2 do handoff), não
@@ -1127,6 +1224,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
             onManual={!isEditing && photos.length > 0
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
@@ -1235,17 +1333,21 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   ) : null;
 
   return (
+    <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
+      savedLock={savedLock}
       leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
       icon={Camera}
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={leaveQuota(analysis.quota, readQuota)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
       onSaveAndLeave={() => {
         // Um alimento por juntar: fecha o diálogo e diz-se no campo (revisão da 19.ª, médio 12: ficava aberto, a tapar o erro).
-        if (itemName.trim()) { exit.cancelLeave(); blockPendingItem(); return; }
+        if (itemName.trim() || variantPick || pendingGrams()) { exit.cancelLeave(); blockPendingItem(); return; }
         if (isEditing) { handleSaveEdit(); return; }
         // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
         if (reading) { exit.cancelLeave(); setErrorMsg(MEAL_WAIT_READ_TEXT); return; }
@@ -1400,6 +1502,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               />
               <FieldInput
                 ref={itemGramsRef}
+                id="mr-gramas-novo"
                 number="carga"
                 unit="g"
                 aria-label="Gramas do alimento a adicionar (opcional)"
@@ -1439,7 +1542,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       {v.variant_label}<span className="mealreg-chip-sub"> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="v2-act">Cancelar</button>
+                  {/* Cancelar leva o foco ao campo do alimento (revisão da 20.ª): ficava no botão que saiu. */}
+                  <button type="button" onClick={() => { setVariantQueue((q) => q.slice(1)); setFoodError(''); itemNameRef.current?.focus(); }} className="v2-act">Cancelar</button>
                 </div>
               </div>
             )}
@@ -1664,6 +1768,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           />
         )}
     </RegistrationShell>
+    </DraftTextsContext.Provider>
   );
 }
 

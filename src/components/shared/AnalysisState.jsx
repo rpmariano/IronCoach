@@ -1,4 +1,4 @@
-import { SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT } from '../../utils/clientRequestId';
+import { SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT, KEPT_OLD_TEXT, NO_ANSWER_TEXT, QUOTA_KEPT_OLD_TEXT } from '../../utils/clientRequestId';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LogoLoader from './LogoLoader';
@@ -44,6 +44,11 @@ const PASSOS_MANUAL_SEM_REFERENCIA = {
   run: [...PASSOS_MANUAL.run.slice(0, -1), 'A ver onde encaixa na tua semana…'],
   body: [...PASSOS_MANUAL.body.slice(0, -1), 'A guardar como ponto de partida…'],
 };
+/* As cores do texto na camada escura (20.ª crítica, P1 10): fixas, como a camada. Pior caso: a camada a 74 %
+   sobre um ecrã branco (Claro), #474B51; todas passam 4,5:1 aí e no escuro. */
+export const ANALYSIS_INK = { label: '#CBD5E1', step: '#DDD3FF', note: '#E2E8F0' };
+export const ANALYSIS_SCRIM = [7, 12, 20, 0.74];
+
 const PASSO_MS = 2400;
 const DEMORA_MS = 12000;
 
@@ -195,12 +200,14 @@ export function AnalysisSkeleton({
             <CarolCena kind={kind} size={alturaCena} fallback={<LogoLoader size={64} label={null} />} onFalhou={() => setSemCena(true)} />
           </div>
           {/* A Carol a trabalhar: a linha fixa por cima das frases (que descrevem o que a análise faz). */}
-          <span data-testid="analysis-carol-line" style={{ fontSize: 11, fontWeight: 800, letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: 'var(--text-4)' }}>
+          {/* Cores claras fixas sobre a camada escura fixa (20.ª crítica, P1 10): as do tema ficavam escuras
+              no Claro (1,25 a 1,6:1). ANALYSIS_INK, abaixo: ≥ 4,5:1 nos três temas, mesmo sobre um ecrã branco. */}
+          <span data-testid="analysis-carol-line" style={{ fontSize: 12, fontWeight: 800, letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: ANALYSIS_INK.label }}>
             A Carol está a analisar
           </span>
           {steps && (
             <div data-testid="analysis-step" className="flex items-center justify-center" style={{ gap: 10 }}>
-              <span className="min-w-0 text-center" style={{ fontSize: 13, fontWeight: 700, color: 'var(--coach-soft)' }}>
+              <span className="min-w-0 text-center" style={{ fontSize: 13, fontWeight: 700, color: ANALYSIS_INK.step }}>
                 <span key={step.text} className="fade-in" style={{ display: 'inline-block' }}>{step.slow ? 'Está a demorar mais do que o costume. Continuo.' : step.text}</span>
               </span>
               <span className="inline-flex items-center" style={{ gap: 4 }} aria-hidden="true">
@@ -212,7 +219,7 @@ export function AnalysisSkeleton({
           )}
         </div>
         {note && (
-          <p style={{ margin: 0, fontSize: 'var(--text-xs)', lineHeight: 1.55, color: 'var(--text-muted)' }}>
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: ANALYSIS_INK.note }}>
             {note}
           </p>
         )}
@@ -233,12 +240,13 @@ export function AnalysisSkeleton({
  *   children     o que fazer, dito por quem monta
  *   detail       a mensagem da Edge Function: distingue «tenta outra vez» de «isto não se resolve sozinho»
  *   onManual     alternativa manual (rótulo: manualLabel)
+ *   keptOld      o registo já existe (um reenvio que falhou): a quota não diz «ainda não ficou»
  *   quota        false | true | 'hour' | 'day' | 'final' — a quota (429) ou uma recusa final: a frase é a
  *                do servidor, sem causa técnica. «Por hoje chega» só no limite diário.
  */
 export const QUOTA_KEPT_TEXT = 'Ainda não ficou guardado. O que escreveste fica aqui.';
 
-export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false }) {
+export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false, keptOld = false }) {
   const cause = quota === 'final' ? 'final' : quota ? 'quota' : classifyAnalysisFailure(detail);
   const causa = quota
     ? { title: quota === 'day' ? 'Por hoje chega' : quota === 'final' ? 'Não consegui usar esta imagem' : 'Uma pausa', lead: null }
@@ -252,7 +260,8 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
      («As fotos ficaram guardadas.») ficava a dizer que guardou e que não guardou. */
   /* A ligação que falhou ao guardar já diz tudo (19.ª crítica, A3-6): por cima, «A ligação falhou… podes
      seguir sem os prints» e, por baixo, «Pode já ter ficado guardado», duas coisas na mesma caixa. */
-  if (!quota && (/^Não consegui guardar/.test(String(detail || '')) || detail === SAVE_NETWORK_TEXT || detail === SAVE_RETRY_SAFE_TEXT)) {
+  // O reenvio que falhou (saveResend) também diz tudo sozinho (revisão da 20.ª).
+  if (!quota && (/^Não consegui guardar/.test(String(detail || '')) || [SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT, KEPT_OLD_TEXT, NO_ANSWER_TEXT].includes(detail))) {
     return (
       <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause="save" className="v2-fail">
         <p>{detail}</p>
@@ -269,7 +278,7 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
         {!repeteTitulo && <><b>{title || causa.title}.</b>{' '}</>}
         {quota ? (detail || null) : <>{causa.lead && <>{causa.lead} </>}{children}</>}
       </p>
-      {quota && quota !== 'final' && <p data-testid="analysis-failure-kept" className="v2-fail-why">{QUOTA_KEPT_TEXT}</p>}
+      {quota && quota !== 'final' && <p data-testid="analysis-failure-kept" className="v2-fail-why">{keptOld ? QUOTA_KEPT_OLD_TEXT : QUOTA_KEPT_TEXT}</p>}
       {detail && !quota && <p data-testid="analysis-failure-detail" className="v2-fail-why">{detail}</p>}
       {onManual && <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0" onClick={onManual}>{manualLabel}</button>}
     </div>

@@ -71,6 +71,23 @@ describe('Layout — o menu do «+» no v2', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
   });
 
+  // 20.ª crítica, P3: fechar um registo aberto pelo «+» levava o foco ao título escondido «Início».
+  it.each([['um registo', 'Registar corrida', () => useAppStore.setState({ openCreationMode: null })], ['a folha da água', 'Registar água', () => useAppStore.setState({ waterSheetOpen: false })]])(
+    'fechar %s aberto pelo «+» devolve o foco ao «+»', async (_nome, linha, fechar) => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ openRegistrationV2: (mode) => useAppStore.setState({ openCreationMode: mode }), waterSheetOpen: false, featureFlags: { water: true } });
+      render(<Layout><div /></Layout>);
+      const mais = screen.getByRole('button', { name: 'Registar treino, refeição ou prova' });
+      mais.focus();
+      fireEvent.click(mais);
+      fireEvent.click(within(screen.getByTestId('fab-sheet-v2')).getByText(linha));
+      // O registo abre por cima e o foco vai para o título dele; ao fechar, perdia-se.
+      document.activeElement.blur();
+      act(() => fechar());
+      await act(() => new Promise((r) => setTimeout(r, 200)));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
+    });
+
   it('o separador da Carol: no v2 o balão do Lucide (20 px), com o nome «Carol»; na v1 a cara dela', () => {
     const { unmount } = render(<Layout><div /></Layout>);
     const v1 = screen.getByRole('button', { name: 'Carol' });

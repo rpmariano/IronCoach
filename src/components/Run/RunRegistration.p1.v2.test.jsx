@@ -86,6 +86,92 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(screen.getByRole('heading', { name: 'Do diploma (opcional)' })).toBeInTheDocument();
   });
 
+  /* 20.ª crítica (área 3, P3 10): o modo prova era o único registo sem número nem ✓ nas secções. */
+  it('as secções são passos numerados, e o resultado ganha o ✓ com o tempo oficial', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const passo = (titulo) => screen.getByRole('heading', { level: 2, name: titulo }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo('O resultado')).toHaveTextContent('1');
+    expect(passo('Como correu')).toHaveTextContent('2');
+    expect(passo('Memórias')).toHaveTextContent('3');
+    // «Como correu» e «Memórias» dizem «opcional» na secção; o esforço não o repete.
+    expect(screen.getByRole('heading', { level: 2, name: 'Como correu' }).closest('section')).toHaveTextContent('opcional');
+    expect(screen.getByText('Esforço (1 a 10)')).toBeInTheDocument();
+    expect(passo('O resultado')).not.toHaveAttribute('aria-label');
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    expect(passo('O resultado')).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+  });
+
+  it('o contrário: com um tempo oficial impossível, o resultado fica sem ✓', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '0:10:00' } });
+    const passo = screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo).not.toHaveAttribute('aria-label');
+    expect(passo).toHaveTextContent('1');
+  });
+
+  /* Bloco C, revisão: o ✓ d'«O resultado» só com o passo todo sem erros, como no guardar (raceTimeBlock): o tempo
+     pessoal e as posições também. */
+  it.each([
+    ['o tempo pessoal impossível', () => fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0:10:00' } })],
+    ['a posição no escalão acima dos participantes', () => {
+      fireEvent.change(document.getElementById('rr-participantes'), { target: { value: '100' } });
+      fireEvent.change(document.getElementById('rr-pos-escalao'), { target: { value: '500' } });
+    }],
+  ])('com o tempo oficial certo e %s, o resultado fica sem ✓', (_n, erra) => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    const passo = () => screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo()).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+    erra();
+    expect(passo()).not.toHaveAttribute('aria-label');
+  });
+
+  /* Geral, curtos, 2: o ✓ usa os mesmos erros que travam o «Guardar resultado», e não uma lista à parte: com a
+     cadência 9999, a FC média 999 ou o ritmo máximo 99:99 dava ✓. */
+  it.each([
+    ['a cadência 9999', 'rr-cadencia-media-spm', '9999'],
+    ['a FC média 999', 'rr-fc-media-bpm', '999'],
+    ['o ritmo máximo 99:99', 'rr-pace-max-min-km', '99:99'],
+  ])('com o tempo oficial certo e %s: sem ✓, como o campo que trava o «Guardar resultado»', async (_n, id, valor) => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    const passo = () => screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo()).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+    fireEvent.change(document.getElementById(id), { target: { value: valor } });
+    expect(passo()).not.toHaveAttribute('aria-label');
+    expect(document.getElementById(id)).toHaveAttribute('data-problem');
+  });
+  it('o contrário: com a cadência, a FC e o ritmo possíveis, o ✓ fica', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    fireEvent.change(document.getElementById('rr-cadencia-media-spm'), { target: { value: '172' } });
+    fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '158' } });
+    fireEvent.change(document.getElementById('rr-pace-max-min-km'), { target: { value: '4:10' } });
+    const passo = screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+  });
+
+  /* Bloco C, revisão, extra: no passo 3, «opcional» uma só vez (a etiqueta da secção); o texto começava por «Opcional.». */
+  it('«Memórias» diz «opcional» uma só vez', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const sec = screen.getByRole('heading', { level: 2, name: /Memórias|Diploma/ }).closest('section');
+    expect(sec.textContent.match(/opcional/gi)).toHaveLength(1);
+    // O contrário: o resto do texto fica.
+    expect(sec).toHaveTextContent(/juntas (tudo )?depois, no hub da prova/);
+  });
+
   it('o resultado não tem caixas dentro: os grupos do relógio só com o título', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);

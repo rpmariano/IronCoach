@@ -7,7 +7,9 @@ import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+/* Acertos do «Guardar e sair», 1: `primeiro.falha` faz o fecho rebentar depois de gravado, uma vez por unidade. */
+const primeiro = vi.hoisted(() => ({ falha: 0 }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 
 // analyze-meal é a única coisa que estes testes exercitam de facto —
 // "Adicionar alimento" no manual é puramente local (sem chamadas ao
@@ -1001,6 +1003,24 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
   });
 });
 
+/* 20.ª crítica, P2 (o mesmo defeito da corrida e do ginásio): as gramas «15o» voltavam vazias. */
+describe('MealRegistration — o rascunho guarda as gramas que não se leem', () => {
+  const KEY = 'ironcoach:refeicao-rascunho:nova';
+  beforeEach(() => { localStorage.removeItem(KEY); });
+  afterEach(() => { localStorage.removeItem(KEY); });
+
+  it('«15o» por juntar volta como estava escrito; o nome, como sempre', async () => {
+    const { unmount } = render(<MealRegistration onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '15o' } });
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({ 'mr-gramas-novo': '15o' }), { timeout: 2000 });
+    unmount();
+    render(<MealRegistration onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Gramas do alimento a adicionar (opcional)')).toHaveValue('15o'));
+    expect(screen.getByPlaceholderText(/peito de frango grelhado/)).toHaveValue('Arroz');
+  });
+});
+
 /* Bugs #48/#52 (fase C): a despensa no registo — sugestões enquanto se
    escreve, os habituais desta refeição, e um alimento conhecido não é
    analisado (mockup "Despensa e perguntas da Carol", ecrã 4). */
@@ -1065,6 +1085,61 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(screen.queryByTestId('meal-variant-pick')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Gramas de Coxa de frango sem pele')).toHaveValue('100');
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  // 20.ª crítica, P1 11: com uma variante por escolher, guardar ia-se sem esse alimento, calado.
+  it('uma variante por escolher trava o guardar, com a frase junto da escolha; escolhida, guarda-se', async () => {
+    const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
+    const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };
+    useAppStore.setState({ pantryFoods: [...FOODS, coxa, com] });
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'coxa' } });
+    fireEvent.click(screen.getByRole('option', { name: /Coxa de frango/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Ainda não escolheste qual era «Coxa de frango»');
+    expect(document.activeElement).toBe(within(screen.getByTestId('meal-variant-pick')).getAllByRole('button')[0]);
+    fireEvent.click(within(screen.getByTestId('meal-variant-pick')).getByRole('button', { name: /com pele/ }));
+    expect(screen.queryByTestId('meal-food-error')).not.toBeInTheDocument();
+    mocks.invoke.mockResolvedValue({ data: null, error: 'falhou' });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+  });
+
+  // Revisão da 20.ª: «Cancelar» a variante deixava o foco no botão que saiu; vai para o campo do alimento.
+  it('cancelar a variante leva o foco ao campo do alimento', () => {
+    const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
+    const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };
+    useAppStore.setState({ pantryFoods: [...FOODS, coxa, com] });
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'coxa' } });
+    fireEvent.click(screen.getByRole('option', { name: /Coxa de frango/ }));
+    const cancelar = within(screen.getByTestId('meal-variant-pick')).getByRole('button', { name: 'Cancelar' });
+    cancelar.focus();
+    fireEvent.click(cancelar);
+    expect(screen.queryByTestId('meal-variant-pick')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
+  });
+
+  // 20.ª crítica, P2: gramas escritas sem nome perdiam-se ao guardar, sem aviso.
+  it('só gramas, sem nome, trava o guardar com o foco no nome; apagadas, guarda', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '150' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Escreve o nome do alimento.');
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
+    // O caminho contrário: sem as gramas soltas, guarda-se.
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '' } });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'falhou' });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
   });
 
   it('bug #87: cancelar a pergunta da variante não junta nada; as gramas escritas valem para a variante', () => {
@@ -1593,6 +1668,140 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
   });
 
+  // 20.ª crítica, P2 7: juntar outra foto depois de ler e corrigir apagava tudo sem «Anular».
+  it('juntar uma foto depois de ler tem «Anular»: sai a foto, voltam a leitura e as correções', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    expect(screen.queryByLabelText('Gramas de Tosta mista')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+    expect(screen.queryByAltText('Foto da refeição 2')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+  });
+
+  // A regra do ponto 7: depois de reler com a foto nova, «Anular» tira a foto mas não repõe a leitura antiga.
+  it('juntar uma foto e reler: «Anular» tira a foto e pede nova leitura, sem a leitura antiga', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    await readPhotos();
+    fireEvent.click(anular);
+    await waitFor(() => expect(screen.queryByAltText('Foto da refeição 2')).toBeNull());
+    expect(screen.queryByLabelText('Gramas de Tosta mista')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
+  });
+
+  // 20.ª crítica, P2 (a regra do ponto 7 na refeição): «Anular» de uma foto tirada, depois de reler, repunha a leitura antiga.
+  it('tirar uma foto e reler: «Anular» repõe a foto por ler, sem a leitura antiga', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    await readPhotos();
+    fireEvent.click(anular);
+    await screen.findByAltText('Foto da refeição 2');
+    expect(screen.queryByDisplayValue('250')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
+  });
+
+  /* Revisão do bloco B, dados e registos, 3: uma releitura que FALHOU contava como outra leitura, e o «Anular»
+     deitava fora a leitura corrigida. Contam só as leituras com êxito. */
+  it.each([
+    ['sem rede', PREVIEW_FAILS],
+    ['o limite do dia', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('tirar uma foto e a releitura falha (%s): «Anular» repõe a foto e a leitura, com as correções', async (_n, falha) => {
+    mocks.preview.mockResolvedValueOnce(PREVIEW_OK).mockResolvedValue(falha);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    await readPhotos();
+    fireEvent.click(anular);
+    await screen.findByAltText('Foto da refeição 2');
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+  });
+
+  it('tirar uma foto sem reler: «Anular» repõe a foto e a leitura, com as correções', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+  });
+
+  /* Revisão dos dados e registos: «Anular» com a releitura a meio. As gramas corrigidas voltavam, mas a leitura em
+     curso acabava depois e substituía tudo. O «Anular» que repõe a leitura de antes cancela a que está a meio. */
+  it('tirar uma foto, reler e «Anular» com a releitura a meio: ficam as correções, e a leitura que acaba não conta', async () => {
+    mocks.preview.mockResolvedValueOnce(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    let acabar;
+    mocks.preview.mockImplementationOnce(() => new Promise((r) => { acabar = r; }));
+    const antes = mocks.preview.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await waitFor(() => expect(mocks.preview.mock.calls.length).toBe(antes + 1));
+    fireEvent.click(anular);
+    await screen.findByAltText('Foto da refeição 2');
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+    await act(async () => { acabar(PREVIEW_OK); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250');
+    expect(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ })).not.toHaveAttribute('aria-busy');
+  });
+
+  it('reler e depois juntar uma foto: o «Anular» de reler sai, porque a leitura de antes já não é destas fotos', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    await readPhotos();
+    expect(await screen.findByText('Li as fotos outra vez.')).toBeInTheDocument();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    // Já, e não com waitFor: o aviso acaba sozinho aos 8 s, e a espera chegava lá.
+    expect(screen.queryByText('Li as fotos outra vez.')).toBeNull();
+  });
+
   it('tirar um alimento lido: as perguntas sobre ele saem, o foco vai para o «Tirar» seguinte e há «Anular»', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     const { ToastProvider } = await import('../shared/ToastProvider');
@@ -1941,5 +2150,106 @@ describe('MealRegistration — «Guardar e sair» com fotos por ler', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     await act(async () => { acabar(PREVIEW_FAILS); });
     await waitFor(() => expect(screen.queryByText('Primeiro leio as fotos. Depois revês e guardas.')).toBeNull());
+  });
+});
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar (o aviso ficava por cima da confirmação, com os botões
+   ativos). */
+describe('MealRegistration — «Guardar e sair» grava uma vez só', () => {
+  const addItem = (name, grams) => {
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: name } });
+    if (grams != null) fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: String(grams) } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+  };
+  const gravacoes = () => mocks.invoke.mock.calls.length;
+  beforeEach(() => {
+    localStorage.clear(); mocks.invoke.mockReset(); mocks.preview.mockReset();
+    useAppStore.setState({ profile: PROFILE, meals: [], activeTab: 'nutricao', navGuard: null });
+    mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1' } }, error: null });
+  });
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    const barra = screen.queryAllByRole('button', { name: /Guardar refeição/ }).at(-1);
+    if (barra) fireEvent.click(barra);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  /* Acertos do «Guardar e sair», 1: uma exceção depois de a trava fechar prendia-o. */
+  const pedidos = () => mocks.invoke.mock.calls.map((c) => c[1]?.body?.client_request_id);
+  it('rebentou depois de gravada: «Tentar de novo» volta a enviar, com o mesmo pedido', async () => {
+    primeiro.falha = 1;
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar refeição/ }).at(-1));
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+  it('rebentou depois de gravada: o ✕ volta a perguntar, e «Guardar e sair» envia o mesmo pedido', async () => {
+    primeiro.falha = 1;
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar refeição/ }).at(-1));
+    await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  /* Revisão da navegação, 4 (f71e54ba): aberta pelo «+» d'O plano, guardar deixava O plano por cima do Calendário. */
+  it("aberta a partir d'O plano, guardar leva ao Calendário; O plano não volta por cima", async () => {
+    useAppStore.setState({ openCreationMode: 'meal', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<MealRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      addItem('Arroz', 100);
+      fireEvent.click(screen.getAllByRole('button', { name: /Guardar refeição/ }).at(-1));
+      await dispensarConfirmacao({ timeout: 3000 });
+      await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+      expect(useAppStore.getState().openCreationMode).toBeNull();
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+  it("o caminho contrário: aberta a partir d'O plano, fechar sem mexer volta a O plano", () => {
+    useAppStore.setState({ openCreationMode: 'meal', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<MealRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+      expect(useAppStore.getState().openCreationMode).toBe('plano');
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await dispensarConfirmacao({ timeout: 3000 });
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
   });
 });

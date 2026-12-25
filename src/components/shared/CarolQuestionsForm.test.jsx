@@ -25,6 +25,88 @@ describe('CarolQuestionsForm', () => {
     expect(screen.getByText(/Guardei: máquina, Prensa 45°/)).toBeInTheDocument();
   });
 
+  /* Revisão da análise ao guardar, 5: a 320 px com o teclado aberto, o «Responder» saía da vista. Com o campo focado,
+     vem à vista (depois de o teclado abrir). */
+  it('com o campo de «Outro…» focado, o «Responder» vem à vista', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o) { vistos.push([this.dataset?.testid, o]); };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Outro…' })[0]);
+      fireEvent.focus(screen.getByLabelText('Outra resposta: Que máquina era?'));
+      await waitFor(() => expect(vistos).toContainEqual(['carol-questions-submit', { block: 'nearest' }]));
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
+
+  /* Revisão de e0525e9c, 3: a 320 px o campo e o «Responder» não cabem juntos: fica o campo à vista. */
+  it('com o campo e o «Responder» sem caberem juntos, fica o campo à vista e não se rola até ao botão', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    const antesRect = Element.prototype.getBoundingClientRect;
+    const alto = window.innerHeight;
+    Element.prototype.scrollIntoView = function (o) { vistos.push([this.dataset?.testid || this.getAttribute('aria-label'), o]); };
+    Element.prototype.getBoundingClientRect = function () {
+      const top = this.dataset?.testid === 'carol-questions-submit' ? alto + 200 : 100;
+      return { top, bottom: top + 44, left: 0, right: 300, width: 300, height: 44 };
+    };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Outro…' })[0]);
+      fireEvent.focus(screen.getByLabelText('Outra resposta: Que máquina era?'));
+      await waitFor(() => expect(vistos).toContainEqual(['Outra resposta: Que máquina era?', { block: 'nearest' }]));
+      expect(vistos.map(([t]) => t)).not.toContain('carol-questions-submit');
+    } finally { Element.prototype.scrollIntoView = antes; Element.prototype.getBoundingClientRect = antesRect; }
+  });
+
+  /* Revisão de 2baa307a, a 320 px: comparava com a altura do ecrã, mas a zona que rola é menor (o cabeçalho e o rodapé
+     da folha). Com o teclado aberto, o campo ficava tapado. Ecrã de 568 px, teclado de 260: vê-se 308; a zona vai de 56
+     (cabeçalho) a 496 (rodapé), e dela vê-se 252. */
+  const naZona = async (distancia) => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    const antesRect = Element.prototype.getBoundingClientRect;
+    const antesVv = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: { height: 308, offsetTop: 0 } });
+    Element.prototype.scrollIntoView = function (o) { vistos.push([this.dataset?.testid || this.getAttribute('aria-label'), o]); };
+    Element.prototype.getBoundingClientRect = function () {
+      if (this.classList?.contains('data-form')) return { top: 56, bottom: 496, left: 0, right: 320, width: 320, height: 440 };
+      const top = this.dataset?.testid === 'carol-questions-submit' ? 100 + distancia - 44 : 100;
+      return { top, bottom: top + 44, left: 0, right: 300, width: 300, height: 44 };
+    };
+    try {
+      render(<div className="data-form"><CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} /></div>);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Outro…' })[0]);
+      fireEvent.focus(screen.getByLabelText('Outra resposta: Que máquina era?'));
+      // A rolagem do campo focado (depois do teclado): a única com { block: 'nearest' }.
+      await waitFor(() => expect(vistos.some(([, o]) => o?.block === 'nearest')).toBe(true));
+      return vistos.filter(([, o]) => o?.block === 'nearest').map(([t]) => t);
+    } finally {
+      Element.prototype.scrollIntoView = antes; Element.prototype.getBoundingClientRect = antesRect;
+      if (antesVv) Object.defineProperty(window, 'visualViewport', antesVv); else delete window.visualViewport;
+    }
+  };
+  it('a 320 px com o teclado: o campo e o «Responder» cabem no ecrã (280 de 308) mas não na zona que rola (252): fica o campo', async () => {
+    const vistos = await naZona(280);
+    expect(vistos).toContain('Outra resposta: Que máquina era?');
+    expect(vistos).not.toContain('carol-questions-submit');
+  });
+  it('o contrário: cabem na zona que rola (200 de 252): o «Responder» vem à vista', async () => {
+    expect(await naZona(200)).toContain('carol-questions-submit');
+  });
+
+  it('o contrário: escolher uma opção (sem campo) não rola nada', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { vistos.push(this.dataset?.testid); };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Prensa 45°' }));
+      await new Promise((r) => setTimeout(r, 500));
+      expect(vistos).not.toContain('carol-questions-submit');
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
+
   it('um erro de onSubmit aparece e deixa tentar outra vez', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('O Coach está ocupado.'));
     render(<CarolQuestionsForm questions={QS} onSubmit={onSubmit} />);

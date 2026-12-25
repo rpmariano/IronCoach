@@ -62,6 +62,13 @@ describe('calendarFilter — estado das provas', () => {
     expect(raceMatchesStatus({ status: 'concluida' }, 'concluida')).toBe(true);
     expect(raceMatchesStatus({ status: 'agendada' }, 'concluida')).toBe(false);
   });
+
+  // 20.ª crítica, bloco C: contava em «por realizar», com o losango e a fase no Calendário.
+  it('uma prova cancelada fica de fora em qualquer estado, e da lista', () => {
+    for (const est of ['por_realizar', 'concluida', undefined]) expect(raceMatchesStatus({ status: 'cancelada' }, est)).toBe(false);
+    const lista = listRacesByStatus([{ id: 'c', status: 'cancelada', date: '2026-11-02' }, { id: 'a', status: 'agendada', date: '2026-11-01' }], 'por_realizar');
+    expect(ids(lista)).toEqual(['a']);
+  });
 });
 
 describe('calendarFilter — filtrar os registos', () => {

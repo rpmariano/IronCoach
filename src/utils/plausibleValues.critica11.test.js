@@ -67,3 +67,23 @@ it('a falha de uma gravação direta diz a causa e o que não ficou guardado', (
   // Sem código da base de dados não se sabe se foi o servidor.
   expect(tableSaveFailureText(new Error('x is not iterable'), 'a prova não ficou guardada')).toBe('Não consegui guardar: a prova não ficou guardada. Tenta de novo daqui a pouco.');
 });
+
+/* Bloco C, formatos: o ritmo máximo lê-se como os outros campos de ritmo (e como o parsePaceToSeconds que o grava). */
+describe('paceProblem: as formas do ritmo', () => {
+  it.each(['4.15', "4'15\"", '4m15', '4:15 /km', '4,15'])('«%s» lê-se', (t) => {
+    expect(paceProblem(t)).toBeNull();
+  });
+  it('o caminho contrário: «banana», «5:99» e «0:20» continuam a dizer como escrever', () => {
+    for (const t of ['banana', '5:99', '0:20']) expect(paceProblem(t)).toMatch(/4:15/);
+  });
+});
+
+/* Revisão da ligação ao plano, 4: no ritmo máximo da corrida, «4.5» e «4:5» não se leem (4:05, 4:30 ou 4:50?). */
+describe('paceProblem: o que não se sabe ler', () => {
+  it.each(['4.5', '4:5', '4,5', '4:5 /km'])('«%s» diz como escrever', (t) => {
+    expect(paceProblem(t)).toBe('Escreve o ritmo em minutos e segundos, por exemplo 4:15.');
+  });
+  it.each(['4', '4:50', '4.15', '4:05'])('o contrário: «%s» lê-se', (t) => {
+    expect(paceProblem(t)).toBeNull();
+  });
+});

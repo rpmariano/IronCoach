@@ -13,7 +13,9 @@ import { todayISO } from '../../lib/utils';
    de saída sem «Gravar e sair» quando falta o essencial. A v1 não muda. Mocks do critica2. */
 vi.setConfig({ testTimeout: 15000 });
 
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+/* Acertos do «Guardar e sair», 1: `primeiro.falha` faz o fecho rebentar depois de gravado, uma vez por unidade. */
+const primeiro = vi.hoisted(() => ({ falha: 0 }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -468,7 +470,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
     // Logo que o servidor responde, sem esperar pelo debounce do rascunho.
     await waitFor(() => expect(completar).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, origens: {}, runDistance: '10.5' });
     unmount();
     completar.mockImplementation(async () => true);
     render(<RunRegistration onClose={vi.fn()} />);
@@ -768,5 +770,143 @@ describe('18.ª crítica (P2): as parciais verificam-se', () => {
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
     await waitFor(() => expect(document.getElementById('rr-parcial-tempo-1')).toHaveAccessibleDescription('As parciais somam 1:00:00, mais do que a corrida (50:00). Confirma os tempos.'));
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar (o aviso ficava por cima da confirmação, com os botões
+   ativos, e outro toque criava uma segunda corrida). */
+describe('O registo à mão · «Guardar e sair» grava uma vez só', () => {
+  beforeEach(() => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ activeTab: 'corrida', navGuard: null });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-m', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] } }, error: null });
+  });
+  const preencher = () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+  };
+  const gravacoes = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').length;
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    const barra = screen.queryByTestId('v2-runreg-save');
+    if (barra) fireEvent.click(barra);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  /* Acertos do «Guardar e sair», 1: uma exceção depois de a trava fechar prendia-o; a nova tentativa atualiza a
+     corrida gravada, nunca cria outra. */
+  const envios = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').map((c) => c[1].body);
+  it('rebentou depois de gravada: «Tentar de novo» atualiza a mesma corrida', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar corrida/ }).at(-1));
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 }));
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    const [a, b] = envios();
+    expect(envios()).toHaveLength(2);
+    expect(a.run_id ?? null).toBeNull();
+    expect(b.run_id).toBe('run-m');
+  });
+  it('rebentou depois de gravada: o ✕ volta a perguntar, e «Guardar e sair» atualiza a mesma corrida', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar corrida/ }).at(-1));
+    await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    expect(envios()).toHaveLength(2);
+    expect(envios()[1].run_id).toBe('run-m');
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    preencher();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    const fechar = await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    fireEvent.click(fechar);
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
+  });
+});
+
+/* A análise ao guardar (pedido do Rui, 2026-12-24), na corrida: a folha leva a análise ao Calendário. Com «Juntar
+   mais dados» a confirmação ainda vem primeiro, com «Continuar»; a folha a seguir. */
+describe('O registo à mão · a análise ao guardar', () => {
+  beforeEach(() => { act(() => setDesignV2(true)); useAppStore.setState({ newlyCreatedRecord: null, activeTab: 'corrida', navGuard: null, openCreationMode: 'run' }); });
+  afterEach(() => useAppStore.setState({ newlyCreatedRecord: null, openCreationMode: null }));
+  const gravada = (extra) => ({
+    id: 'run-a', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [], ...extra,
+  });
+  const guardar = (run) => {
+    mocks.invoke.mockResolvedValueOnce({ data: { run }, error: null });
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+  };
+
+  /* Revisão do 52a8f006, 4: a corrida à mão passava sempre pelo visto com «Continuar · Juntar mais dados» antes da
+     folha. Com a análise, a folha abre logo, com «Juntar mais dados» lá dentro. */
+  it('com análise: sem o visto, a folha leva a análise, «Corrida registada» e «Juntar mais dados», ao Calendário', async () => {
+    guardar(gravada({ coach_notes: 'No ritmo certo.' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('record-confirmation')).toBeNull();
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' }, more: { missing: expect.any(Array) } });
+  });
+
+  it('sem análise: a folha não leva análise', async () => {
+    guardar(gravada({ coach_notes: null }));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState().newlyCreatedRecord?.analysis).toBeUndefined();
+  });
+
+  it('«Juntar mais dados» da folha: a corrida abre em edição com a folha das métricas em falta; «Prosseguir» fecha sem gravar', async () => {
+    const run = gravada({ id: 'run-mais' });
+    const onClose = vi.fn();
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-mais', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={onClose} runIdToEdit="run-mais" />);
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/ });
+    expect(useAppStore.getState().runMoreData).toBeNull();
+    mocks.invoke.mockClear();
+    fireEvent.click(prosseguir);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it('o caminho contrário: uma edição sem o pedido abre sem a folha das métricas em falta', async () => {
+    useAppStore.setState({ runs: [gravada({ id: 'run-mais' })], runMoreData: { runId: 'outra', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-mais" />);
+    await screen.findByTestId('v2-reg-step5');
+    expect(screen.queryByRole('button', { name: /Prosseguir sem estas métricas/ })).toBeNull();
+    useAppStore.setState({ runMoreData: null });
+  });
+
+  it('o caminho contrário: sem análise, o visto continua com «Juntar mais dados»', async () => {
+    guardar(gravada({ coach_notes: null }));
+    const visto = await screen.findByTestId('record-confirmation');
+    expect(within(visto).getByRole('button', { name: 'Juntar mais dados' })).toBeInTheDocument();
   });
 });

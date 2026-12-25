@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useEscapeClose } from '../shared/Sheet';
 import { READINESS_TERM } from '../../utils/insightTerms';
-import { readinessTextV2, trainingTodayOf } from '../../utils/raceReadinessV2';
+import { pillarDescV2, readinessTextV2, trainingTodayOf } from '../../utils/raceReadinessV2';
 import { ChevronRight, Footprints, Zap, Utensils, TrendingUp, Target, Sunrise } from 'lucide-react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { calculateReadinessIndex } from '../../utils/biEngine';
@@ -349,7 +349,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                   </p>
                 )}
                 <p style={{ margin: '0 0 16px', fontSize: 14.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>
-                  {pillar.desc}
+                  {pillarDescV2(pillar)}
                 </p>
                 {PILLAR_GLOSSARY[pillar.key] && (
                   <p data-testid="pillar-glossary" style={{ margin: '0 0 20px', paddingTop: 12, borderTop: '1px solid var(--v2-rule)', fontSize: 13.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>

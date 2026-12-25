@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import PlanProposalBottomSheet from './PlanProposalBottomSheet';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('PlanProposalBottomSheet', () => {
   const mockPlan = {
@@ -37,9 +39,73 @@ describe('PlanProposalBottomSheet', () => {
     expect(document.body.textContent).not.toMatch(/71\.5|2650/);
   });
 
+  // 20.ª crítica, P2: «Aceitar plano» ficava igual durante a resposta, e um segundo toque enviava outro pedido.
+  it('«Aceitar plano» diz «A guardar…» e só envia um pedido; acabado, volta', async () => {
+    let soltar;
+    const onRespondPlan = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar plano/ }));
+    const aGuardar = await screen.findByRole('button', { name: 'A guardar…' });
+    expect(aGuardar).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Recusar plano' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(aGuardar);
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar plano' }));
+    expect(onRespondPlan).toHaveBeenCalledTimes(1);
+    expect(onRespondPlan).toHaveBeenCalledWith('plan-1', true);
+    soltar();
+    expect(await screen.findByRole('button', { name: /Aceitar plano/ })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: 'Recusar plano' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  // Revisão do bloco B, D: com o StrictMode, o desmontar de ensaio deixava a folha a julgar-se desmontada.
+  it('com o StrictMode, acabado o pedido, o botão volta', async () => {
+    let soltar;
+    const onRespondPlan = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<React.StrictMode><PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} /></React.StrictMode>);
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar plano/ }));
+    await screen.findByRole('button', { name: 'A guardar…' });
+    soltar();
+    expect(await screen.findByRole('button', { name: /Aceitar plano/ })).not.toHaveAttribute('aria-busy');
+  });
+
+  // Revisão do bloco B, D: travados mas iguais aos outros: o .v2-fol-btn não tinha estilo para aria-disabled.
+  it('os botões da folha travados (aria-disabled) veem-se travados', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/v2-components.css'), 'utf8');
+    expect(css).toMatch(/\.v2-fol-btn\[aria-disabled="true"\][^{]*\{ opacity: \.5;/);
+  });
+
+  it('com o pedido vindo de fora (busy), mostra «A guardar…» e não chama de novo', () => {
+    const onRespondPlan = vi.fn();
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} busy={{ kind: 'plan', accept: true }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'A guardar…' }));
+    expect(onRespondPlan).not.toHaveBeenCalled();
+  });
+
+  it('nos objetivos, o mesmo: «Recusar objetivos» diz «A guardar…» e não repete', async () => {
+    let soltar;
+    const onRespondGoal = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<PlanProposalBottomSheet plan={null} items={[]} goalProposal={mockGoalProposal} profile={mockProfile} onRespondGoal={onRespondGoal} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar objetivos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'A guardar…' }));
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar objetivos/ }));
+    expect(onRespondGoal).toHaveBeenCalledTimes(1);
+    expect(onRespondGoal).toHaveBeenCalledWith('goal-1', false);
+    soltar();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Recusar objetivos' })).not.toHaveAttribute('aria-busy'));
+  });
+
   it('não renderiza nada se não houver nem plano nem proposta de objetivos', () => {
     const { container } = render(<PlanProposalBottomSheet plan={null} goalProposal={null} items={[]} onClose={() => {}} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  // Singular aprovado pelo Rui (2026-12-24): a parte seguinte com um só dia.
+  it('a parte seguinte com um só dia: «Aceitar e ver o próximo dia»; com mais, «próximos N dias»', () => {
+    const { unmount } = render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} partInfo={{ index: 0, total: 2, last: false, nextDays: 1 }} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aceitar e ver o próximo dia' })).toBeInTheDocument();
+    unmount();
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} partInfo={{ index: 0, total: 2, last: false, nextDays: 3 }} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aceitar e ver próximos 3 dias' })).toBeInTheDocument();
   });
 
   it('renderiza proposta de plano com botão de aceitar plano', () => {
@@ -260,5 +326,23 @@ describe('PlanProposalBottomSheet — o aviso das refeições', () => {
     const items = [dia('n1', '2026-08-15', { kind: 'corrida', training_type: 'continuo', target_distance_km: 8 })];
     render(<PlanProposalBottomSheet plan={plan} items={items} onRespondPlan={() => {}} onClose={() => {}} />);
     expect(screen.queryByText(/nutricionista/)).not.toBeInTheDocument();
+  });
+});
+
+/* Revisão do «Como se faz», 8: «Plano de 1 dias» e «(1 dias)». */
+describe('PlanProposalBottomSheet — um dia no singular', () => {
+  const plano = (fim) => ({ id: 'p1', status: 'proposto', period_start: '2026-12-24', period_end: fim, summary: 'Teste' });
+  const item = { id: 'i1', plan_id: 'p1', kind: 'ginasio', planned_date: '2026-12-24', title: 'Pernas', status: 'planeado' };
+  it('um dia: «Plano de 1 dia» e «(1 dia)»', () => {
+    render(<PlanProposalBottomSheet plan={plano('2026-12-24')} items={[item]} onRespondPlan={() => {}} onClose={() => {}} />);
+    const sec = screen.getByTestId('plan-proposal-section');
+    expect(sec).toHaveTextContent(/Plano de 1 dia,/);
+    expect(sec).toHaveTextContent('Sessões e refeições planeadas (1 dia)');
+  });
+  it('o caminho contrário: sete dias no plural', () => {
+    render(<PlanProposalBottomSheet plan={plano('2026-12-30')} items={[item, { ...item, id: 'i2', planned_date: '2026-12-26' }]} onRespondPlan={() => {}} onClose={() => {}} />);
+    const sec = screen.getByTestId('plan-proposal-section');
+    expect(sec).toHaveTextContent(/Plano de 7 dias,/);
+    expect(sec).toHaveTextContent('Sessões e refeições planeadas (2 dias)');
   });
 });

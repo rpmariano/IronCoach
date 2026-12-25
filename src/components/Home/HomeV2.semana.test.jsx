@@ -472,12 +472,15 @@ describe('18.ª crítica (P2): o dia escolhido fica, e «Voltar a hoje» não de
 
 // 19.ª crítica: um segundo treino no dia vê-se na faixa e o nome acessível di-lo.
 describe('faixa: dois treinos no mesmo dia', () => {
-  it('quarta com corrida e ginásio: «+1» e «corrida e ginásio» no nome', async () => {
+  it('quarta com corrida e ginásio: dois pontos (o segundo na cor do ginásio) e «corrida e ginásio» no nome', async () => {
     useAppStore.setState({ coachPlanItems: [...PLANO.coachPlanItems, { id: 'i6', plan_id: 'p1', planned_date: '2026-12-09', kind: 'ginasio', categories: ['Core'], status: 'pendente' }] });
     await renderHome();
     const quarta = dias()[2];
     expect(quarta).toHaveAttribute('aria-label', 'quarta: corrida e ginásio');
-    expect(within(quarta).getByTestId('home-v2-week-more')).toHaveTextContent('+1');
-    expect(within(dias()[3]).queryByTestId('home-v2-week-more')).toBeNull();
+    // 20.ª crítica, P2: o «+1» não cabia na coluna; o segundo ponto, como no Calendário.
+    expect(within(quarta).getByTestId('home-v2-week-second')).toHaveAttribute('style', expect.stringMatching(/--gym|gym/));
+    expect(quarta.querySelectorAll('.v2-week-k .v2-dot')).toHaveLength(2);
+    expect(quarta.textContent).not.toMatch(/\+1/);
+    expect(within(dias()[3]).queryByTestId('home-v2-week-second')).toBeNull();
   });
 });

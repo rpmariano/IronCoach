@@ -6,6 +6,7 @@ import { setDesignV2 } from '../../utils/designV2';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import PlanoScreen, { convitePlanear, pedidoPlanear, propostaNoChat } from './PlanoScreen';
 import { expectCarolVoice } from '../../test/carolVoice';
+import { usePlanoScreenStore } from '../../store/planoScreenStore';
 
 /* "O plano" — o ecrã cheio que herdou o trabalho do carrossel que vivia
    dentro de "O que faço hoje": o plano acordado dia a dia, agrupado por
@@ -598,5 +599,104 @@ describe('PlanoScreen — o conserto da véspera', () => {
     expect(botao).toHaveTextContent('Trocar por ativação pré-prova');
     fireEvent.click(botao);
     expect(easePlanItem).toHaveBeenCalledWith('i2');
+  });
+});
+
+/* 20.ª crítica, P2: registar um dia de uma semana fechada e voltar fechava-a, rolava para hoje e punha o
+   foco no título; quem põe vários treinos em dia recomeçava a cada um. */
+describe('PlanoScreen — de volta de um registo', () => {
+  const semanaPassada = addDaysISO(monday, -7);
+  const diaPassado = addDaysISO(semanaPassada, 2);
+  const porFazer = { id: 'ip', plan_id: 'p1', planned_date: diaPassado, kind: 'corrida', training_type: 'leve', target_distance_km: 5, status: 'pendente' };
+  const estado = () => ({
+    coachPlans: [{ ...plan, period_start: semanaPassada }], coachPlanItems: [porFazer, hoje], raceEvents: [],
+    setActiveTab: vi.fn(), setCoachIntent: vi.fn(), registerPlanItem: vi.fn(),
+  });
+
+  it('a semana aberta continua aberta, e o foco volta ao «Registar» de onde se saiu', async () => {
+    useAppStore.setState(estado());
+    const { unmount } = render(<PlanoScreen onClose={vi.fn()} />);
+    abrirSemanaDe(diaPassado);
+    fireEvent.click(screen.getByTestId('plano-registar-ip'));
+    expect(useAppStore.getState().registerPlanItem).toHaveBeenCalled();
+    unmount();
+    render(<PlanoScreen onClose={vi.fn()} />);
+    expect(screen.getByTestId(`plano-semana-${semanaPassada}`)).toHaveAttribute('aria-expanded', 'true');
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('plano-registar-ip')));
+  });
+
+  it('noutro dia, abre como sempre: só a semana de hoje', () => {
+    usePlanoScreenStore.getState().save({ today: addDaysISO(today, -1), openWeeks: [semanaPassada], back: 'plano-registar-ip' });
+    useAppStore.setState(estado());
+    render(<PlanoScreen onClose={vi.fn()} />);
+    expect(screen.getByTestId(`plano-semana-${semanaPassada}`)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId(`plano-semana-${monday}`)).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+/* Revisão do bloco B, B: o lembrado aplicava-se sempre, e não só no regresso de um registo. */
+describe('PlanoScreen — o lembrado só vale no regresso de um registo', () => {
+  const semanaPassada = addDaysISO(monday, -7);
+  const diaPassado = addDaysISO(semanaPassada, 2);
+  const porFazer = { id: 'ip', plan_id: 'p1', planned_date: diaPassado, kind: 'corrida', training_type: 'leve', target_distance_km: 5, status: 'pendente' };
+  const estado = (extra = {}) => ({
+    coachPlans: [{ ...plan, period_start: semanaPassada }], coachPlanItems: [porFazer, hoje], raceEvents: [],
+    setActiveTab: vi.fn(), setCoachIntent: vi.fn(), registerPlanItem: vi.fn(), ...extra,
+  });
+  const comScroll = async (fn) => {
+    const original = Element.prototype.scrollIntoView;
+    const chamadas = [];
+    Element.prototype.scrollIntoView = function scrollIntoView() { chamadas.push(this.getAttribute('data-testid')); };
+    try { await fn(chamadas); } finally { Element.prototype.scrollIntoView = original; }
+  };
+
+  it('a 2.ª abertura do dia, sem registo pelo meio, rola outra vez para hoje (bug #90)', async () => {
+    useAppStore.setState(estado());
+    const { unmount } = render(<PlanoScreen onClose={vi.fn()} />);
+    abrirSemanaDe(diaPassado);
+    unmount();
+    await comScroll(async (chamadas) => {
+      render(<PlanoScreen onClose={vi.fn()} />);
+      await vi.waitFor(() => expect(chamadas).toContain(`plano-dia-${today}`));
+      expect(screen.getByTestId(`plano-semana-${semanaPassada}`)).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('consome-se uma vez: a abertura seguinte já não leva o foco ao «Registar» antigo', async () => {
+    useAppStore.setState(estado());
+    const um = render(<PlanoScreen onClose={vi.fn()} />);
+    abrirSemanaDe(diaPassado);
+    fireEvent.click(screen.getByTestId('plano-registar-ip'));
+    um.unmount();
+    const dois = render(<PlanoScreen onClose={vi.fn()} />);
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('plano-registar-ip')));
+    dois.unmount();
+    expect(usePlanoScreenStore.getState().saved).toBeNull();
+    render(<PlanoScreen onClose={vi.fn()} />);
+    expect(screen.getByTestId(`plano-semana-${semanaPassada}`)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('um plano trocado: as semanas lembradas que já não existem saem, e abre com a de hoje', async () => {
+    usePlanoScreenStore.getState().save({ today, openWeeks: ['2020-01-06'], back: 'plano-registar-velho' });
+    useAppStore.setState(estado());
+    await comScroll(async (chamadas) => {
+      render(<PlanoScreen onClose={vi.fn()} />);
+      expect(screen.getByTestId(`plano-semana-${monday}`)).toHaveAttribute('aria-expanded', 'true');
+      await vi.waitFor(() => expect(chamadas).toContain(`plano-dia-${today}`));
+    });
+  });
+
+  it('mudar de separador ou de conta esquece o lembrado', () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({ activeTab: 'inicio', session: { user: { id: 'u1' } } });
+    usePlanoScreenStore.getState().save({ today, openWeeks: [], back: 'x' });
+    useAppStore.setState({ openCreationMode: 'run' });
+    expect(usePlanoScreenStore.getState().saved).not.toBeNull();
+    useAppStore.setState({ activeTab: 'calendario' });
+    expect(usePlanoScreenStore.getState().saved).toBeNull();
+    usePlanoScreenStore.getState().save({ today, openWeeks: [], back: 'x' });
+    useAppStore.setState({ session: { user: { id: 'u2' } } });
+    expect(usePlanoScreenStore.getState().saved).toBeNull();
+    useAppStore.setState({ activeTab: real.activeTab, session: real.session });
   });
 });

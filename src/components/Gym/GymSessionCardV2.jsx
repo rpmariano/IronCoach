@@ -10,6 +10,7 @@ import { mapCategoriesToMuscles } from '../../utils/gym';
 import { formatDuration } from '../../utils/run';
 import { describeSavedSet } from '../../utils/gymSets';
 import { clockText } from '../../utils/startTime';
+import { fmtNumber } from '../../utils/verdicts/shared';
 
 /* O cartão do treino no Design v2 (direção C · Painel): uma linha plana com o
    ponto do ginásio, o título e a hora; os números (exercícios e volume) em
@@ -53,7 +54,7 @@ export default function GymSessionCardV2({
 
   const nums = [];
   if (exercises.length > 0) nums.push({ key: 'ex', n: exercises.length, l: exercises.length === 1 ? 'exercício' : 'exercícios' });
-  if (volume > 0) nums.push({ key: 'vol', n: Math.round(volume).toLocaleString('pt-PT'), l: 'kg de volume' });
+  if (volume > 0) nums.push({ key: 'vol', n: fmtNumber(Math.round(volume), 0), l: 'kg de volume' });
   else if (totalSets > 0) nums.push({ key: 'sets', n: totalSets, l: totalSets === 1 ? 'série' : 'séries' });
   if (isAula && session.duration_seconds) nums.push({ key: 'dur', n: formatDuration(session.duration_seconds), l: 'duração' });
 

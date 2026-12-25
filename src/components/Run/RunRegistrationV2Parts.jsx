@@ -41,7 +41,7 @@ export function readOutRows(read, { trainingTypeLabel = null } = {}) {
 }
 
 /** O print do relógio, primeiro e grande. Os mesmos handlers do PhotoReadSection de sempre. */
-export function RunShotV2({ photos, maxPhotos, onSelect, onRemove, onRead, reading = false, note = null, inputRef, race = false }) {
+export function RunShotV2({ photos, maxPhotos, onSelect, onRemove, onRead, reading = false, note = null, inputRef, race = false, readDone = false }) {
   const accent = race ? 'var(--race)' : 'var(--v2-acc)';
   if (!photos.length) {
     return (
@@ -75,7 +75,7 @@ export function RunShotV2({ photos, maxPhotos, onSelect, onRemove, onRead, readi
           <small className="v2-num">{printsCount(photos.length, maxPhotos)}</small>
         </label>
       )}
-      {onRead && <ReadPrintsButton onRead={onRead} reading={reading} accent={accent} />}
+      {onRead && <ReadPrintsButton onRead={onRead} reading={reading} accent={accent} label={readDone ? 'Ler outra vez' : undefined} />}
       <p role="status" aria-live="polite" className={`v2-reg-note${note?.tone === 'warn' ? ' is-warn' : ''}`}>
         {note?.text || ''}
       </p>

@@ -1,4 +1,4 @@
-import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import { numberFromText, numberTextProblem, textFromNumber, unitFromLabel, writtenUnit } from '../../../utils/numberText';
 import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
@@ -84,16 +84,19 @@ export function WithFieldError({ id, children }) {
  *  frase era mais uma coluna e encolhia a caixa a 26 px (13.ª crítica, P1). `ids`: os campos, pela ordem;
  *  `children(report)` desenha a linha, e cada campo leva `onProblem={report(id)}`. */
 export function FieldRow({ ids, className = '', children }) {
+  /* A frase segue a linha, pela posição do campo nela, e não pelo id (revisão dos dados e registos, 5): ao remover
+     a parcial anterior, a linha que sobe muda de id (rr-parcial-km-2 → -1) e ficava inválida sem a frase. */
   const [said, setSaid] = useState({});
   const reports = useRef({});
   const report = (id) => {
-    reports.current[id] ||= (message, quiet) => setSaid((prev) => ({ ...prev, [id]: { message, quiet } }));
-    return reports.current[id];
+    const slot = Math.max(ids.indexOf(id), 0);
+    reports.current[slot] ||= (message, quiet) => setSaid((prev) => ({ ...prev, [slot]: { message, quiet } }));
+    return reports.current[slot];
   };
   return (
     <div className="mb-1.5">
       <div className={className} data-testid="field-row">{children(report)}</div>
-      {ids.map((id) => <FieldErrorText key={id} id={fieldErrorIdOf(id)} className="mt-1" quiet={said[id]?.quiet}>{said[id]?.message}</FieldErrorText>)}
+      {ids.map((id, slot) => <FieldErrorText key={slot} id={fieldErrorIdOf(id)} className="mt-1" quiet={said[slot]?.quiet}>{said[slot]?.message}</FieldErrorText>)}
     </div>
   );
 }
@@ -166,15 +169,77 @@ export function useBadFieldGuard() {
   return {
     rootRef, badField, blockBadField, unreadable, tries,
     // A cada tecla (14.ª crítica, P2): sem sair do campo, a barra dizia «Falta a distância» com «10-5» escrito.
-    onInputCapture: () => { recheck(); findUnreadable(); },
+    /* Na fase de bolha, depois do onChange do campo (20.ª crítica, P2): na captura, o estado mudava num lote à
+       parte, o ecrã redesenhava o campo com o texto de antes, e o onChange já lia esse: «2 400» dava «2 00»
+       (a tecla que passa de legível a ilegível perdia-se). Viu-se no Perfil, que desenha os campos ele mesmo. */
+    onInput: () => { recheck(); findUnreadable(); },
     onBlurCapture: findUnreadable,
   };
+}
+
+/* O texto dos números que não se leem, por id do campo, para o rascunho (20.ª crítica, P2): «10,5,» ou
+   «6o» davam '' e voltavam vazios depois de recarregar. O registo guarda `texts` no rascunho e, ao
+   repô-lo, chama `restore`: cada campo sem valor volta a mostrar o seu texto. */
+export const DraftTextsContext = createContext(null);
+export function useDraftTexts() {
+  const [texts, setTexts] = useState({});
+  const [seq, setSeq] = useState(0);
+  const set = useCallback((id, t) => setTexts((prev) => {
+    if ((prev[id] ?? null) === t) return prev;
+    const n = { ...prev };
+    if (t == null) delete n[id]; else n[id] = t;
+    return n;
+  }), []);
+  const restore = useCallback((obj) => { setTexts(obj && typeof obj === 'object' ? obj : {}); setSeq((s) => s + 1); }, []);
+  const clear = useCallback(() => setTexts({}), []);
+  const value = useMemo(() => ({ texts, seq, set }), [texts, seq, set]);
+  return { value, texts, restore, clear };
+}
+
+/* As linhas de uma lista que se removem (as parciais, as zonas de FC): uma chave por linha, e não pelo índice
+   (revisão do bloco B, dados e registos, 5). Pelo índice, remover a 1.ª de duas deixava o campo da 2.ª com o texto
+   da 1.ª, e a linha nova abria com o texto da que saiu. A chave segue o objeto da linha (editar muda-o no sítio;
+   uma leitura ou o rascunho trazem objetos novos, e as linhas montam de novo). */
+export function useRowKeys() {
+  const ref = useRef({ map: new WeakMap(), n: 0 });
+  return useCallback((row) => {
+    if (!row || typeof row !== 'object') return String(row);
+    const { map } = ref.current;
+    if (!map.has(row)) { ref.current.n += 1; map.set(row, `l${ref.current.n}`); }
+    return map.get(row);
+  }, []);
+}
+
+/** O texto por ler das linhas a seguir à removida sobe uma linha com elas, porque o id é pelo índice
+ *  (`prefixes`: os ids sem o índice, ex. 'rr-parcial-km-'); a última fica sem texto. */
+/** Os textos escritos de uma linha (`at`), para o «Anular» de a tirar. */
+export function rowDraftTexts(draftTexts, prefixes, at) {
+  return Object.fromEntries(prefixes.map((p) => [p, draftTexts?.texts?.[`${p}${at}`] ?? null]));
+}
+/** O contrário do shiftDraftTexts (o «Anular» de uma linha tirada): abre o lugar `at` numa lista de `length` linhas e
+    põe lá os textos que ela tinha. */
+export function insertDraftTexts(draftTexts, prefixes, at, length, textos) {
+  const set = draftTexts?.value?.set;
+  if (!set) return;
+  for (const p of prefixes) {
+    for (let j = length; j > at; j -= 1) set(`${p}${j}`, draftTexts.texts?.[`${p}${j - 1}`] ?? null);
+    set(`${p}${at}`, textos?.[p] ?? null);
+  }
+}
+
+export function shiftDraftTexts(draftTexts, prefixes, removed, length) {
+  const set = draftTexts?.value?.set;
+  if (!set) return;
+  for (const p of prefixes) {
+    for (let j = removed; j < length - 1; j += 1) set(`${p}${j}`, draftTexts.texts[`${p}${j + 1}`] ?? null);
+    set(`${p}${length - 1}`, null);
+  }
 }
 
 /** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 /** `unit`: a unidade do campo («km»); outra escrita no campo não se lê (revisão do 16.º lote, B1). */
-export function useNumberText(number, value, onChange, initialText = null, unit = null) {
+export function useNumberText(number, value, onChange, initialText = null, unit = null, draft = null) {
   // `initialText`: o texto escrito, vindo de um rascunho (16.ª crítica, P2): «7a» ou «72,5kg» não é um número
   // e voltava vazio.
   /* E com uma unidade de outro campo («16 kg» na gordura %, 17.ª crítica, P2): a unidade da etiqueta só se
@@ -194,6 +259,14 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
   const same = !number || (fromDraftRef.current && !unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
   useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
+  // O rascunho reposto depois de montar (DraftTextsContext): o campo sem valor mostra o texto que tinha.
+  const seqRef = useRef(draft?.seq);
+  useEffect(() => {
+    if (draft?.seq === seqRef.current) return;
+    seqRef.current = draft?.seq;
+    const t = draft?.text;
+    if (t && (value === null || value === undefined || value === '')) { fromDraftRef.current = true; setText(t); }
+  }, [draft?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!number) return null;
   return {
     type: 'text',
@@ -204,7 +277,9 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
     onChange: (e) => {
       fromDraftRef.current = false;
       setText(e.target.value);
-      const target = { id: e.target.id, value: numberFromText(number, e.target.value, unit) ?? '', text: e.target.value };
+      const lido = numberFromText(number, e.target.value, unit);
+      draft?.onText?.(lido === null && e.target.value.trim() !== '' ? e.target.value : null);
+      const target = { id: e.target.id, value: lido ?? '', text: e.target.value };
       onChange?.({ target, currentTarget: target });
     },
   };
@@ -225,7 +300,10 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
     setLabelUnit(unitFromLabel(text));
   });
   const setRefs = (el) => { elRef.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
-  const numberProps = useNumberText(number, props.value, props.onChange, initialText, fixedUnit || labelUnit);
+  const draftTexts = useContext(DraftTextsContext);
+  const fieldId = props.id;
+  const draft = draftTexts && fieldId ? { seq: draftTexts.seq, text: draftTexts.texts[fieldId], onText: (t) => draftTexts.set(fieldId, t) } : null;
+  const numberProps = useNumberText(number, props.value, props.onChange, initialText ?? draft?.text ?? null, fixedUnit || labelUnit, draft);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);

@@ -2,7 +2,10 @@
    (v2.css); peças partilhadas em v2-components.css. Secções planas: um painel por bloco, raio 8,
    sem vidro, sombra nem gradiente; linhas separadas pela régua; números em .v2-num. */
 
-.v2-evo-gym { display: grid; gap: 12px; }
+.v2-evo-gym { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Um gráfico ou uma linha longa não alarga a coluna (20.ª crítica, P1 6: 402 px em ecrãs de 320 a 390). */
+.v2-evo-gym > *, .v2-evo-gym canvas { min-width: 0; }
+.v2-evo-gym canvas { max-width: 100%; }
 
 /* ── Uma secção (a progressão, as aulas) ─────────────────────────────────── */
 .v2-evo-gym-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); }

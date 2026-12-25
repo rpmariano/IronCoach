@@ -121,6 +121,35 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await readPhotos();
     expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250');
   });
+  // 20.ª crítica, P1 1: tirar ou juntar uma foto a meio da leitura deixava o «Guardar» morto.
+  for (const gesto of ['tirar a foto', 'juntar outra foto']) {
+    it(`${gesto} a meio da leitura: o «Guardar» volta, e a leitura ultrapassada não conta`, async () => {
+      let acabar;
+      mocks.preview.mockReset();
+      mocks.preview.mockImplementationOnce(() => new Promise((r) => { acabar = r; }));
+      await monta(); await addPhoto();
+      addItem('Banana', 100); // há sempre o que guardar, com ou sem foto
+      fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
+      await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
+      if (gesto === 'tirar a foto') fireEvent.click(screen.getByRole('button', { name: 'Remover foto 1' }));
+      else {
+        const file = new File(['outra'], 'outra.jpg', { type: 'image/jpeg' });
+        fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [file] } });
+        await screen.findByAltText('Foto da refeição 2');
+      }
+      await act(async () => { acabar(PREVIEW_OK); await new Promise((r) => setTimeout(r, 50)); });
+      expect(screen.queryByTestId('meal-read-items')).toBeNull();
+      // Sem foto, guarda-se já; com uma foto nova, o «Guardar» espera pela leitura, e «Ler e preencher» está livre.
+      if (gesto === 'tirar a foto') expect(analyzeBtn()).not.toBeDisabled();
+      else expect(screen.getByRole('button', { name: 'Ler e preencher' })).not.toBeDisabled();
+      if (gesto === 'juntar outra foto') {
+        // O caminho contrário: ler outra vez funciona e conta.
+        mocks.preview.mockResolvedValue(PREVIEW_OK);
+        await readPhotos();
+        expect(screen.getByTestId('meal-read-items')).toBeInTheDocument();
+      }
+    });
+  }
   it('Q: «Guardar e sair» com alimento por juntar fecha o diálogo', async () => {
     await monta();
     addItem('Arroz', 150);

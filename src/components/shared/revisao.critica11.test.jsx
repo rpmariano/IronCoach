@@ -49,6 +49,8 @@ const marcar = (extra = {}) => {
   escreve('ra-nome-da-prova', 'Prova Teste');
   escreve('ra-data', extra.date || addDaysISO(todayISO(), 30));
   escreve('ra-local', 'Porto');
+  // A distância começa vazia (20.ª crítica, P2).
+  escreve('ra-distancia', '10');
   escreve('ra-nivel-para-esta-prova', 'medio');
   escreve('ra-objetivo-tempo-total', extra.goal || '1:00:00');
 };

@@ -270,7 +270,10 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
     abre();
     const grupo = within(screen.getByRole('group', { name: 'Atalhos da distância' }));
     expect(grupo.getAllByRole('button').map((b) => b.textContent)).toEqual(['5 km', '10 km', '15 km', 'Meia maratona', 'Maratona', 'Outra']);
-    const marcadas = () => grupo.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    const marcadas = () => grupo.queryAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    // A distância começa vazia (20.ª crítica, P2): nenhuma marcada.
+    expect(marcadas()).toEqual([]);
+    escreve('ra-distancia', '10');
     expect(marcadas()).toEqual(['10 km']);
     escreve('ra-distancia', '21,0975');
     expect(marcadas()).toEqual(['Meia maratona']);
@@ -289,23 +292,27 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
     abre();
     escreve('ra-site-da-prova-opcional', 'notaurl');
     guardar();
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: data, local e mais 4.');
+    // Com a distância, que começa vazia (20.ª crítica, P2).
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: data, local e mais 5.');
     await waitFor(() => expect(campo('ra-data')).toHaveFocus());
     expect(screen.getByTestId('ra-mais-dados').open).toBe(true);
   });
   it('a preparação curta diz quantas semanas faltam, quantas costuma levar e o que fazer', () => {
     abre({ profile: { id: 'u1', experience_level: 'medio' } });
+    escreve('ra-distancia', '10');
     escreve('ra-data', emTreze);
     expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent(/Faltam 2 semanas, e para esta distância e o teu nível a preparação costuma levar \d+\. Podes marcá-la na mesma/);
   });
   it('o objetivo diz que é obrigatório; sem corridas há um exemplo de ritmo, com elas uma sugestão', async () => {
     const a = abre();
+    escreve('ra-distancia', '10');
     expect(screen.getByTestId('ra-objetivo-ajuda')).toHaveTextContent('É obrigatório um dos dois');
     expect(screen.getByTestId('ra-objetivo-exemplo')).toHaveTextContent('A 6:30 /km, um ritmo calmo, esta prova leva 1:05:00.');
     expect(screen.queryByTestId('ra-sugerir-tempo')).toBeNull();
     a.unmount();
     const corridas = [3, 8, 14].map((d) => ({ id: `r${d}`, kind: 'treino', date: addDaysISO(todayISO(), -d), distance_km: 10, duration_seconds: 3300 }));
     abre({ runs: corridas });
+    escreve('ra-distancia', '10');
     fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
     expect(campo('ra-objetivo-tempo-total').value).toMatch(/^\d{1,2}:\d\d(:\d\d)?$/);
     expect(campo('ra-objetivo-pace').value).not.toBe('');

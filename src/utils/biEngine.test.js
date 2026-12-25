@@ -418,7 +418,41 @@ describe('detectCoachInsights', () => {
       const meals = [meal(1, 495), meal(2, 495), meal(3, 1245), meal(4, 1245), meal(5, 1245)];
       const sub = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {})
         .find((i) => i.id === 'ea_subclinical');
-      expect(sub.message).toContain('é 37,8 kcal/kg FFM');
+      // Frase aprovada pelo Rui (2026-12-23), à unidade.
+      expect(sub.title).toBe('Comeste um pouco menos do que precisas');
+      expect(sub.message).toBe('Esta semana ficaram-te em média 38 kcal por quilo de massa magra. Está acima do mínimo, que é 30, mas abaixo das 45 que o treino pede. Junta um pouco mais nos dias de treino.');
+    });
+
+    it('subótima: com uma casa quando a unidade dá o mínimo; exatamente no mínimo, a frase dos dias', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      const sub = (g) => detectCoachInsights({ meals: [meal(1, 495), meal(2, 495), meal(3, g), meal(4, g), meal(5, g)], bodyAssessments: body, runs: [], gymSessions: [] }, {})
+        .find((i) => i.id === 'ea_subclinical');
+      expect(sub(928.5).message).toContain('em média 30,2 kcal por quilo de massa magra. Está acima do mínimo');
+      const noMinimo = sub(920);
+      expect(noMinimo.message).toBe('Em 2 dias desta semana comeste menos de 30 kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.');
+    });
+
+    // 20.ª crítica, P1 3: 2 a 4 dias abaixo e a média também abaixo de 30 diziam «entre 30 e 45. Aceitável».
+    it('2 a 4 dias abaixo do mínimo com a média abaixo de 30: aviso com a frase da média', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      // 3 dias a 19,8 e 1 a 36: média 23,85
+      const meals = [meal(1, 495), meal(2, 495), meal(3, 495), meal(4, 900)];
+      const insights = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {});
+      expect(insights.find((i) => i.id === 'ea_subclinical')).toBeUndefined();
+      expect(insights.find((i) => i.id === 'reds_risk')).toBeUndefined();
+      const baixo = insights.find((i) => i.id === 'ea_low');
+      expect(baixo.severity).toBe('warning');
+      expect(baixo.title).toBe('Estás a comer pouco para o que treinas');
+      expect(baixo.message).toBe('Esta semana ficaram-te em média 24 kcal por quilo de massa magra, e o mínimo é 30. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.');
+    });
+    it('2 a 4 dias abaixo do mínimo com a média a 0: aviso com a frase dos dias', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meals = [1, 2].map((d) => ({ date: iso(d), meal_items: [{ quantity_grams: 0, calories_per_100g: 200 }] }));
+      const baixo = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {}).find((i) => i.id === 'ea_low');
+      expect(baixo.severity).toBe('warning');
+      expect(baixo.message).toBe('Em 2 dias desta semana comeste menos de 30 kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.');
     });
 
     // Revisão 2 da 19.ª, médio 2: 5 dias abaixo do mínimo e 2 muito acima, média acima de 30. A frase da
@@ -465,6 +499,23 @@ describe('detectCoachInsights', () => {
       expect(vol.severity).toBe('warning');
       expect(vol.title).toContain('Maratona Teste');
       expect(vol.value).toBeCloseTo(10, 0);
+      // Números com espaço (inseparável) antes da unidade.
+      expect(vol.message).toContain('(10\u00a0km)');
+      expect(vol.message).toContain('distância de 42\u00a0km');
+    });
+
+    // 20.ª crítica, P1 4: dentro do polimento, «Recomendo-te aumentar a carga» (ou reduzir a distância) já não vem.
+    it('dentro do polimento, nem aumentar a carga nem mudar a distância', () => {
+      const runs = [1, 8, 15, 22].map((daysAgo) => ({ date: iso(daysAgo), distance_km: 10, duration_seconds: 3600 }));
+      for (const diasAte of [1, 5, 10]) {
+        const insights = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-diasAte), distance_km: 42, name: 'Maratona Teste' }] }, {});
+        expect(insights.some((i) => /aumentar a carga|reduzir a distância/.test(i.message))).toBe(false);
+      }
+      const ultra = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-2), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
+      expect(ultra.find((i) => i.id === 'race_tactic_ultra')).toBeUndefined();
+      // O caminho contrário: longe da prova, os dois avisos continuam.
+      const longe = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-90), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
+      expect(longe.find((i) => i.id === 'race_tactic_ultra')).toBeTruthy();
     });
 
     it('"Dia da prova" só no próprio dia: na véspera é "Reta Final" com 1 dia (bug 2026-09-12)', () => {

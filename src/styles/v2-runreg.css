@@ -1,7 +1,8 @@
 /* «Registar a prova» (RunRegistration em modo prova) no Design v2. Só seletores .v2-runreg: com o
    v2 desligado nenhum destes elementos existe. Tokens em v2.css; peças em v2-components.css. */
 
-.v2-runreg { display: flex; flex-direction: column; gap: 4px; }
+/* 12 px entre os cartões, como nos outros registos (bloco C, revisão: eram 4 px). */
+.v2-runreg { display: flex; flex-direction: column; gap: 12px; }
 .v2-runreg-t { margin: 16px 4px 6px; }
 
 /* A prova: um bloco liso, sem brilho, sem pílulas e sem caixa dentro de caixa. */

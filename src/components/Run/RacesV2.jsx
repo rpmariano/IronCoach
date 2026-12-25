@@ -108,7 +108,7 @@ export default function RacesV2() {
     <div className="v2-screen v2-enter pb-2" data-testid="races-v2">
       <ScreenTitleV2 title="Provas" testId="races-title" />
 
-      {!total && !listing && <p className="v2-sub" data-testid="races-v2-empty">Ainda sem provas marcadas.</p>}
+      {!total && !listing && <p className="v2-sub" data-testid="races-v2-empty">Ainda sem provas marcadas. Marca uma e montamos o plano até lá.</p>}
 
       {(proximas.length > 0 || listing) && (
         <section aria-label="Próximas" className="v2-rl-list" data-testid="races-v2-proximas">

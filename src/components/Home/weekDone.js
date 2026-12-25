@@ -105,7 +105,16 @@ function semanaEscrita(plans, items, desde, ultimoDia) {
  * `count` são os treinos, sem a prova; `prova` é 'fim' (nada de treino
  * depois dela nessa semana), 'meio', ou null (semana sem prova).
  */
-export function weekDone({ plans = [], planItems = [], today }) {
+/* Um plano só de refeições (todos os itens que ficam são isMealOnlyItem) não é um plano de treino: não estica o
+   bloco nem a semana (revisão do bloco B). Com a prova ao sábado e um assim aceite a partir de domingo, a semana
+   passava a acabar no domingo e a da prova nunca se dava por cumprida. */
+const soRefeicoes = (plan, items) => {
+  const dele = (items || []).filter((i) => i && i.plan_id === plan.id && i.status !== 'cancelado');
+  return dele.length > 0 && dele.every(isMealOnlyItem);
+};
+
+export function weekDone({ plans: todos = [], planItems = [], today }) {
+  const plans = (todos || []).filter((p) => !(p?.status === 'aceite' && soRefeicoes(p, planItems)));
   const win = computeAcceptedWindow(plans, planItems, today);
   if (!win) return null;
   if (diffDaysISO(win.start, today) < 0) return null;

@@ -244,6 +244,8 @@ describe('Calendário — filtro', () => {
     expect(screen.queryByText('Prova feita')).not.toBeInTheDocument();
     expect(screen.queryByText('Corrida da tarde')).not.toBeInTheDocument();
     expect(screen.getByTestId('calendar-filter-clear')).toHaveTextContent('Provas por realizar');
+    // Bloco C da 20.ª (área 1, P3 7): o × não encolhe, mesmo com o nome em duas linhas.
+    expect(screen.getByTestId('calendar-filter-clear').querySelector('svg')).toHaveClass('shrink-0');
 
     fireEvent.click(screen.getByTestId('calendar-filter-prova-concluida'));
     expect(screen.queryByText('Prova por fazer')).not.toBeInTheDocument();
@@ -533,4 +535,31 @@ describe('Calendário — a prova aparece uma vez só (#117)', () => {
     renderCalendario();
     expect(screen.getByTestId(`calendar-day-${iso(ONTEM)}`).querySelectorAll('span.flex-1').length).toBeGreaterThan(0);
   });
+});
+
+describe('Calendário — a folha da análise ao guardar', () => {
+  const HOJE_ISO = iso(HOJE);
+  beforeEach(() => {
+    useAppStore.setState({ raceEvents: [], runs: [], gymSessions: [], bodyAssessments: [], meals: [{ id: 'meal-1', date: HOJE_ISO, meal_type: 'almoco', name: 'Almoço', meal_items: [], total_calories: 600 }], pendingCalendarDate: null, calendarView: null, activeTab: 'calendario', navGuard: null, session: { user: { id: 'u1' } } });
+  });
+
+  /* A análise ao guardar: a folha da análise não fecha sozinha. Lida durante mais de um minuto, ao fechar o foco
+     continua a ir para o cartão (a espera era de ~1 min e desistia). */
+  it('com a folha da análise aberta mais de um minuto, ao fechar o foco vai para o cartão', async () => {
+    const { setDesignV2 } = await import('../../utils/designV2');
+    act(() => setDesignV2(true));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => { vi.useRealTimers(); act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null }); });
+    Element.prototype.scrollIntoView = vi.fn();
+    onTestFinished(() => { delete Element.prototype.scrollIntoView; });
+    useAppStore.setState({ pendingCalendarDate: HOJE_ISO, newlyCreatedRecord: { type: 'meal', record: { id: 'meal-1', date: HOJE_ISO, meal_items: [], coach_notes: 'Bom almoço.' }, analysis: true, label: 'Refeição registada' } });
+    renderCalendario();
+    const cartao = document.querySelector('[data-record-key="meal-meal-1"]').firstElementChild;
+    const folha = await screen.findByRole('dialog', { name: 'Refeição registada' });
+    await act(async () => { vi.advanceTimersByTime(90000); });
+    fireEvent.click(within(folha).getByTestId('created-record-close'));
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    await waitFor(() => expect(cartao).toHaveFocus());
+  });
+
 });

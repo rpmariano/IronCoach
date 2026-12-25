@@ -403,3 +403,53 @@ describe('AnalysisSkeleton — as ressalvas da revisão', () => {
     expect(screen.getByTestId('analysis-carol-line')).toBeInTheDocument();
   });
 });
+
+/* 20.ª crítica, P1 10: na camada escura fixa, o texto usava cores do tema, escuras no Claro (1,25 a 1,6:1). */
+describe('AnalysisSkeleton — legível nos três temas', () => {
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const rgbOf = (css) => {
+    if (css.startsWith('#')) return [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16));
+    return css.match(/\d+/g).slice(0, 3).map(Number);
+  };
+  const SCRIM = [7, 12, 20];
+  const sobre = (fundo) => SCRIM.map((v, i) => v * 0.74 + fundo[i] * 0.26);
+  const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+  it('a linha da Carol, o passo e a nota: cores fixas, ≥ 12 px e ≥ 4,5:1 sobre um ecrã branco ou escuro', () => {
+    window.matchMedia = () => ({ matches: false });
+    render(<AnalysisSkeleton kind="meal" note="O que escreveste não se perde." />);
+    const els = [screen.getByTestId('analysis-carol-line'), screen.getByTestId('analysis-step').firstElementChild, screen.getByText('O que escreveste não se perde.')];
+    for (const el of els) {
+      const { color, fontSize } = el.style;
+      expect(color).not.toMatch(/var\(/);
+      expect(parseFloat(fontSize)).toBeGreaterThanOrEqual(12);
+      for (const fundo of [[255, 255, 255], [11, 15, 22]]) expect(contraste(rgbOf(color), sobre(fundo))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+/* Revisão da 20.ª: as frases do reenvio (saveResend) dizem tudo sozinhas; apareciam por baixo de «Não
+   consegui analisar». A quota depois de um reenvio não diz «Ainda não ficou guardado» (o registo existe). */
+describe('AnalysisFailure: o reenvio que falhou', () => {
+  it('KEPT_OLD_TEXT e NO_ANSWER_TEXT sozinhas', async () => {
+    const { KEPT_OLD_TEXT, NO_ANSWER_TEXT } = await import('../../utils/clientRequestId');
+    for (const t of [KEPT_OLD_TEXT, NO_ANSWER_TEXT]) {
+      const { unmount } = render(<AnalysisFailure detail={t}>Podes tentar de novo.</AnalysisFailure>);
+      const f = screen.getByTestId('analysis-failure');
+      expect(f).toHaveAttribute('data-cause', 'save');
+      expect(f.textContent).toBe(t);
+      unmount();
+    }
+  });
+  it('a quota com o registo já gravado: a frase dele, não «Ainda não ficou guardado»', async () => {
+    const { QUOTA_KEPT_OLD_TEXT } = await import('../../utils/clientRequestId');
+    const { unmount } = render(<AnalysisFailure quota="day" keptOld detail="Por hoje já chega." />);
+    expect(screen.getByTestId('analysis-failure-kept')).toHaveTextContent(QUOTA_KEPT_OLD_TEXT);
+    unmount();
+    render(<AnalysisFailure quota="day" detail="Por hoje já chega." />);
+    expect(screen.getByTestId('analysis-failure-kept')).toHaveTextContent('Ainda não ficou guardado.');
+  });
+});

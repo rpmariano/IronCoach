@@ -72,3 +72,56 @@ describe('o conserto do plano que falha tarde', () => {
     expect(ativo).toBe(campo);
   });
 });
+
+/* 20.ª crítica, P3 2: «Não consegui mudar o plano» ficava à vista ao lado de «Treino tirado do plano.» quando a
+   repetição resultava. O erro sai quando a repetição resulta; uma falha nova substitui a antiga. */
+describe('o erro do conserto, depois de tentar outra vez', () => {
+  const ERRO = 'Não consegui mudar o plano. Tenta outra vez.';
+  it('sai quando a repetição resulta', async () => {
+    const cancel = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: cancel });
+    await renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText(ERRO);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText('Treino tirado do plano.');
+    expect(screen.queryByText(ERRO)).toBeNull();
+  });
+  it('o contrário: a falha outra vez deixa um só erro', async () => {
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: vi.fn().mockResolvedValue(false) });
+    await renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText(ERRO);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await waitFor(() => expect(useAppStore.getState().cancelPlanItem).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.getAllByText(ERRO)).toHaveLength(1);
+  });
+});
+
+/* 20.ª crítica, P2: o botão principal do dia, quando é o conserto, ficava fora da procura do foco. Falhado,
+   o foco ia ao primeiro conserto da página; depois do «Anular», também, e um Enter mudava outro item. */
+describe('o conserto no botão principal do dia', () => {
+  const HOJE_FORTE = { id: 'ih', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'intervalos', status: 'pendente' };
+  const VESPERA = { raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [HOJE_FORTE, ITEM_PROVA, RODAGEM] };
+  const principal = () => document.querySelector('[data-testid="home-v2-action"]');
+
+  it('falhado, o foco volta ao botão principal, e não ao primeiro conserto', async () => {
+    useAppStore.setState({ ...VESPERA, easePlanItem: vi.fn().mockResolvedValue(null) });
+    await renderHome();
+    expect(principal()).toHaveAttribute('data-fix-item', 'ih');
+    fireEvent.click(principal());
+    await screen.findByText('Não consegui mudar o plano. Tenta outra vez.');
+    await waitFor(() => expect(document.activeElement).toBe(principal()));
+  });
+
+  it('depois do «Anular», o foco vai ao mesmo item, e não a «Tirar a rodagem do dia da prova»', async () => {
+    useAppStore.setState({ ...VESPERA, easePlanItem: vi.fn().mockResolvedValue({ training_type: 'intervalos' }), undoEasePlanItem: vi.fn().mockResolvedValue(true) });
+    await renderHome();
+    expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toBeInTheDocument();
+    fireEvent.click(principal());
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await screen.findByText('Anulado.');
+    await waitFor(() => expect(document.activeElement).toBe(principal()));
+  });
+});

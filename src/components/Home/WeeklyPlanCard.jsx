@@ -80,17 +80,22 @@ export function diffDaysISO(aISO, bISO) {
    seguinte. Não contam a prova, os itens cancelados (os estados de um item são
    pendente, concluido e cancelado) nem os que são só refeições (isMealOnlyItem):
    o «Hoje» é sobre treino, e as sugestões continuam no bloco das refeições.
-   Sem itens que contem, vale o period_end.
+   Sem itens que contem, vale o period_end; mas um plano só de refeições não é um plano de treino (revisão do
+   bloco B): devolve '' e não segura o «Hoje» (as refeições continuam no bloco delas).
    A janela (computeAcceptedWindow) continua a ir até à prova: os dias por
    escrever aparecem «Por planear», com o convite, na semana e no Plano. */
 export function planTrainingEnd(plan, items = []) {
   let end = null;
+  let soRefeicoes = false;
   for (const i of items || []) {
-    if (!i || i.plan_id !== plan.id || isRacePlanItem(i) || isMealOnlyItem(i) || i.status === 'cancelado') continue;
+    if (!i || i.plan_id !== plan.id || i.status === 'cancelado') continue;
+    if (isMealOnlyItem(i)) { soRefeicoes = true; continue; }
+    if (isRacePlanItem(i)) continue;
     const d = String(i.planned_date || '').slice(0, 10);
     if (d && (!end || d > end)) end = d;
   }
-  return end || String(plan.period_end || '').slice(0, 10);
+  if (end) return end;
+  return soRefeicoes ? '' : String(plan.period_end || '').slice(0, 10);
 }
 
 /* Um treino atrasado ainda segura o plano durante 2 dias (ontem e anteontem): é a
@@ -111,6 +116,9 @@ function hasRecentOverdueTraining(plan, items, today) {
 function isPlanCurrent(plan, items, today) {
   return planTrainingEnd(plan, items) >= today || hasRecentOverdueTraining(plan, items, today);
 }
+
+/** Um plano só de refeições: os treinos dele são todos «Sem treino planeado» (revisão da navegação, 2). */
+export const isMealsOnlyPlan = (plan, items = []) => planTrainingEnd(plan, items) === '';
 
 /** Há um plano aceite em curso? (isPlanCurrent) */
 export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
@@ -391,8 +399,8 @@ export function PlanDayCard({
 
                 {(item.notes || item.kind !== 'descanso') && (
                   <div className="wpc-info-box">
-                    {/* Os exercícios do treino de ginásio (prescription.blocks): nome, séries × reps
-                        e objetivo — o que o atleta tem de fazer, não só a nota geral. */}
+                    {/* Os exercícios do treino de ginásio (prescription.blocks): nome e séries × reps, o que o
+                        atleta tem de fazer, não só a nota geral; o objetivo está no «?» («Como se faz»). */}
                     {item.kind === 'ginasio' && prescriptionExercises(item.prescription).length > 0 && (
                       <div style={{ marginBottom: '12px' }}>
                         <PrescriptionExercises prescription={item.prescription} testid="wpc-exercicios" />

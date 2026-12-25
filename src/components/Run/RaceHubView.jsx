@@ -494,6 +494,21 @@ export default function RaceHubView({
     };
   }, [isCompleted, runs, planStartDate, raceDate]);
 
+  /* Antes do ramo da prova concluída (20.ª crítica, bloco C): o hub de uma prova passada também diz a data,
+     o local, a distância e o tipo. */
+  const kmLabel = formatKmPt(race?.distance_km || 10);
+  const trailDplus = race?.race_type === 'trail' && Number(race?.elevation_gain_m) > 0;
+  // A linha do cabeçalho: a data (com a hora), e depois o resto — a distância uma vez só.
+  const metaRest = [
+    race?.location || 'Local a definir',
+    trailDplus
+      ? `${kmLabel} · ${formatIntPt(race.elevation_gain_m)} m de subida${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
+      : kmLabel,
+    // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.
+    RACE_TERRAIN_TYPES.some((t) => t.key === race?.race_type) ? raceTerrainLabel(race.race_type) : null,
+    racePriorityTag(race?.race_priority || 'a'),
+    race?.experience_level ? `nível ${experienceLevelLabel(race.experience_level).toLowerCase()}` : null,
+  ].filter(Boolean).join(' · ');
   if (isCompleted) {
     // O tempo do herói é o mesmo da régua (raceOutcome): o oficial do
     // cronómetro da organização quando existe, senão a duração registada.
@@ -728,6 +743,8 @@ export default function RaceHubView({
         <RaceDoneV2
           race={race}
           framed={framed}
+          dateLine={raceDateLine}
+          meta={metaRest}
           finalSeconds={finalSeconds}
           runDistanceKm={Number(raceRun?.distance_km) || null}
           breakdown={timesBreakdown}
@@ -951,19 +968,6 @@ export default function RaceHubView({
      A distância diz-se uma vez, a frase do objetivo ambicioso uma vez, e sem caixas dentro de
      caixas. Nada se perde: o que saiu do topo está nos recolhidos. */
   const moment = daysToRace <= 0 ? 'dia' : showPacingPlan ? 'semana' : 'longe';
-  const kmLabel = formatKmPt(race?.distance_km || 10);
-  const trailDplus = race?.race_type === 'trail' && Number(race?.elevation_gain_m) > 0;
-  // A linha do cabeçalho: a data (com a hora), e depois o resto — a distância uma vez só.
-  const metaRest = [
-    race?.location || 'Local a definir',
-    trailDplus
-      ? `${kmLabel} · ${formatIntPt(race.elevation_gain_m)} m de subida${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
-      : kmLabel,
-    // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.
-    RACE_TERRAIN_TYPES.some((t) => t.key === race?.race_type) ? raceTerrainLabel(race.race_type) : null,
-    racePriorityTag(race?.race_priority || 'a'),
-    race?.experience_level ? `nível ${experienceLevelLabel(race.experience_level).toLowerCase()}` : null,
-  ].filter(Boolean).join(' · ');
   const phaseLine = daysToStart > 0
     ? `A preparação começa daqui a ${daysToStart} ${daysToStart === 1 ? 'dia' : 'dias'}`
     : trainingStatus === 'completed'

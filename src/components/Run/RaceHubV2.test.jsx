@@ -158,12 +158,21 @@ describe('RaceHubView — Design v2', () => {
 
   it('o resto do Plano para o dia: guardar como imagem, e o atalho para a hora de partida', async () => {
     const onGoToEdit = vi.fn();
+    useAppStore.setState({ raceHubFocus: null });
     render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} onGoToEdit={onGoToEdit} />);
     await screen.findByTestId('race-hub-v2-main');
     expect(screen.getByTestId('race-pacing-save-image')).toHaveTextContent('Guardar como imagem');
     expect(screen.getByTestId('race-pacing-start-time-missing')).toBeInTheDocument();
+    // Revisão da 20.ª: um só «Marcar a hora», com o destino do Início (os Detalhes, com o foco na hora).
+    expect(screen.getAllByRole('button', { name: 'Marcar a hora' })).toHaveLength(1);
     fireEvent.click(screen.getByTestId('race-pacing-edit'));
-    expect(onGoToEdit).toHaveBeenCalled();
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: race(4).id, focus: 'hora' });
+  });
+
+  it('no dia, sem hora: um só «Marcar a hora»', async () => {
+    render(<RaceHubView race={race(0)} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} canRegister onRegister={vi.fn()} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getAllByRole('button', { name: 'Marcar a hora' })).toHaveLength(1);
   });
 
   it('com hora de partida e um site sem percurso lido: «Partida às» e «Buscar o percurso»', async () => {

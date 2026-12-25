@@ -174,6 +174,25 @@ describe('P2 · foco: nunca fora do ecrã nem no body', () => {
     expect(keepFocusInView(main)).toBe(false);
     main.remove();
   });
+
+  /* Revisão da navegação, 3: a 320x844, o «Registar» focado ao voltar de O plano ficava atrás da barra de baixo. */
+  it('um botão atrás da barra de baixo conta como fora de vista; acima dela, não', async () => {
+    const { keepFocusInView } = await import('../../utils/scrollToTop');
+    const alto = window.innerHeight;
+    const main = document.createElement('main');
+    const b = document.createElement('button');
+    main.appendChild(b); document.body.appendChild(main);
+    const nav = document.createElement('nav'); nav.setAttribute('data-testid', 'bottom-nav'); document.body.appendChild(nav);
+    nav.getBoundingClientRect = () => ({ top: alto - 72, bottom: alto, height: 72 });
+    b.focus();
+    b.scrollIntoView = vi.fn();
+    b.getBoundingClientRect = () => ({ top: alto - 60, bottom: alto - 16 });
+    expect(keepFocusInView(main)).toBe(true);
+    expect(b.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' });
+    b.getBoundingClientRect = () => ({ top: alto - 140, bottom: alto - 96 });
+    expect(keepFocusInView(main)).toBe(false);
+    main.remove(); nav.remove();
+  });
 });
 
 describe('P2 · foco: o campo em falta fica à vista mesmo com o scroll suave cortado', () => {

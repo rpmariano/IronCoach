@@ -17,6 +17,9 @@ export function UnsavedChangesModal({
   // O que falta para gravar (ex.: «Para gravar, falta o tempo.»). Com ele não há «Gravar e sair»:
   // gravar não ia dar; diz-se o que falta, e fica «Sair sem gravar» e «Continuar».
   missing = null,
+  /* O limite do dia (429; 20.ª crítica, P2): guardar dava outra vez o mesmo. Com esta função, o primeiro
+     botão é «Sair e guardar o rascunho», que sai e deixa o rascunho para outro dia. */
+  onKeepDraftAndLeave = null,
 }) {
   return (
     <PremiumModal
@@ -35,7 +38,13 @@ export function UnsavedChangesModal({
         </div>
 
         <div className="v2-fol-actions">
-          {!missing && (
+          {onKeepDraftAndLeave && (
+            // A meio da gravação, não (revisão de 58a521d7, 1): a refeição com o limite do dia saía a meio.
+            <button type="button" onClick={onKeepDraftAndLeave} className="v2-fol-btn" disabled={isSaving}>
+              Sair e guardar o rascunho
+            </button>
+          )}
+          {!missing && !onKeepDraftAndLeave && (
             <button
               type="button"
               onClick={onSaveAndLeave}

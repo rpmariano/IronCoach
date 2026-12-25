@@ -13,6 +13,11 @@ import { draftMediaStore } from '../../utils/draftMediaPersistence';
 import { fmtDayShort } from '../../utils/body';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
+import { relogioAoMeioDia } from '../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 
 /* O aviso das métricas em falta, e a confirmação a seguir a ele. Com a máquina carregada (a suite
    completa) demoram mais de 1 s: a espera curta dava-os por ausentes, o teste seguia sem os fechar e
@@ -39,6 +44,8 @@ const mocks = vi.hoisted(() => ({
   updates: [],
   uploads: [],
   uploadError: null,
+  // Uma promessa: o upload espera por ela (acertos do «Guardar e sair», 2: as memórias a subir).
+  uploadGate: null,
   // Prints a editar: as signed URLs podem falhar; o que sai do bucket regista-se.
   signError: null,
   removed: [],
@@ -66,7 +73,8 @@ vi.mock('../../lib/supabase', () => ({
       from: (bucket) => ({
         upload: (path, _blob, options) => {
           mocks.uploads.push({ bucket, path, contentType: options?.contentType });
-          return Promise.resolve({ data: { path }, error: mocks.uploadError });
+          const error = mocks.uploadError;
+          return (mocks.uploadGate || Promise.resolve()).then(() => ({ data: { path }, error }));
         },
         createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
         createSignedUrls: (paths) => (mocks.signError
@@ -86,7 +94,8 @@ vi.mock('../../lib/supabase', () => ({
 // Evita FileReader/Image/canvas do jsdom — a compressão em si já está fora
 // deste ficheiro, em src/lib/image.js.
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  // `mocks.compressWait`: uma compressão que demora (revisão do bloco A, 3).
+  compressImage: () => Promise.resolve(mocks.compressWait).then(() => ({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })),
 }));
 
 const PROFILE = { id: 'user-1' };
@@ -243,6 +252,46 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  /* 20.ª crítica, P2: «10,5,» ou «4l0» davam '' e voltavam vazios depois de recarregar. */
+  describe('o rascunho guarda os números que não se leem', () => {
+    const KEY = 'ironcoach:corrida-rascunho:nova';
+    beforeEach(() => { localStorage.removeItem(KEY); });
+
+    it('escritos, vão para o rascunho como texto; corrigidos, saem', async () => {
+      render(<RunRegistration onClose={onClose} />);
+      const dist = document.getElementById('rr-distancia');
+      fireEvent.change(dist, { target: { value: '10,5,' } });
+      fireEvent.change(document.getElementById('rr-calorias-kcal'), { target: { value: '450' } });
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({ 'rr-distancia': '10,5,' }), { timeout: 2000 });
+      // O caminho contrário: corrigido, o texto sai do rascunho.
+      fireEvent.change(dist, { target: { value: '10,5' } });
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({}), { timeout: 2000 });
+      expect(JSON.parse(localStorage.getItem(KEY)).runDistance).toBe('10.5');
+    });
+
+    it('recarregado, voltam como estavam escritos; os que se leem, como sempre', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ runDistance: '', calories: '', avgHeartRate: '150', numberTexts: { 'rr-distancia': '10,5,', 'rr-calorias-kcal': '4l0' } }));
+      render(<RunRegistration onClose={onClose} />);
+      await waitFor(() => expect(document.getElementById('rr-distancia')).toHaveValue('10,5,'));
+      expect(document.getElementById('rr-calorias-kcal')).toHaveValue('4l0');
+      expect(document.getElementById('rr-fc-media-bpm')).toHaveValue('150');
+    });
+
+    // 20.ª crítica, P2: a pergunta e a resposta à Carol desapareciam ao recarregar.
+    it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+      // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+      const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+      const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+      const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::runPhotos') ? [foto] : undefined));
+      onTestFinished(() => spy.mockRestore());
+      localStorage.setItem(KEY, JSON.stringify({ runDistance: '10', ...{ printQuestions: [{ id: 'q1', question: 'Foi em passadeira?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } } }));
+      render(<RunRegistration onClose={onClose} />);
+      await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em passadeira?'));
+      expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
+    });
+  });
+
   /* Relatado 2026-09-24: a primeira análise GRAVA a corrida antes de o aviso
      das métricas em falta aparecer. "Mais prints" só fechava o aviso, e a
      análise seguinte criava uma segunda corrida igual. */
@@ -304,6 +353,28 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(mocks.invoke).toHaveBeenCalledTimes(1);
       expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-1']);
+    });
+
+    /* Revisão do print trocado, 3: se o fecho rebentar, a folha fechava e nada se dizia. Diz-se o erro de sempre,
+       com «Tentar de novo», que fecha com a mesma corrida. */
+    it('"Prosseguir sem estas métricas" com o fecho a rebentar: diz o erro, e «Tentar de novo» fecha sem duplicar', async () => {
+      await chegarAoAviso();
+      const setRuns = useAppStore.getState().setRuns;
+      let vezes = 0;
+      useAppStore.setState({ setRuns: (...a) => { vezes += 1; if (vezes === 1) throw new TypeError('rebentou'); return setRuns(...a); } });
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        fireEvent.click(screen.getByRole('button', { name: /Prosseguir sem estas métricas/i }));
+        expect(await screen.findByText(/Não consegui guardar a corrida agora/)).toBeInTheDocument();
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+        await dispensarConfirmacao();
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        expect(mocks.invoke).toHaveBeenCalledTimes(1);
+      } finally {
+        erro.mockRestore();
+        useAppStore.setState({ setRuns });
+      }
     });
 
     it('sem prints novos, "Analisar" fecha com a corrida como está (não a reanalisa)', async () => {
@@ -566,6 +637,12 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
   };
+
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»', async () => {
+    await lerV1(isoDiasAtras(0));
+    expect(screen.getByTestId('read-prints-button')).toHaveTextContent('Ler outra vez');
+  });
 
   it('a data lida igual à do registo: sem pergunta', async () => {
     await lerV1(isoDiasAtras(0));
@@ -1803,6 +1880,8 @@ describe('RunRegistration — modo prova', () => {
     mocks.insertResult = null;
     mocks.uploads.length = 0;
     mocks.uploadError = null;
+    mocks.uploadGate = null;
+    mocks.compressWait = null;
     onClose.mockClear();
     localStorage.clear();
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [], coachPlanItems: [] });
@@ -1839,6 +1918,32 @@ describe('RunRegistration — modo prova', () => {
     await waitFor(() => expect(mocks.invoke.mock.calls.some(([fn]) => fn === 'analyze-run')).toBe(true));
     const { body } = mocks.invoke.mock.calls.find(([fn]) => fn === 'analyze-run')[1];
     expect(body.typed?.distance_km ?? null).toBeNull();
+  });
+
+  // 20.ª crítica, P2: o tempo oficial em falta só se dizia ao guardar.
+  it('com o tempo pessoal e sem o oficial, a barra diz logo que falta e oferece «Usar» o pessoal', async () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={onClose} />);
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:12' } });
+    expect(await screen.findByTestId('rr-official-missing')).toHaveTextContent('Falta o tempo oficial.');
+    expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar 50:12' }));
+    expect(screen.getByLabelText(/Tempo oficial/i)).toHaveValue('50:12');
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/Tempo oficial/i)));
+  });
+
+  /* Revisão do bloco B, pequenos: com um tempo oficial que não se lê, «Usar 50:12» escrevia por cima dele. */
+  it('com um tempo oficial que não se lê, não oferece «Usar» o pessoal por cima dele', async () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:12' } });
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/i), { target: { value: '50:1x' } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByRole('button', { name: 'Usar 50:12' })).toBeNull();
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    expect(screen.getByLabelText(/Tempo oficial/i)).toHaveValue('50:1x');
   });
 
   it('não grava sem tempo oficial', () => {
@@ -2074,6 +2179,86 @@ describe('RunRegistration — modo prova', () => {
     expect(detalhes).toMatchObject({ age_group_position: 226, gun_time_seconds: 3111, official_splits: [{ km: 5, seconds: 1515 }] });
   });
 
+  /* Revisão da 20.ª, ponto 1: guardar a meio da leitura do diploma gravava sem ela (sem o tempo oficial). */
+  it('guardar a meio da leitura do diploma: espera por ela e grava o tempo oficial', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    let fim; const espera = new Promise((r) => { fim = r; });
+    mocks.invoke.mockImplementation((fn) => fn === 'analyze-diploma'
+      ? espera.then(() => ({ data: { reading: { athlete_name: 'RUI MARIANO', chip_time_seconds: 3087, gun_time_seconds: 3111, position: 1668, age_group: null, age_group_position: 226, gender_position: null, participants: null, bib_number: null, splits: [] } }, error: null }))
+      : Promise.resolve({ data: { run: { id: 'run-race-1' } }, error: null }));
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '52:10' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } });
+    });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    expect(mocks.invoke.mock.calls.filter(([fn]) => fn !== 'analyze-diploma')).toHaveLength(0);
+    await act(async () => { fim(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(mocks.invoke.mock.calls.filter(([fn]) => fn !== 'analyze-diploma')).toHaveLength(1));
+    const { body } = mocks.invoke.mock.calls.find(([fn]) => fn !== 'analyze-diploma')[1];
+    expect(body.official_time_seconds).toBe(3087);
+  });
+
+  /* Revisão do bloco A, 3: a promessa do diploma só nascia depois de comprimir; guardar antes disso gravava
+     sem o diploma (e sem a leitura). */
+  it('guardar a meio da compressão do diploma: espera por ela e grava o diploma', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    mocks.invoke.mockImplementation((fn) => fn === 'analyze-diploma'
+      ? Promise.resolve({ data: null, error: 'Não consegui ler nada neste diploma.' })
+      : Promise.resolve({ data: { run: { id: 'run-race-1' } }, error: null }));
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '52:00' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '52:10' } });
+    let soltar;
+    mocks.compressWait = new Promise((r) => { soltar = r; });
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    expect(mocks.invoke.mock.calls.filter(([fn]) => fn === 'analyze-run')).toHaveLength(0);
+    await act(async () => { soltar(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'race_events')).toBe(true));
+    expect(mocks.uploads.map((u) => u.path)).toContain('user-1/race-1/diploma.jpg');
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
+  });
+
+  /* Contrato do reenvio (Backend): `runs.details` é substituído por inteiro. O que a app grava nele depois
+     do registo (o resultado da prova) tem de voltar a gravar-se a seguir à resposta do reenvio. */
+  it('reenvio: o resultado da prova volta a runs.details a seguir à resposta', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    const corridas = [];
+    mocks.invoke.mockImplementation((fn, o) => {
+      if (fn !== 'analyze-run') return Promise.resolve({ data: null, error: null });
+      corridas.push(o.body);
+      if (corridas.length === 1) return Promise.resolve({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null });
+      if (corridas.length === 2) return Promise.resolve({ data: { run: { id: 'run-race-1', details: { position: 900 } }, replayed: true }, error: null });
+      return Promise.resolve({ data: { run: { id: 'run-race-1', details: { source_app: null } } }, error: null });
+    });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '51:27' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '51:40' } });
+    fireEvent.change(screen.getByLabelText('Posição geral (opcional)'), { target: { value: '900' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) await act(async () => { fireEvent.click(prosseguir); });
+    await waitFor(() => expect(corridas).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText('Posição geral (opcional)'), { target: { value: '850' } });
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Guardar resultado|Tentar de novo/ }).at(-1)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const p2 = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (p2) await act(async () => { fireEvent.click(p2); });
+    await waitFor(() => expect(corridas).toHaveLength(3));
+    expect(corridas[2]).toMatchObject({ resend: true, run_id: 'run-race-1' });
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'runs' && u.payload.details)).toBe(true));
+    const det = mocks.updates.filter((u) => u.table === 'runs' && u.payload.details).at(-1).payload.details;
+    expect(det).toMatchObject({ official_time_seconds: 3087, position: 850 });
+  });
+
   it('ao gravar, liga a corrida à prova, conclui a prova e sobe as memórias', async () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);
@@ -2113,6 +2298,42 @@ describe('RunRegistration — modo prova', () => {
     expect(confirmacao).toHaveAttribute('data-tone', 'race');
     // ...e, agora que o tempo oficial fica mesmo na corrida, com o tempo.
     expect(screen.getByText('Meia de Lisboa concluída · 1:53:42')).toBeInTheDocument();
+  });
+
+  /* A análise ao guardar (regras 2 e 4): na prova, os parabéns primeiro, com «Continuar»; a seguir, a folha da
+     análise abre no hub da prova (editingRaceId), com o título do registo. Sem análise, só os parabéns. */
+  it('v2, com análise: os parabéns primeiro; «Continuar» leva ao hub com a folha da análise', async () => {
+    act(() => setDesignV2(true));
+    onTestFinished(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, editingRaceId: null }); });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-race-1', coach_notes: 'Uma prova bem gerida.' } }, error: null });
+    entrarPeloPrefill();
+    useAppStore.setState({ newlyCreatedRecord: null, navGuard: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual')); // no v2, o manual abre por «Preencher à mão»
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    const confirmacao = await screen.findByTestId('record-confirmation', {}, { timeout: 4000 });
+    expect(confirmacao).toHaveAttribute('data-tone', 'race');
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'Uma prova bem gerida.' } });
+  });
+
+  it('v2, sem análise: só os parabéns, e o hub sem folha', async () => {
+    act(() => setDesignV2(true));
+    onTestFinished(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, editingRaceId: null }); });
+    entrarPeloPrefill();
+    useAppStore.setState({ newlyCreatedRecord: null, navGuard: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual')); // no v2, o manual abre por «Preencher à mão»
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation', {}, { timeout: 4000 })).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
   });
 
   /* specs/plano-de-prova.md, "O plano tem de saber da prova": o dia da prova
@@ -2180,6 +2401,23 @@ describe('RunRegistration — modo prova', () => {
     expect(cartao).toHaveTextContent('A tua 1.ª prova');
   });
 
+  /* Revisão da navegação, 4 (f71e54ba): aberta a partir d'O plano, a prova gravada deixava O plano por cima do hub. */
+  it("prova aberta a partir d'O plano: guardar leva ao hub dela, e O plano não volta por cima", async () => {
+    entrarPeloPrefill();
+    useAppStore.setState({ openCreationMode: 'run', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null } });
+    try {
+      render(<RunRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+      fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+      fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await dispensarConfirmacao();
+      await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+      expect(useAppStore.getState().openCreationMode).not.toBe('plano');
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null, editingRaceId: null }); }
+  });
+
   it('se o upload falhar, a corrida fica gravada e a memória oferece "Tentar de novo"', async () => {
     entrarPeloPrefill();
     mocks.uploadError = { message: 'rede' };
@@ -2208,6 +2446,61 @@ describe('RunRegistration — modo prova', () => {
     // outra vez duplicava a corrida (revisão pré-deploy de 6e92d67).
     await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
     expect(localStorage.getItem('ironcoach:corrida-rascunho:nova')).toBeNull();
+  });
+
+  /* Acertos do «Guardar e sair», 2: com as memórias a subir pelo «Tentar de novo», «Guardar resultado» ao mesmo
+     tempo subia o diploma, a medalha e as fotos outra vez. */
+  it('com as memórias a subir pelo «Tentar de novo», «Guardar resultado» não as sobe outra vez', async () => {
+    entrarPeloPrefill();
+    mocks.uploadError = { message: 'rede' };
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await screen.findByRole('button', { name: 'Tentar de novo' });
+    mocks.uploadError = null;
+    let solta;
+    mocks.uploadGate = new Promise((r) => { solta = r; });
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    const subidas = mocks.uploads.length;
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar resultado/ }).at(-1));
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(mocks.uploads.length).toBe(subidas);
+    await act(async () => { solta(); await new Promise((r) => setTimeout(r, 10)); });
+    await screen.findByTestId('record-confirmation');
+    expect(mocks.uploads.length).toBe(subidas);
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  /* Acertos do «Guardar e sair», 3: por «Guardar e sair», com as memórias a falhar, o aviso de saída ficava por
+     cima de «Memórias por guardar». */
+  it('por «Guardar e sair» para outro separador, com as memórias a falhar: vê-se «Memórias por guardar», e o «Tentar de novo» leva ao destino', async () => {
+    entrarPeloPrefill();
+    useAppStore.setState({ activeTab: 'corrida', navGuard: null });
+    mocks.uploadError = { message: 'rede' };
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
+    });
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await screen.findByText(/A corrida ficou guardada/);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull());
+    expect(screen.getByText('Memórias por guardar')).toBeInTheDocument();
+    mocks.uploadError = null;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
   });
 
   it('o bucket a recusar a imagem (tamanho/tipo): a frase, sem "Tentar de novo"', async () => {
@@ -2459,6 +2752,284 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     expect(useAppStore.getState().raceEvents.find(e => e.id === 'race-mesmo-dia').status).toBe('concluida');
     // O item de prova do plano nesse dia conclui-se, como no modo prova.
     await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.objectContaining({ runId: 'run-auto-5' })));
+  });
+
+  /* Achado pela prova ao acaso (semente 5197): uma prova fora da agenda não risca o treino do dia; um treino, sim
+     ('auto', decisão 3). */
+  it.each([['competicao', false], ['treino', true]])('uma corrida %s sem plano escolhido, no dia de um treino do plano: risca-o? %s', async (kind, risca) => {
+    const dia = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const treinoDia = { id: 'item-longo-dia', plan_id: 'plano-1', status: 'pendente', planned_date: dia, kind: 'corrida', training_type: 'longo' };
+    const completePlanItem = vi.fn().mockResolvedValue(undefined);
+    const originalComplete = useAppStore.getState().completePlanItem;
+    onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete }));
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: [treinoDia], completePlanItem });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-dia', kind, training_type: kind === 'treino' ? 'longo' : null, name: 'Corrida', date: dia, distance_km: 12, duration_seconds: 4000 } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    if (kind === 'competicao') fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    if (risca) expect(completePlanItem).toHaveBeenCalledWith('item-longo-dia', expect.objectContaining({ source: 'auto' }));
+    else expect(completePlanItem).not.toHaveBeenCalledWith('item-longo-dia', expect.anything());
+  });
+
+  /* Revisão do print trocado, 3.ª ronda, 5: um treino do plano escolhido e depois uma prova. Os alvos da prova
+     substituem todos os do treino (a duração fica vazia), e o treino só se conclui com a prova se for o item dela
+     (specs/plano-de-treino.md §5.4: um treino nunca passa para a corrida de uma prova). */
+  async function treinoDepoisProva(planItems, run, { usarPlano = true } = {}) {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const prova = { id: 'race-hoje', name: 'Dez de Belém', date: hoje, race_type: 'estrada', distance_km: 10, status: 'agendada' };
+    const completePlanItem = vi.fn().mockResolvedValue(undefined);
+    const originalComplete = useAppStore.getState().completePlanItem;
+    onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete }));
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [prova], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: planItems(hoje), completePlanItem });
+    mocks.invoke.mockResolvedValue({ data: { run: { ...run, date: hoje } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    if (usarPlano) {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      expect(document.getElementById('rr-duracao').value).not.toBe('');
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-hoje' } });
+    const duracao = document.getElementById('rr-duracao').value;
+    fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '45:00' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida)$/i }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalled(), ESPERA);
+    return { completePlanItem, duracao };
+  }
+  const treino = (d) => ({ id: 'item-longo', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'longo', title: 'Longo', target_distance_km: 15, target_duration: 5400 });
+
+  it('treino do plano e depois uma prova: a duração do treino sai, e o treino não se conclui com a prova', async () => {
+    const { completePlanItem, duracao } = await treinoDepoisProva((d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }], { id: 'run-p5', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700 });
+    expect(duracao).toBe('');
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.anything()));
+    expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+  });
+
+  it('o caminho contrário: a prova sem treino escolhido antes conclui o item da prova, e só esse', async () => {
+    const { completePlanItem } = await treinoDepoisProva((d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }], { id: 'run-p5b', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700 }, { usarPlano: false });
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalledTimes(1));
+    expect(completePlanItem.mock.calls[0][0]).toBe('item-prova');
+  });
+
+  /* Revisão do print trocado, bloqueia: «Registar» num treino do plano, «Prova», escolher a prova e recarregar.
+     A ligação nascia outra vez do planItemPrefill e o treino ficava concluído com a corrida da prova. A ligação
+     vai no rascunho como ficou, e a reposição respeita-a. */
+  async function treinoProvaRecarregar({ escolherProva = true } = {}) {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const prova = { id: 'race-hoje', name: 'Dez de Belém', date: hoje, race_type: 'estrada', distance_km: 10, status: 'agendada' };
+    const items = [treino(hoje), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: hoje, kind: 'corrida', training_type: 'prova' }];
+    const completePlanItem = vi.fn().mockResolvedValue(undefined);
+    const originalComplete = useAppStore.getState().completePlanItem;
+    onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete, planItemPrefill: null }));
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [prova], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: items, completePlanItem, planItemPrefill: items[0] });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-lig', kind: escolherProva ? 'competicao' : 'treino', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700, date: hoje } }, error: null });
+    const primeiro = render(<RunRegistration onClose={onClose} />);
+    if (escolherProva) {
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-hoje' } });
+    }
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+    primeiro.unmount();
+    // Recarregar: o pedido do Início continua no store.
+    useAppStore.setState({ planItemPrefill: items[0] });
+    render(<RunRegistration onClose={onClose} />);
+    if (escolherProva) {
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '45:00' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida|treino)$/i }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalled(), ESPERA);
+    return completePlanItem;
+  }
+
+  it('treino do plano, «Prova», escolher a prova e recarregar: conclui-se o item da prova, nunca o treino', async () => {
+    const completePlanItem = await treinoProvaRecarregar();
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.anything()));
+    expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+  });
+
+  it('o caminho contrário: o treino do plano sem prova, recarregado, continua ligado ao treino', async () => {
+    const completePlanItem = await treinoProvaRecarregar({ escolherProva: false });
+    expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.anything());
+  });
+
+  /* Revisão da ligação ao plano (coordenador): 1) reaberto antes de o plano carregar, a ligação perdia-se; 2) um rascunho
+     antigo sem o campo, já com prova, voltava a ligar o treino; a) treino ligado e depois «Prova» sem a escolher concluía
+     o treino. Regra fechada: uma corrida registada como prova só conclui um dia de prova, nunca um treino. */
+  describe('a ligação ao plano', () => {
+    const hojeL = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const itens = (d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }];
+    const preparar = (items, extra = {}) => {
+      const completePlanItem = vi.fn().mockResolvedValue(undefined);
+      const originalComplete = useAppStore.getState().completePlanItem;
+      onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete, planItemPrefill: null }));
+      useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: items, completePlanItem, ...extra });
+      return completePlanItem;
+    };
+    const guardar = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida|treino)$/i }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    };
+    const rascunhoDoTreino = async (items, { usarPlano = false } = {}) => {
+      const primeiro = render(<RunRegistration onClose={onClose} />);
+      if (usarPlano) fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      // Uma duração diferente da do plano: o formulário fica com alterações e o rascunho guarda-se.
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '1:31:00' } });
+      await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+      primeiro.unmount();
+      return items;
+    };
+
+    /* Revisão de 8fd41e9c, 1: tocar em «Prova» por engano e voltar a «Treino» concluía o treino errado; o botão apagava a
+       ligação. Só se desfaz ao gravar como prova. */
+    const recuperacao = (d) => ({ id: 'item-rec', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'recuperacao', title: 'Recuperação', target_distance_km: 8 });
+    const provaETreino = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Treino$/i }));
+    };
+    it('«Prova» por engano e de volta a «Treino», com dois treinos hoje e «Usar o plano» no segundo: conclui o segundo', async () => {
+      const d = hojeL(); const items = [treino(d), recuperacao(d)];
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-pt', kind: 'treino', training_type: 'recuperacao', name: 'Recuperação', distance_km: 8, duration_seconds: 2880, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano/ })[1]);
+      provaETreino();
+      expect(screen.getByText(/A usar o plano/)).toHaveTextContent('Recuperação');
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '48:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-rec', expect.objectContaining({ source: 'plano' })), ESPERA);
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+    it('«Prova» por engano e de volta a «Treino», vindo do Início com o treino de ontem: conclui o de ontem', async () => {
+      const d = hojeL();
+      const ontem = new Date(Date.parse(`${d}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+      const deOntem = { ...recuperacao(ontem), id: 'item-ontem' };
+      const items = [deOntem, treino(d)];
+      const completePlanItem = preparar(items, { planItemPrefill: deOntem });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-po', kind: 'treino', training_type: 'recuperacao', name: 'Recuperação', distance_km: 8, duration_seconds: 2880, date: ontem } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      provaETreino();
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '48:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-ontem', expect.objectContaining({ source: 'plano' })), ESPERA);
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
+    it('1: reaberto antes de o plano carregar, a ligação espera por ele e o treino conclui-se ao gravar', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l1', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      // Ligado por «Usar o plano»; recarregar com o plano ainda por carregar.
+      await rascunhoDoTreino(items, { usarPlano: true });
+      useAppStore.setState({ coachPlanItems: [] });
+      render(<RunRegistration onClose={onClose} />);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      useAppStore.setState({ coachPlanItems: items });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' })), ESPERA);
+    });
+
+    it('1, o contrário: sem ligação no rascunho, o treino do dia risca-se como treino livre (auto), não como do plano', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l1b', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      await rascunhoDoTreino(items);
+      useAppStore.setState({ coachPlanItems: [] });
+      render(<RunRegistration onClose={onClose} />);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      useAppStore.setState({ coachPlanItems: items });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' }));
+    });
+
+    it('2: um rascunho antigo sem o campo, já com prova escolhida: o pedido do Início não volta a ligar o treino', async () => {
+      const d = hojeL(); const items = itens(d);
+      const prova = { id: 'race-hoje', name: 'Dez de Belém', date: d, race_type: 'estrada', distance_km: 10, status: 'agendada' };
+      const completePlanItem = preparar(items, { raceEvents: [prova], planItemPrefill: items[0] });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l2', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700, date: d } }, error: null });
+      const primeiro = render(<RunRegistration onClose={onClose} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-hoje' } });
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+      await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+      primeiro.unmount();
+      // O rascunho antigo não tinha o campo planLinkId.
+      const chave = Object.keys(localStorage).find((k) => /corrida/.test(k) && /rascunho/.test(k) && !/:(scroll|pedido)$/.test(k));
+      const r = JSON.parse(localStorage.getItem(chave)); delete r.planLinkId; localStorage.setItem(chave, JSON.stringify(r));
+      useAppStore.setState({ planItemPrefill: items[0] });
+      render(<RunRegistration onClose={onClose} />);
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '45:00' } });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
+    it.each([['do Início', true], ['com «Usar o plano»', false]])('a: treino ligado %s e depois «Prova» sem a escolher: o treino não se conclui', async (_n, doInicio) => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items, { planItemPrefill: doInicio ? items[0] : null });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-la', kind: 'competicao', name: 'Corrida', distance_km: 10, duration_seconds: 2700, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      if (!doInicio) fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial) fireEvent.change(oficial, { target: { value: '45:00' } });
+      const dist = document.getElementById('rr-distancia'); if (dist && !dist.value) fireEvent.change(dist, { target: { value: '10' } });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
+    /* b: a corrida já gravada (o treino do dia riscado com ela), o aviso das métricas em falta, «Preencher à mão»,
+       «Prova» sem a escolher e «Prosseguir»: o treino ficava concluído (completeMatchingPlanItem saía antes da regra). */
+    it('b: gravada como treino, depois «Prova» sem a escolher e «Prosseguir»: o treino do dia volta a pendente', async () => {
+      const d = hojeL();
+      const treinoDia = { id: 'item-longo-dia', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'longo' };
+      const completePlanItem = vi.fn(async (id, { runId, actualDate }) => {
+        useAppStore.setState((st) => ({ coachPlanItems: st.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'concluido', completed_run_id: runId, actual_date: actualDate } : i)) }));
+      });
+      const reopenPlanItem = vi.fn(async (id) => {
+        useAppStore.setState((st) => ({ coachPlanItems: st.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'pendente', completed_run_id: null, actual_date: null } : i)) }));
+        return true;
+      });
+      const orig = { completePlanItem: useAppStore.getState().completePlanItem, reopenPlanItem: useAppStore.getState().reopenPlanItem };
+      onTestFinished(() => useAppStore.setState(orig));
+      useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: [treinoDia], completePlanItem, reopenPlanItem });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-b', kind: 'treino', training_type: 'longo', name: 'Corrida', date: d, distance_km: 12, duration_seconds: 4000 } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      await selectPhoto();
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Preencher à mão/i }, ESPERA));
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo-dia', expect.anything()));
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '1:06:40' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida|alterações)$/i }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 3000 }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await waitFor(() => expect(reopenPlanItem).toHaveBeenCalledWith('item-longo-dia'), ESPERA);
+    });
+
+    it('a, o contrário: treino ligado do Início e gravado como treino conclui o treino', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items, { planItemPrefill: items[0] });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-la2', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      const dist = document.getElementById('rr-distancia'); if (dist && !dist.value) fireEvent.change(dist, { target: { value: '15' } });
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '1:30:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' })), ESPERA);
+    });
   });
 
   it('um parkrun de 5 km no dia de uma meia agendada NÃO fecha a meia: cria a sua própria prova', async () => {

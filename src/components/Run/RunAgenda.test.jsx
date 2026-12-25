@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -292,6 +292,29 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
   });
 
+  /* Revisão do bloco B, pequenos: a subida por km já gravada travava guardar uma prova em que ele só mudava outra
+     coisa. */
+  describe('a subida por km de uma prova já gravada', () => {
+    const TRAIL = { ...EXISTING_RACE, race_type: 'trail', distance_km: 5, elevation_gain_m: 6000 };
+    const guardar = () => fireEvent.click(screen.getAllByRole('button', { name: /^Guardar (prova|alterações)$/i }).at(-1));
+    it('mudar só o nome não trava pela subida', () => {
+      useAppStore.setState({ raceEvents: [TRAIL], editingRaceId: 'race-1' });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Trilho do Tejo' } });
+      guardar();
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
+    });
+    it('o caminho contrário: mudar a subida para outra acima do limite trava', () => {
+      useAppStore.setState({ raceEvents: [TRAIL], editingRaceId: 'race-1' });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(document.getElementById('ra-desnivel-subida-m') || screen.getByLabelText(/Subida/i), { target: { value: '7000' } });
+      guardar();
+      expect(screen.getByTestId('ra-erro-elevation')).toBeInTheDocument();
+    });
+  });
+
   // 16.ª crítica, P3: a mesma frase da corrida.
   it('objetivo «99:99:99»: os minutos e os segundos vão até 59', () => {
     renderAgenda();
@@ -326,6 +349,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
     if (!document.getElementById('ra-data').value) fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
     fireEvent.change(screen.getByPlaceholderText('ex.: Lisboa'), { target: { value: 'Porto' } });
+    // A distância começa vazia (20.ª crítica, P2).
+    if (!document.getElementById('ra-distancia').value) fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '10' } });
     const nivelSelect = screen.getAllByRole('combobox').find((s) => s.value === '');
     fireEvent.change(nivelSelect, { target: { value: 'medio' } });
     fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:00:00' } });
@@ -468,19 +493,88 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       return screen.getByLabelText(/Distância \(km\)/i);
     }
 
-    it('prova NOVA: mudar a distância de categoria limpa o nível em silêncio', () => {
+    /* 20.ª crítica, P2: numa prova nova o nível limpava-se em silêncio, a cada tecla (de 21 para 21,1
+       passava por «2»). Agora fica, e ao sair do campo diz «Nível por confirmar», como a editar. */
+    it('prova NOVA: mudar a distância de categoria mantém o nível e, ao sair do campo, pede para o confirmar', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
-
-      // Distância por omissão é '10' (10k) — escolhe o nível para essa categoria.
+      // A distância começa vazia.
+      expect(distanceInput().value).toBe('');
+      fireEvent.change(distanceInput(), { target: { value: '21' } });
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '2' } });
+      // A meio da escrita: nem limpa nem avisa.
       expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.change(distanceInput(), { target: { value: '21,1' } });
+      fireEvent.blur(distanceInput());
+      // 21 e 21,1 são da mesma categoria: nada a confirmar.
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
 
-      // Muda para meia maratona — categoria diferente (10k → meia).
-      fireEvent.change(distanceInput(), { target: { value: '21.0975' } });
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.blur(distanceInput());
+      expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+    });
 
-      expect(comboboxes()[1].value).toBe('');
+    /* Revisão do bloco B, dados e registos, 7: o nível escolhido antes da distância ficava sem categoria, e a
+       categoria não ia no rascunho. */
+    it('prova NOVA: o nível escolhido antes da distância fica dessa distância, e mudá-la de categoria pede para o confirmar', () => {
+      useAppStore.setState({ editingRaceId: null });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '21' } });
+      fireEvent.blur(distanceInput());
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
+      fireEvent.blur(distanceInput());
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+    });
+
+    it('prova NOVA: o «Nível por confirmar» continua depois de recarregar', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        useAppStore.setState({ editingRaceId: null });
+        const r = renderAgenda();
+        abrirDetalhes();
+        fireEvent.change(distanceInput(), { target: { value: '21' } });
+        fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+        fireEvent.focus(distanceInput());
+        fireEvent.change(distanceInput(), { target: { value: '10' } });
+        fireEvent.blur(distanceInput());
+        expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+        await act(async () => { vi.advanceTimersByTime(800); });
+        r.unmount();
+        renderAgenda();
+        abrirDetalhes();
+        expect(distanceInput().value).toBe('10');
+        expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('o caminho contrário: o nível escolhido depois da distância, recarregar sem mudar nada: nada a confirmar', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        useAppStore.setState({ editingRaceId: null });
+        const r = renderAgenda();
+        abrirDetalhes();
+        fireEvent.change(distanceInput(), { target: { value: '21' } });
+        fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+        await act(async () => { vi.advanceTimersByTime(800); });
+        r.unmount();
+        renderAgenda();
+        abrirDetalhes();
+        expect(comboboxes()[1].value).toBe('medio');
+        expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      } finally { vi.useRealTimers(); }
     });
 
     // Revisão da Fase 0 (2026-09-26): com step="0.001", o atalho da meia
@@ -507,12 +601,13 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       expect(comboboxes()[1].value).toBe('medio');
     });
 
-    it('prova NOVA, trail: mudar o D+ de banda limpa o nível em silêncio', () => {
+    it('prova NOVA, trail: mudar o D+ de banda mantém o nível e pede para o confirmar', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
 
       fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
       // 10 km com 200 m D+ → 20 m/km → banda "rolante".
       fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '200' } });
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
@@ -521,7 +616,26 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       // 10 km com 600 m D+ → 60 m/km → banda "montanha": categoria mudou.
       fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '600' } });
 
-      expect(comboboxes()[1].value).toBe('');
+      expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+    });
+
+    // 20.ª crítica, P2: 99 999 m em 21,1 km passava, e o hub dava 367:41 /km.
+    it('a subida tem limite por km; dentro dele, guarda-se', () => {
+      useAppStore.setState({ editingRaceId: null });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
+      fireEvent.change(distanceInput(), { target: { value: '21,1' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '99999' } });
+      fireEvent.blur(screen.getByPlaceholderText('ex.: 1200'));
+      expect(screen.getByTestId('ra-erro-elevation')).toHaveTextContent('É mais de 1000 m de subida por km. Confirma o valor, em metros.');
+      // O caminho contrário: um quilómetro vertical (1000 m em 1 km) e 2500 m em 21,1 km servem.
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '2500' } });
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
+      fireEvent.change(distanceInput(), { target: { value: '1' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '1000' } });
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
     });
 
     it('a EDITAR uma prova gravada: mudar a distância NÃO limpa o nível, só avisa para reconfirmar', () => {
@@ -592,8 +706,9 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
         renderAgenda();
         abrirDetalhes();
 
-        // Distância por omissão do rascunho novo já é '10' (10k) — só falta
-        // a data, a 17 dias (bem menos que as semanas mínimas recomendadas).
+        // A distância começa vazia (20.ª crítica, P2): 10k, e a data a 17 dias
+        // (bem menos que as semanas mínimas recomendadas).
+        fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '10' } });
         const dateInput = document.querySelector('input[type="date"]');
         fireEvent.change(dateInput, { target: { value: '2026-09-13' } });
 
@@ -1229,6 +1344,22 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     });
   });
 
+  /* A análise ao guardar (regra 2): a corrida da prova acaba no hub; a folha da análise abre lá, como no Calendário. */
+  it('com a folha da análise por mostrar, o hub abre-a por cima', async () => {
+    const { setDesignV2 } = await import('../../utils/designV2');
+    act(() => setDesignV2(true));
+    try {
+      useAppStore.setState({ newlyCreatedRecord: { type: 'run', record: { id: 'run-race-1', date: '2026-01-01', distance_km: 21.1, duration_seconds: 6822, details: {}, coach_notes: 'Uma prova bem gerida.' }, analysis: true, label: 'Corrida registada' } });
+      renderAgenda();
+      expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument();
+      const folha = await screen.findByRole('dialog', { name: 'Corrida registada' });
+      expect(within(folha).getByTestId('created-record-analysis')).toHaveTextContent('Uma prova bem gerida.');
+    } finally {
+      act(() => setDesignV2(false));
+      useAppStore.setState({ newlyCreatedRecord: null });
+    }
+  });
+
   it('prova gravada: cabeçalho "Voltar" + "Hub da prova", sem "Editar Prova" nem o X', () => {
     renderAgenda();
     expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument();
@@ -1258,6 +1389,82 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // 20.ª crítica, P2: «Guardar e sair» guardava e ficava no hub, com «Prova guardada» por cima.
+  it('"Voltar" → «Guardar e sair» guarda e sai do hub, e diz que ficou guardada', async () => {
+    const onClose = vi.fn();
+    render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(useAppStore.getState().editingRaceId).toBeNull();
+    expect(await screen.findByText('Prova guardada')).toBeInTheDocument();
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+  });
+
+  // Revisão do bloco B, A: «Guardar e sair» a caminho de outro separador fecha sem repor o regresso.
+  it('«Guardar e sair» a caminho de outro separador: fecha como saída para lá (navigating)', async () => {
+    useAppStore.setState({ setNavGuard: useAppStore.getInitialState().setNavGuard });
+    const onClose = vi.fn();
+    render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
+    await waitFor(() => expect(typeof useAppStore.getState().navGuard).toBe('function'));
+    act(() => { useAppStore.getState().navGuard('evolucao'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onClose.mock.calls[0][0]).toEqual({ navigating: true });
+  });
+
+  // 20.ª crítica, P2: o ✕ de «Marcar a próxima prova», aberta no hub, ia para a lista e não para o hub.
+  it('prova nova aberta no hub («Marcar a próxima prova»): o ✕ volta ao hub de onde se partiu', () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      editingRaceId: 'race-1', openCreationMode: 'race',
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: 'race' });
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: 'race-1', openCreationMode: 'race', runRegistrationReturn: null });
+  });
+
+  /* Revisão do bloco B, A: a sair para outro separador, o regresso ao hub também se repunha; o «voltar» abria o
+     hub antigo por cima da Evolução, e nas provas ficava no hub em vez da lista. */
+  it('prova nova aberta no hub, sair para outro separador com «Sair sem guardar»: não volta ao hub', async () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      setNavGuard: real.setNavGuard, editingRaceId: 'race-1', openCreationMode: 'race',
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.change(document.getElementById('ra-nome-da-prova'), { target: { value: 'Corrida de Natal' } });
+    await waitFor(() => expect(typeof useAppStore.getState().navGuard).toBe('function'));
+    act(() => { useAppStore.getState().navGuard('evolucao'); });
+    // O hub reaberto pelo meio ficava no histórico (o «voltar» abria-o por cima da Evolução).
+    const hubs = [];
+    const largar = useAppStore.subscribe((st) => { if (st.editingRaceId === 'race-1') hubs.push(st.activeTab); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    largar();
+    expect(hubs).toEqual([]);
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: null, runRegistrationReturn: null });
+  });
+
+  it('prova nova aberta sem hub por baixo: o ✕ fecha tudo', () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      editingRaceId: null, openCreationMode: null, runRegistrationReturn: null,
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: null });
   });
 
   /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */

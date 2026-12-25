@@ -91,6 +91,7 @@ export default function WaterSheet() {
         </span>
       )}
       onClose={close}
+      keepScrollOnBack
       testId="water-sheet"
     >
       {/* A linha de água do dia. */}

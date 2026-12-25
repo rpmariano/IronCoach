@@ -202,9 +202,12 @@ export function useCoachDailyMessages(agora = new Date()) {
     if (!window) return { today: [], tomorrow: [], comPlano: false };
     const accepted = (coachPlans || []).filter((p) => p.status === 'aceite');
     const relevant = accepted.filter((p) => p.period_end >= today || (coachPlanItems || []).some((i) => i.plan_id === p.id && i.status === 'pendente'));
-    const activePlan = [...relevant].sort((a, b) => a.period_start.localeCompare(b.period_start)).pop();
-    if (!activePlan) return { today: [], tomorrow: [], comPlano: false };
-    const items = (coachPlanItems || []).filter((i) => i.plan_id === activePlan.id && i.status !== 'cancelado');
+    if (!relevant.length) return { today: [], tomorrow: [], comPlano: false };
+    /* Os itens de hoje e de amanhã vêm de todos os planos em vigor, pela data de cada item, como no Início e
+       n'O plano (revisão do bloco B): escolhia-se um só plano, o que começava mais tarde, e no último dia de
+       um plano com o seguinte já aceite o treino de hoje desaparecia. */
+    const ids = new Set(relevant.map((p) => p.id));
+    const items = (coachPlanItems || []).filter((i) => ids.has(i.plan_id) && i.status !== 'cancelado');
     return { today: items.filter((i) => i.planned_date === today), tomorrow: items.filter((i) => i.planned_date === tomorrow), comPlano: true };
   }, [coachPlans, coachPlanItems, today, tomorrow]);
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -107,6 +107,56 @@ describe('ShoeCabinet', () => {
       lifespan_km: 650,
       lifespan_source: 'manual',
     }));
+  });
+
+  // 20.ª crítica, P2: o Escape e o ✕ fechavam o par por guardar, sem aviso.
+  it('com o par por guardar, o Escape pergunta; «Continuar» fica, «Guardar e sair» guarda', async () => {
+    seed({ shoes: [] });
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+    expect(screen.getByPlaceholderText('Nike')).toHaveValue('Asics');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(addShoe).toHaveBeenCalledWith(expect.objectContaining({ brand: 'Asics', model: 'Novablast 4' })));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+  });
+
+  it('sem nada mudado, o Escape fecha sem perguntar; «Sair sem guardar» fecha sem guardar', async () => {
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+    expect(screen.queryByText('Tens alterações por guardar')).toBeNull();
+    // A editar: mudar e sair sem guardar.
+    fireEvent.click(screen.getByRole('button', { name: /Editar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Pegasus 41' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+    expect(updateShoe).not.toHaveBeenCalled();
+  });
+
+  // 20.ª crítica, P2: a falha era um aviso que tapava «Cancelar» e «Guardar», com o foco no body.
+  it('a falha ao guardar diz-se dentro da folha, com o foco no «Guardar»; ao repetir com êxito, sai', async () => {
+    seed({ shoes: [] });
+    addShoe.mockResolvedValueOnce(false);
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    const folha = screen.getByRole('dialog');
+    expect(await within(folha).findByTestId('save-error-text')).toHaveTextContent('Não consegui guardar as sapatilhas. Tenta novamente.');
+    await waitFor(() => expect(document.activeElement).toBe(within(folha).getByRole('button', { name: 'Guardar' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(addShoe).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('save-error-text')).toBeNull());
   });
 
   it('recusa gravar sem marca e modelo', async () => {

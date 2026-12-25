@@ -559,16 +559,23 @@ describe('pedido 2026-09-26 — o dia da prova', () => {
     expect(tarde.greeting).toBe('Boa tarde, Rui.');
     const aCorrer = buildWelcome('prova', { ...base, raceEvents: [meia] }, at('2026-09-27T10:30:00'));
     expect(aCorrer.lines[1]).toMatch(/^Quando cortares a meta/);
+    // Sem hora marcada nunca se diz que passou nem que está a correr (20.ª crítica, P1 9).
     const semHora = buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }] }, at('2026-09-27T14:00:00'));
-    expect(WELCOME_PHRASES.provaPorRegistar).toContain(semHora.lines[1]);
-    // Sem hora marcada, a meio da manhã já pode estar a correr.
-    expect(buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }] }, at('2026-09-27T10:00:00')).lines[1]).toBe(WELCOME_PHRASES.provaACorrer[0]);
+    expect(WELCOME_PHRASES.provaPorRegistar).not.toContain(semHora.lines[1]);
+    expect(semHora.lines[1]).not.toBe(WELCOME_PHRASES.provaACorrer[0]);
+    expect(buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }] }, at('2026-09-27T10:00:00')).lines[1]).not.toBe(WELCOME_PHRASES.provaACorrer[0]);
     expect(buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }] }, at('2026-09-27T07:00:00')).lines[1]).toMatch(/^Sai de casa com tempo/);
     // Registada como corrida normal: não se pede o registo outra vez.
     const registada = buildWelcome('prova', { ...base, raceEvents: [meia], runs: [{ date: '2026-09-27', distance_km: 21.2 }] }, at('2026-09-27T21:30:00'));
     expect(registada.lines[1]).toBe('Vi 21,2 km registados hoje. Quero saber como correu a prova.');
     expect(registada.greeting).toBe('Boa noite, Rui.');
-    expect(semHora.cta).toBe('Entrar');
+    expect(tarde.cta).toBe('Entrar');
+    // Revisão da 20.ª, ponto 5: sem hora marcada, uma corrida registada hoje também faz perguntar pela prova
+    // (a partir das 9h); de manhã cedo, ainda não.
+    const semHoraCorrida = buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }], runs: [{ date: '2026-09-27', distance_km: 10 }] }, at('2026-09-27T21:00:00'));
+    expect(semHoraCorrida.lines[1]).toBe('Vi 10 km registados hoje. Quero saber como correu a prova.');
+    const cedo = buildWelcome('prova', { ...base, raceEvents: [{ ...meia, start_time: null }], runs: [{ date: '2026-09-27', distance_km: 4 }] }, at('2026-09-27T07:00:00'));
+    expect(cedo.lines[1]).toMatch(/^Sai de casa com tempo/);
   });
 
   it('à tarde do dia da prova, a prova não é "o treino por fazer"', () => {

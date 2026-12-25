@@ -228,9 +228,21 @@ export function formatTargetTimeLabel(targetTime) {
 /* Também «5:20 min», «5:20 por km», «5:20 min/km» e «5'20''» (revisão 2 da 19.ª): liam-se antes e passaram
    a recusar-se. Um intervalo («5:20 a 5:30») continua a não se ler, e o campo diz como escrever. */
 const PACE_TAIL = String.raw`\s*(?:\/\s*km|m(?:in)?\s*\/\s*km|min(?:utos)?(?:\s+por\s+km)?|por\s+km)?\s*$`;
-const PACE_MS_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:[.,:'’′]|m(?:in)?)\s*(\d{1,2})?\s*(?:["”″]|''|’’|′′|s(?:eg)?)?` + PACE_TAIL);
+const PACE_MS_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:[.,:'’′´]|m(?:in)?)\s*(\d{1,2})?\s*(?:["”″]|''|’’|′′|s(?:eg)?)?` + PACE_TAIL);
 const PACE_MIN_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:m(?:in)?)?` + PACE_TAIL);
 const PACE_DIGITS_RE = /^(\d{1,2})(\d{2})$/;
+/* «4 15», «4-15» e «4;15» também são 4:15 (bloco C, curtos), como na calculadora. Só com dois algarismos nos
+   segundos: «4-5» e «5:20-5:30» parecem intervalos e continuam a não se ler como ritmo. */
+const PACE_SEP_RE = new RegExp(String.raw`^(\d{1,2})(?:\s*;\s*|\s+)(\d{2})` + PACE_TAIL);
+/* O hífen só com um algarismo nos minutos («4-15»): «10-12» pode querer dizer entre 10 e 12, e dá erro (bloco C,
+   curtos, revisão de 25b06a64). */
+const PACE_HYPHEN_RE = new RegExp(String.raw`^0?(\d)\s*-\s*(\d{2})` + PACE_TAIL);
+/* «0:04:15», «00:04:15» (o relógio com as horas a zero) e «4::15» também são 4:15 (bloco C, curtos). O acento agudo
+   («4´15») entra no PACE_MS_RE, como o apóstrofo. «1:04:15» não: uma hora por km não é um ritmo. */
+/* Só com minutos abaixo de 10 (revisão de 667b7ee9; bloqueava): «0:46:35» é um tempo, e no «Ritmo objetivo» de uma
+   prova de 10 km gravava 7:45:50 sem erro. «04-15» também é 4:15. */
+const PACE_ZERO_H_RE = new RegExp(String.raw`^0{1,2}:0?(\d):(\d{2})` + PACE_TAIL);
+const PACE_DOUBLE_RE = new RegExp(String.raw`^(\d{1,2})\s*::\s*(\d{2})` + PACE_TAIL);
 
 export function parsePaceToSeconds(paceStr) {
   if (paceStr === null || paceStr === undefined) return null;
@@ -245,13 +257,23 @@ export function parsePaceToSeconds(paceStr) {
     const secs = parseInt(ms[2].padEnd(2, '0'), 10);
     return secs > 59 ? null : mins * 60 + secs;
   }
-  const digits = str.match(PACE_DIGITS_RE);
+  const digits = str.match(PACE_DIGITS_RE) || str.match(PACE_SEP_RE) || str.match(PACE_HYPHEN_RE) || str.match(PACE_ZERO_H_RE) || str.match(PACE_DOUBLE_RE);
   if (digits) {
     const secs = parseInt(digits[2], 10);
     return secs > 59 ? null : parseInt(digits[1], 10) * 60 + secs;
   }
   const min = str.match(PACE_MIN_RE);
   return min ? parseInt(min[1], 10) * 60 : null;
+}
+
+/* Revisão da ligação ao plano, 4: nos dois campos de ritmo que se escrevem (o ritmo máximo da corrida e o da
+   calculadora), «4.5» e «4:5» não se leem: não se sabe se é 4:05, 4:30 ou 4:50. O parsePaceToSeconds continua a
+   lê-los como 4:50 nos outros sítios (o objetivo da prova). «4» é 4:00. */
+export function parsePaceStrict(paceStr) {
+  const str = String(paceStr ?? '').trim().toLowerCase();
+  const ms = str.match(PACE_MS_RE);
+  if (ms && ms[2] !== undefined && ms[2].length === 1) return null;
+  return parsePaceToSeconds(paceStr);
 }
 
 // Delega em @formulas/paceFormat.ts (T1.5) — única implementação, partilhada

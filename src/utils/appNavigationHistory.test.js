@@ -45,6 +45,86 @@ describe('useAppNavigationHistory', () => {
     expect(window.history.back).not.toHaveBeenCalled();
   });
 
+  /* Revisão da navegação, F: o «voltar» que fecha o menu «+» (ou a folha da água) com o Início a meio levava o
+     ecrã ao topo; o ✕ não. O scroll de quando a camada abriu repõe-se; para se ele tocar ou rolar. */
+  describe('o scroll ao fechar a camada pelo «voltar»', () => {
+    let y; let raf;
+    beforeEach(() => {
+      y = 500; raf = [];
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+      vi.spyOn(window, 'scrollTo').mockImplementation((_x, ny) => { y = ny; });
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => { raf.push(fn); return raf.length; });
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+    const frames = (n) => { for (let i = 0; i < n && raf.length; i += 1) raf.shift()(); };
+
+    const marcada = () => useEscapeClose(() => {}, true, { keepScroll: true }); // o menu do «+» e a folha da água
+    it('a última camada fechada pelo «voltar»: o ecrã volta aos 500 px', () => {
+      setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      y = 0; // o browser repôs o scroll da entrada
+      frames(3);
+      expect(y).toBe(500);
+      folha.unmount();
+    });
+
+    it('o caminho contrário: se ele tocar no ecrã, o scroll fica onde ele o pôs', () => {
+      setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      window.dispatchEvent(new Event('touchstart'));
+      y = 120;
+      frames(3);
+      expect(y).toBe(120);
+      folha.unmount();
+    });
+
+    it('com duas camadas, fechar a de cima não mexe no scroll', () => {
+      setup();
+      const a = renderHook(marcada);
+      const b = renderHook(marcada);
+      act(() => { firePopState(); });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      b.unmount(); a.unmount();
+    });
+
+    /* Revisão de af2294dc: o reporScroll corria em qualquer camada; com a confirmação de guardado, o Calendário
+       centrava o cartão e saltava, e o hub da prova abria a meio. */
+    it('uma camada sem a marca (a confirmação de guardado) não repõe o scroll', () => {
+      setup();
+      const folha = renderHook(() => useEscapeClose(() => {}));
+      act(() => { firePopState(); });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
+    });
+    it('o separador mudou entretanto: o scroll de antes já não se repõe', () => {
+      const { rerender } = setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
+    });
+    /* Revisão do reporScroll: abrir um registo também para a reposição. */
+    it('abriu-se um registo entretanto: o scroll de antes já não se repõe', () => {
+      const { rerender } = setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
+    });
+  });
+
   /* 15.ª crítica, P1: o «+» numa sessão nova saía da app. A folha fechava, o history.back() da entrada
      dela cruzava com o pushState do registo que a escolha abria, e o «back» tirava a do registo. Uma
      escolha que abre um ecrã nunca recua o histórico: a entrada da folha passa a ser a do ecrã. */
@@ -379,6 +459,25 @@ describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () =>
     rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null });
     act(() => { raf(); });
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 645 }));
+    expect(document.activeElement).toBe(botao);
+    window.scrollY = 0;
+  });
+
+  // 20.ª crítica, P2: pelo «voltar» do browser, o Início ficava no topo; pelo ✕ repunha o lugar.
+  it('fechar pelo «voltar» um registo aberto pelo «+» repõe o scroll e o foco, como o ✕', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    window.scrollY = 500;
+    const { rerender, closeTopScreen } = montar();
+    act(() => { botao.click(); });
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: { mode: 'meal' } });
+    window.scrollY = 0;
+    botao.blur();
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalled();
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { raf(); });
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 500 }));
     expect(document.activeElement).toBe(botao);
     window.scrollY = 0;
   });

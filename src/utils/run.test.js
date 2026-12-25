@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parsePaceToSeconds,
+  parsePaceStrict,
   formatPace,
   formatPaceKm,
   parseDurationToSeconds,
@@ -12,6 +13,7 @@ import {
   racePriorityDescription,
   findRaceRun,
 } from './run';
+import { paceProblem } from './plausibleValues';
 
 describe('parsePaceToSeconds', () => {
   // Revisão 2 da 19.ª: as formas que se liam antes voltam a ler-se; um intervalo não.
@@ -21,6 +23,50 @@ describe('parsePaceToSeconds', () => {
     }
     expect(parsePaceToSeconds('5:20 a 5:30')).toBeNull();
     expect(parsePaceToSeconds('5:20-5:30')).toBeNull();
+  });
+
+  // Bloco C, curtos: nos dois campos de ritmo, «4 15», «4-15» e «4;15» são 4:15, como na calculadora.
+  it('«4 15», «4-15» e «4;15» leem-se 4:15, também no ritmo estrito e com «/km»', () => {
+    for (const s of ['4 15', '4-15', '4;15', '4 - 15', '4 15 /km']) {
+      expect(parsePaceToSeconds(s)).toBe(255);
+      expect(parsePaceStrict(s)).toBe(255);
+      // O ritmo máximo da corrida não diz que está errado.
+      expect(paceProblem(s)).toBeNull();
+    }
+  });
+  /* Revisão de 25b06a64: «10-12» pode querer dizer entre 10 e 12. O hífen só separa com um algarismo nos minutos. */
+  it('«10-12» e «10 - 12» não se leem, e o ritmo máximo diz que está errado', () => {
+    for (const s of ['10-12', '10 - 12', '10-12 /km']) {
+      expect(parsePaceToSeconds(s)).toBeNull();
+      expect(parsePaceStrict(s)).toBeNull();
+      expect(paceProblem(s)).not.toBeNull();
+    }
+  });
+  /* Revisão de 667b7ee9 (bloqueava): os formatos novos só com um algarismo de minutos. «0:46:35» é um tempo. */
+  it('«0:28:30», «0:46:35» e «00:12:00» não se leem como ritmo; «0:4:15» e «04-15» são 4:15', () => {
+    for (const s of ['0:28:30', '0:46:35', '00:12:00', '12-30']) {
+      expect(parsePaceToSeconds(s)).toBeNull();
+      expect(parsePaceStrict(s)).toBeNull();
+      expect(paceProblem(s)).not.toBeNull();
+    }
+    for (const s of ['0:4:15', '04-15', '0:04:15']) expect(parsePaceStrict(s)).toBe(255);
+  });
+  it('o contrário: «10 12», «10;12» e «10:12» continuam a ler-se 10:12', () => {
+    for (const s of ['10 12', '10;12', '10:12']) expect(parsePaceStrict(s)).toBe(612);
+  });
+  it('o contrário: «4-5», «4 5», «4-75» e «4 15 30» não se leem', () => {
+    for (const s of ['4-5', '4 5', '4-75', '4 15 30']) expect(parsePaceStrict(s)).toBeNull();
+  });
+  // Bloco C, curtos (com o «4 15»): «4´15» (acento agudo), «0:04:15», «00:04:15» e «4::15» também são 4:15.
+  it('«4´15», «0:04:15», «00:04:15» e «4::15» leem-se 4:15, também no ritmo estrito e com «/km»', () => {
+    for (const s of ['4´15', '4´15"', '0:04:15', '00:04:15', '4::15', '0:04:15 /km']) {
+      expect(parsePaceToSeconds(s)).toBe(255);
+      expect(parsePaceStrict(s)).toBe(255);
+      expect(paceProblem(s)).toBeNull();
+    }
+  });
+  it('o contrário: «4.5», «4:5», «1:04:15», «0:4:5» e «4:::15» não se leem no ritmo estrito', () => {
+    for (const s of ['4.5', '4:5', '1:04:15', '0:4:5', '4:::15', '4´5']) expect(parsePaceStrict(s)).toBeNull();
   });
 
   it('aceita ponto, vírgula e dois-pontos como separador', () => {

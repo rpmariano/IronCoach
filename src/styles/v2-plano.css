@@ -33,7 +33,8 @@
 
 /* Um dia: a data (o número e o dia da semana, sem caixa), o treino e o estado. */
 .v2-plano-day { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--v2-rule); scroll-margin-top: 12px; }
-.v2-plano-day.is-today { margin: 0 -14px; padding: 12px 14px; background: var(--v2-step); border-top-color: transparent; }
+/* Hoje é o contorno, como na faixa e no Calendário (20.ª crítica, bloco C): o fundo é do dia escolhido. */
+.v2-plano-day.is-today { margin: 0 -14px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--v2-ink2); border-radius: 8px; border-top-color: transparent; }
 .v2-plano-date { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; padding-top: 2px; }
 .v2-plano-date b { font: 700 24px/1 var(--v2-font-num); color: var(--v2-ink); }
 .v2-plano-date small { margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
@@ -52,7 +53,8 @@
 .v2-plano-reg { margin: 8px 0 4px; white-space: normal; }
 .v2-plano-act:hover { color: var(--v2-ink); }
 .v2-plano-act.is-carol { color: var(--coach); }
-.v2-plano-act.is-fix { color: var(--v2-acc); }
+/* O conserto parece uma ação (bloco C da 20.ª): era negrito igual aos títulos; sublinhado, como no Início. */
+.v2-plano-act.is-fix { color: var(--v2-acc); text-decoration: underline; text-underline-offset: 3px; }
 .v2-plano-act .v2-plano-meal-ic { color: var(--nutrition); }
 .v2-plano-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 

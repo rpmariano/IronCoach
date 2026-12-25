@@ -19,7 +19,9 @@ describe('o regresso pendente cancela-se ao mudar de ecrã', () => {
     act(() => { applyReturn({ origin: { testId: 'ja-nao-existe' }, scroll: { win: 900, main: 0 } }); });
     act(() => { vi.advanceTimersByTime(200); });
     expect(isReturning()).toBe(true);
-    // Nesse tempo, o atleta vai a outro separador.
+    // Nesse tempo, o atleta vai a outro separador. (O scroll do ecrã antigo já se repôs, cedo: revisão do
+    // bloco B, C. O que conta é o ecrã novo não ficar com ele.)
+    scrollTo.mockClear();
     rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true, screen: null });
     act(() => { vi.advanceTimersByTime(2000); });
     expect(scrollTo).not.toHaveBeenCalledWith(expect.objectContaining({ top: 900 }));
@@ -48,6 +50,57 @@ describe('o regresso acaba depois dos frames do Layout', () => {
     expect(isReturning()).toBe(true);
     correrFrames();
     expect(isReturning()).toBe(false);
+    botao.remove();
+  });
+});
+
+/* Revisão do bloco B, C: fechar pelo «voltar» um registo aberto pelo «+» procurava uma linha do menu que já
+   não existe, e o scroll só se repunha ~1 s depois; se ele já tinha rolado, o ecrã saltava. */
+describe('o scroll repõe-se cedo, e rolar ou tocar cancela o resto', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('sem o botão de origem, o scroll repõe-se logo depois dos frames do Layout', () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    applyReturn({ origin: { testId: 'linha-do-menu' }, scroll: { win: 500, main: 0 } });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 }));
+    act(() => { vi.advanceTimersByTime(2000); });
+  });
+
+  it('rolou a meio da procura: o regresso pára e não salta', () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    applyReturn({ origin: { testId: 'linha-do-menu' }, scroll: { win: 500, main: 0 } });
+    act(() => { vi.advanceTimersByTime(200); });
+    scrollTo.mockClear();
+    window.dispatchEvent(new Event('wheel'));
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(isReturning()).toBe(false);
+  });
+
+  it('tocou antes de o scroll se repor: nada se repõe', () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    applyReturn({ origin: { testId: 'linha-do-menu' }, scroll: { win: 500, main: 0 } });
+    act(() => { vi.advanceTimersByTime(50); });
+    window.dispatchEvent(new Event('touchstart'));
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('caminho de sempre: com o botão à vista, o foco vai a ele', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('scrollTo', () => {});
+    const botao = document.createElement('button');
+    document.body.appendChild(botao);
+    applyReturn({ origin: { el: botao }, scroll: { win: 10, main: 0 } });
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(document.activeElement).toBe(botao);
     botao.remove();
   });
 });

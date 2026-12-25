@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { FieldInput } from './registration/Field';
 import { parseDurationInput, formatDurationInput } from '../../utils/gymSets';
-import { describeDuration } from '../../utils/run';
+import { describeDuration, parsePaceStrict } from '../../utils/run';
 
 /* Campo de tempo h:mm:ss com máscara (pedido 2026-09-13): no telemóvel o
    teclado numérico não tem ":" — o atleta só conseguia escrever "51,28" ou
@@ -38,9 +38,23 @@ const hasLetters = (s) => /[a-z]/i.test(String(s ?? ''));
    escreveram («90», 1 h 30 min; a máscara fazia «0:90», que não é um tempo); de quatro em diante, a máscara
    do cronómetro («4500» → 45:00). «51,28» continua a ser 51:28: o teclado do telemóvel não tem «:». */
 const MINUTES_RE = /^\s*\d{1,3}\s*$/;
+export const PACE_UNREAD = 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
 export const DURATION_UNREAD = (text) => `Não percebi «${String(text).trim()}». Escreve, por exemplo, 45:30, 1:05:10 ou 1h05.`;
+/* O ritmo (`clock`), revisão da ligação ao plano, 4 e 5: um ou dois algarismos são minutos («4» é 4:00); de três em
+   diante, a máscara do cronómetro («415» → 4:15). O resto fica como se escreve, para o leitor do ritmo decidir:
+   «4:15 /km» escrito tecla a tecla perdia o espaço e a barra na máscara e ficava «4:15km», que não se lê; e «4:5»
+   virava «0:45». */
+function clockText(s) {
+  if (hasLetters(s)) return null;
+  if (/^\d{1,2}$/.test(s)) return s.replace(/^0(?=\d)/, '');
+  /* «1:23» e mais um algarismo («1:230», tecla a tecla) continua a máscara: 12:30 (revisão de b183ccb5, 2). O teclado
+     de muitos telemóveis não tem «:»; ficava «1:230», com erro. */
+  if (/^\d+$/.test(s) || /^\d+:\d\d$/.test(s) || /^\d+:\d{3}$/.test(s)) return formatDurationDigits(s);
+  return s;
+}
 export function durationText(raw, { clock = false } = {}) {
   const s = String(raw ?? '');
+  if (clock && clockText(s) !== null) return clockText(s);
   // `clock`: um ritmo («5:00 /km»), sempre m:ss; «500» é 5:00, nunca 500 minutos.
   if (!clock && MINUTES_RE.test(s)) return s.trim().replace(/^0+(?=\d)/, '');
   if (!hasLetters(s)) return formatDurationDigits(s);
@@ -58,16 +72,23 @@ function isDeletion(prev, next) {
   return prev.slice(i + prev.length - next.length) === next.slice(i);
 }
 
-const shown = (value, clock) => (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? ''))) ? String(value ?? '') : formatDurationDigits(value));
+const shown = (value, clock) => {
+  if (clock && clockText(String(value ?? '')) !== null) return clockText(String(value ?? ''));
+  return hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? ''))) ? String(value ?? '') : formatDurationDigits(value);
+};
 
 /** `reading`: a leitura por baixo do campo («1 h 30 min»), como no ginásio. O que não se lê é erro do
  *  campo, e não um «Falta o tempo» na barra com o texto à vista. */
 export default function DurationInput({ value, onChange, onBlur, className = '', reading = true, clock = false, problem = null, ...rest }) {
   const uid = useId();
   const text = shown(value, clock);
-  const secs = text.trim() ? parseDurationInput(text) : null;
+  /* `clock` é um ritmo: lê-se como os outros campos de ritmo («4m15», «4:15 /km»), e o exemplo da frase é um
+     ritmo, a frase do ritmo máximo da corrida (bloco C, formatos). O das durações («45:30, 1:05:10») passava o
+     limite da calculadora, 30:00 por km. */
+  const secs = text.trim() ? (clock ? parsePaceStrict(text) : parseDurationInput(text)) : null;
   // Quem já diz o erro do campo (aria-invalid, a calculadora) fica com a frase dele.
-  const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid'] ? DURATION_UNREAD(text) : null;
+  const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid']
+    ? (clock ? PACE_UNREAD : DURATION_UNREAD(text)) : null;
   const handleChange = (e) => {
     const next = e.target.value;
     /* Ao apagar, a mesma regra (revisão da 17.ª): de «12:34» para três algarismos são minutos («123»), como
@@ -82,7 +103,7 @@ export default function DurationInput({ value, onChange, onBlur, className = '',
   const handleBlur = (e) => {
     if (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? '')))) {
       if (secs) onChange(formatDurationInput(secs));
-    }
+    } else if (clock && secs && !/^\d+:\d\d$/.test(text)) onChange(formatDurationInput(secs)); // «4» → 4:00, «4.15» → 4:15; o m:ss fica
     onBlur?.(e);
   };
   const readingId = `${rest.id || uid}-lida`;

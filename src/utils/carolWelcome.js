@@ -25,6 +25,7 @@ import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { evaluatePrescriptions } from '@formulas/prescriptionAdherence.ts';
 import { eventoDaVida, frasesDaVida, frasesDeAcompanhamento } from './carolVida';
 import { isWalkPlanItem, walkIntensity, runsOnly } from '@formulas/runKinds.ts';
+import { raceDayPhaseAt } from './raceDayPhase';
 
 export const WELCOME_SLOTS = ['manha', 'tarde', 'noite', 'madrugada'];
 
@@ -655,19 +656,15 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
       : diaHoje.tipo === 'prova' || diaHoje.tipo === 'provaFeita' ? 'happy'
         : 'neutral';
 
-  /* Em que ponto está a prova de hoje: 'antes' da partida, 'aCorrer' (a
-     meta estimada pelo objetivo, ou 7 min/km; sem distância, 3 h), ou
-     'depois'. Sem hora marcada: antes das 9h, entre as 9h e o meio-dia, e
-     depois — a maioria das provas de estrada parte entre as 8h e as 10h. */
+  /* Em que ponto está a prova de hoje: 'antes' da partida, 'aCorrer' ou 'depois'. A régua de raceDayPhase
+     (20.ª crítica, P1 9): sem hora marcada, 'antes' o dia todo; nunca se diz que passou. */
   const momentoDaProva = (race) => {
-    const hora = horaDe(race);
-    if (!hora) return hour >= 12 ? 'depois' : hour >= 9 ? 'aCorrer' : 'antes';
-    const falta = minutosAte(hora, hour, minute);
-    if (falta > 0) return 'antes';
-    const duracao = Number(race?.target_time_seconds) > 0 ? race.target_time_seconds / 60
-      : Number(race?.distance_km) > 0 ? Number(race.distance_km) * 7 : 180;
-    return -falta < duracao ? 'aCorrer' : 'depois';
+    const fase = raceDayPhaseAt(race, { hour, minute });
+    return fase === 'porRegistar' ? 'depois' : fase;
   };
+  /* Sem hora marcada é 'antes' o dia todo; com uma corrida registada hoje, a partir das 9h, pergunta-se
+     pela prova, como antes (revisão da 20.ª, ponto 5). */
+  const corridaNaProvaSemHora = (race) => !horaDe(race) && hour >= 9 && !!kHoje;
   /* Já depois da partida: com uma corrida registada, pergunta-se pela prova;
      a correr, fica o pedido para quando cortar a meta; depois, o registo. */
   const linhaDepoisDaPartida = (race) => {
@@ -695,7 +692,7 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
     const comPlano = (data.coachPlans || []).some((p) => p?.status === 'aceite' && race.id && p.race_id === race.id)
       || planFor(hoje, data).some(isRacePlanItem);
     lines.push(`${race.name || 'A tua prova'}${partida(race)}.`);
-    if (momento !== 'antes') lines.push(linhaDepoisDaPartida(race));
+    if (momento !== 'antes' || corridaNaProvaSemHora(race)) lines.push(linhaDepoisDaPartida(race));
     else if (falta != null && falta > 4 * 60) lines.push(comPlano ? 'Até à partida, poupa as pernas. O trabalho está feito.' : 'Até à partida, poupa as pernas.');
     else if (comPlano) {
       lines.push(Number(race.distance_km) >= 21
@@ -771,7 +768,7 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
   const linhaDaProvaDeHoje = () => {
     if (diaHoje.tipo === 'provaFeita') return linhaDaCorrida(() => null) || P.provaRegistada[0];
     const hora = horaDe(diaHoje.prova);
-    if (momentoDaProva(diaHoje.prova) === 'antes') {
+    if (momentoDaProva(diaHoje.prova) === 'antes' && !corridaNaProvaSemHora(diaHoje.prova)) {
       return hora ? pick(P.provaAntes(hora), 'provaAntes') : `Hoje é ${diaHoje.prova.name ? `a prova: ${diaHoje.prova.name}` : 'dia de prova'}.`;
     }
     return linhaDepoisDaPartida(diaHoje.prova);

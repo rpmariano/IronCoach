@@ -4,6 +4,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import BodyRegistration from './BodyRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { relogioAoMeioDia } from '../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
@@ -68,7 +72,7 @@ const selectPhoto = async ({ ler = true } = {}) => {
 
 describe('revisão da 19.ª: a avaliação corporal', () => {
   beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
-  it('a leitura vale para os que ficam (grava revisto, sem reler) e há «Anular»', async () => {
+  it('tirar um print lido tem «Anular», e anula sem erro', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke
       .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })

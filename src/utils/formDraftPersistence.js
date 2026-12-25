@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { clearDraftMedia } from './draftMediaPersistence';
+import { clearRequestState } from './clientRequestId';
 
 // Faz um rascunho de formulário sobreviver a um recarregamento da página —
 // comum em Android quando a app volta a primeiro plano depois de ter
@@ -27,6 +28,8 @@ const DEBOUNCE_MS = 600;
 // RunRegistration/RunAgenda sob carga (suite completa) — a mesma janela
 // existe em produção num telemóvel lento.
 const pendingTimers = new Map();
+// O rascunho que cada write pendente vai gravar (flushPendingFormDraft).
+const pendingDrafts = new Map();
 
 /* Guarda o rascunho com a data (`savedAt`) em que foi escrito: ao retomá-lo diz-se de quando é. O
    mesmo conteúdo não se volta a guardar: retomá-lo hoje não o torna de hoje. */
@@ -88,6 +91,7 @@ export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = 
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       pendingTimers.delete(key);
+      pendingDrafts.delete(key);
       try {
         writeDraft(key, draft);
       } catch (_) {
@@ -97,12 +101,24 @@ export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = 
       }
     }, DEBOUNCE_MS);
     pendingTimers.set(key, timerRef.current);
+    pendingDrafts.set(key, draft);
     return () => {
       clearTimeout(timerRef.current);
-      if (pendingTimers.get(key) === timerRef.current) pendingTimers.delete(key);
+      if (pendingTimers.get(key) === timerRef.current) { pendingTimers.delete(key); pendingDrafts.delete(key); }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, JSON.stringify(draft), isDirty, isEnabled]);
+}
+
+/** Grava já o write que está à espera para `key`, se houver (20.ª crítica, P2): «Sair e guardar o rascunho»
+ *  logo depois de escrever perdia a última alteração, porque o formulário desmonta antes do debounce. */
+export function flushPendingFormDraft(key) {
+  if (!key || !pendingTimers.has(key)) return;
+  const draft = pendingDrafts.get(key);
+  clearTimeout(pendingTimers.get(key));
+  pendingTimers.delete(key);
+  pendingDrafts.delete(key);
+  try { writeDraft(key, draft); } catch (_) { /* sem storage */ }
 }
 
 /** Grava já o rascunho de `key`, sem esperar pelo debounce (e cancela o que estava à espera). Para
@@ -166,10 +182,13 @@ export function raceDraftKey(freeKey, raceId) {
 export function cancelAllPendingFormDrafts() {
   for (const timer of pendingTimers.values()) clearTimeout(timer);
   pendingTimers.clear();
+  pendingDrafts.clear();
 }
 
 /** Remove o rascunho guardado — chamar ao gravar com sucesso ou ao descartar. */
-export function clearPersistedFormDraft(key) {
+/* `keepRequest`: o rascunho que ficou vazio apaga-se, mas o pedido fica (revisão de 2629a2da): a refeição já
+   enviada sem resposta, com a foto trocada, saía com outro client_request_id e podia ficar a dobrar. */
+export function clearPersistedFormDraft(key, { keepRequest = false } = {}) {
   if (!key) return;
   // Cancela um write de debounce ainda pendente para esta key ANTES de
   // limpar — senão ele pode disparar a seguir e "ressuscitar" o rascunho
@@ -178,10 +197,13 @@ export function clearPersistedFormDraft(key) {
   if (timer) {
     clearTimeout(timer);
     pendingTimers.delete(key);
+    pendingDrafts.delete(key);
   }
   // As fotos do mesmo rascunho vivem à parte, em IndexedDB
   // (draftMediaPersistence.js) — vão juntas.
   clearDraftMedia(key);
+  // E o pedido dele (o id e os resumos do reenvio, clientRequestId.js).
+  if (!keepRequest) clearRequestState(key);
   try {
     localStorage.removeItem(key);
   } catch (_) {

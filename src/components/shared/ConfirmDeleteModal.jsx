@@ -7,7 +7,9 @@ import '../../styles/v2-folhas.css';
 /* Design v2 (lote 2, 2026-12-07): o texto e os botões do v2. O botão destrutivo é o vermelho do tema
    com a tinta própria (--danger / --danger-ink, AA nos três temas); quem monta diz o que se apaga
    (`confirmLabel`, ex.: «Eliminar corrida»), e o título pergunta o mesmo (10.ª crítica). */
-export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, message, isDeleting, confirmLabel = 'Eliminar', busyLabel = 'A eliminar…', cancelLabel = 'Cancelar' }) {
+/* `keepScrollOnBack` (revisão do reporScroll): o «voltar» fecha o diálogo como «Cancelar», e o ecrã fica onde estava
+   (no Calendário ia ao topo). Confirmar não passa pelo «voltar». */
+export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, message, isDeleting, confirmLabel = 'Eliminar', busyLabel = 'A eliminar…', cancelLabel = 'Cancelar', keepScrollOnBack = true }) {
   useHapticOnOpen(isOpen, 'warn');
   return (
     <PremiumModal
@@ -18,6 +20,7 @@ export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, 
       theme="danger"
       variant="dialog"
       maxWidth="max-w-sm"
+      keepScrollOnBack={keepScrollOnBack}
     >
       <div className="v2-fol">
         <p className="v2-fol-p">

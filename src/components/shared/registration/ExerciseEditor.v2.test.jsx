@@ -83,19 +83,21 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(screen.queryByText('Leg press')).toBeNull();
   });
 
-  it('a afinação e o objetivo vazios ficam num «Detalhes»; com objetivo, à vista', () => {
+  // 2026-12-23 (pedido do Rui): o objetivo sai do ecrã do exercício e passa para a persiana «Como se faz».
+  it('a afinação vazia fica num «Detalhes»; o objetivo, só na persiana «Como se faz»', () => {
     render(<Harness />);
     open('Gémeos na máquina');
-    let b = block('Gémeos na máquina');
-    expect(within(b).queryByLabelText('Objetivo, Gémeos na máquina')).toBeNull();
+    const b = block('Gémeos na máquina');
+    expect(within(b).queryByLabelText(/^Objetivo/)).toBeNull();
     fireEvent.click(within(b).getByRole('button', { name: /^Detalhes/ }));
-    expect(within(b).getByLabelText('Objetivo, Gémeos na máquina')).toBeInTheDocument();
     expect(within(b).getByLabelText('Afinação da máquina, Gémeos na máquina')).toBeInTheDocument();
+    expect(within(b).queryByLabelText(/^Objetivo/)).toBeNull();
 
     open('Leg press');
-    b = block('Leg press');
-    expect(within(b).getByLabelText('Objetivo, Leg press')).toHaveValue('Reforço de posteriores a RPE 6-7');
-    expect(within(b).queryByRole('button', { name: /^Detalhes/ })).toBeNull();
+    const lp = block('Leg press');
+    expect(within(lp).queryByText('Reforço de posteriores a RPE 6-7')).toBeNull();
+    fireEvent.click(within(lp).getByRole('button', { name: 'Como se faz: Leg press' }));
+    expect(screen.getByTestId('howto-sheet')).toHaveTextContent('Reforço de posteriores a RPE 6-7');
   });
 
   it('depois de uma ação do ⋯, o foco volta ao ⋯; eliminado, vai para «Adicionar exercício»', () => {

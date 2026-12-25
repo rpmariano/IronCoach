@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import AccountDeletionSection from './AccountDeletionSection';
 import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
@@ -193,7 +193,8 @@ export default function Perfil() {
   /* As conquistas têm interruptor (v1 lite): desligadas, a Vitrina sai do carrossel — os separadores
      que ficam são os de TAB_KEYS sem ela, e as páginas contam-se por chave (pageIdx). */
   const badgesOn = useFeature('badges');
-  const tabKeys = badgesOn ? TAB_KEYS : TAB_KEYS.filter((k) => k !== 'vitrina');
+  // Estável (20.ª crítica, P1 2): um array novo a cada desenho refazia o scrollTo e subia a página ao topo.
+  const tabKeys = useMemo(() => (badgesOn ? TAB_KEYS : TAB_KEYS.filter((k) => k !== 'vitrina')), [badgesOn]);
   const tabs = TABS.filter((t) => tabKeys.includes(t.key));
   const pageIdx = (k) => tabKeys.indexOf(k);
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
@@ -217,13 +218,16 @@ export default function Perfil() {
   // Destino pendente quando se tenta sair com alterações por gravar.
   // { kind: 'tab' | 'nav' | 'signout', target: string | null }
   const [leavePrompt, setLeavePrompt] = useState(null);
+  // Uma nota da Memória escrita e por guardar ({ save, discard }, do CoachMemoryCard; 20.ª crítica, P2).
+  const [memoryPending, setMemoryPending] = useState(null);
+  const leaveDirty = isDirty || !!memoryPending;
 
   /* Só os campos que o utilizador mexeu vão para o UPDATE. Mandar a linha
      inteira faria o Perfil escrever por cima de campos que o servidor também
      altera — water_last_activity_at (cron dos lembretes e registo de água) e
      water_reminder_muted_date — com valores que o rascunho tinha em cache. */
   const dirtyKeys = useRef(new Set());
-  const { rootRef, badField, blockBadField, tries, onInputCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField, tries, onInput } = useBadFieldGuard();
 
   // Separadores também se deslizam, como um carrossel (mesmo mecanismo do
   // Dashboard — ver esse ficheiro). Trocar de sub-tab a deslizar passa pela
@@ -269,11 +273,12 @@ export default function Perfil() {
   // tab também muda por fora do carrossel (ex.: goToPendingTarget) —
   // sincroniza o scroll nesses casos. Ao trocar de separador, o ecrã
   // apresenta-se com scroll up.
-  const isFirstRender = useRef(true);
+  // Sobe ao topo só quando o separador muda mesmo (20.ª crítica, P1 2), não quando o scrollTo se refaz.
+  const shownTabRef = useRef(tabIndex);
   useEffect(() => {
     scrollTo(tabIndex);
-    if (!isFirstRender.current) scrollToTop();
-    isFirstRender.current = false;
+    if (shownTabRef.current !== tabIndex) scrollToTop();
+    shownTabRef.current = tabIndex;
   }, [tabIndex, scrollTo]);
 
   /* A ação de cada separador vive na ActionBar fixa (ponto 2 do handoff).
@@ -309,7 +314,7 @@ export default function Perfil() {
 
   // Trava a navegação para fora do Perfil enquanto houver alterações por gravar.
   useEffect(() => {
-    if (!isDirty) {
+    if (!leaveDirty) {
       setNavGuard(null);
       return;
     }
@@ -318,15 +323,15 @@ export default function Perfil() {
       return false;
     });
     return () => setNavGuard(null);
-  }, [isDirty, setNavGuard]);
+  }, [leaveDirty, setNavGuard]);
 
   // Fechar/recarregar o separador do browser também avisa.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!leaveDirty) return;
     const handler = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [isDirty]);
+  }, [leaveDirty]);
 
   const updateDraft = (key, value) => {
     setDraft(prev => ({ ...prev, [key]: value }));
@@ -573,6 +578,8 @@ export default function Perfil() {
 
   const discardAndLeave = () => {
     const pending = leavePrompt;
+    memoryPending?.discard();
+    setMemoryPending(null);
     dirtyKeys.current.clear();
     setDraft(profile || {});
     resetPlaceSearch();
@@ -584,8 +591,10 @@ export default function Perfil() {
 
   const saveAndLeave = async () => {
     const pending = leavePrompt;
-    const saved = await handleSave();
+    const saved = isDirty ? await handleSave() : true;
     if (!saved) return; // mantém o aviso aberto para o utilizador decidir
+    if (memoryPending && !(await memoryPending.save())) return;
+    setMemoryPending(null);
     isDirtyRef.current = false; // ver comentário junto de isDirtyRef, acima
     setLeavePrompt(null);
     goToPendingTarget(pending);
@@ -599,7 +608,7 @@ export default function Perfil() {
   const signingOutRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const handleSignOut = async () => {
-    if (isDirty) {
+    if (leaveDirty) {
       setLeavePrompt({ kind: 'signout', target: null });
       return;
     }
@@ -706,7 +715,7 @@ export default function Perfil() {
     // separadores e do "Guardar alterações".
     <FieldErrorContext.Provider value={badField}>
     <RevealContext.Provider value={tries}>
-    <div ref={rootRef} onInputCapture={onInputCapture} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onInput={onInput} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
       {v2 ? (
@@ -1528,7 +1537,7 @@ export default function Perfil() {
             )}
           </div>
 
-          <CoachMemoryCard />
+          <CoachMemoryCard onPendingChange={setMemoryPending} />
 
           <AssistantAccessCard />
 

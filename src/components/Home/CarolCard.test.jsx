@@ -190,6 +190,44 @@ describe('CarolCard — o cartão da Carol no Início', () => {
       expect(FRASES.semAgua.some((f) => texto.includes(f))).toBe(true);
     });
 
+    /* Revisão do bloco B: escolhia-se um só plano (o que começava mais tarde); no último dia de um plano, com o
+       seguinte já aceite, o treino de hoje desaparecia. Os itens vêm de todos os planos em vigor, pela data. */
+    describe('dois planos aceites seguidos', () => {
+      const LEVE = { kind: 'corrida', training_type: 'leve', target_distance_km: 6 };
+      const doisPlanos = (segundo) => ({
+        coachPlans: [
+          { id: 'p1', status: 'aceite', period_start: addDaysISO(HOJE, -6), period_end: HOJE },
+          { id: 'p2', status: 'aceite', period_start: AMANHA, period_end: addDaysISO(HOJE, 7) },
+        ],
+        coachPlanItems: [
+          { id: 'i1', plan_id: 'p1', planned_date: HOJE, status: 'pendente', ...LONGO },
+          ...segundo.map((it, n) => ({ id: `j${n}`, plan_id: 'p2', planned_date: AMANHA, status: 'pendente', ...it })),
+        ],
+      });
+
+      it('hoje, último dia do primeiro: o treino de hoje anuncia-se', () => {
+        relogio('12:00');
+        useAppStore.setState({ ...doisPlanos([LEVE]) });
+        render(<CarolCard />);
+        expect(FRASES.treinoHoje('uma rodagem longa de 16 km').some((f) => textoDoCartao().includes(f))).toBe(true);
+      });
+
+      it('e o de amanhã vem do segundo', () => {
+        relogio('18:00');
+        useAppStore.setState({ ...doisPlanos([LEVE]) });
+        render(<CarolCard />);
+        abrir();
+        expect(secao('Preparar amanhã')).toMatch(/6 km/);
+      });
+
+      it('um plano de treino e, a seguir, um só de refeições: o treino de hoje continua', () => {
+        relogio('12:00');
+        useAppStore.setState({ ...doisPlanos([{ kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato' }]) });
+        render(<CarolCard />);
+        expect(FRASES.treinoHoje('uma rodagem longa de 16 km').some((f) => textoDoCartao().includes(f))).toBe(true);
+      });
+    });
+
     it('com dor acima do alarme no check-in, o treino não se anuncia sem ressalva', () => {
       useAppStore.setState({ ...plano([LONGO]), dailyCheckins: [{ date: HOJE, sleep: 4, energy: 3, stress: 2, pain: 5 }] });
       render(<CarolCard />);

@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
 import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -11,8 +14,9 @@ import { compressImage } from '../../lib/image';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import { useToast } from '../shared/ToastProvider';
-import { showUndoToast } from '../shared/undoToast';
+import { showUndoToast, useUndoToastChain } from '../shared/undoToast';
 import useAnalysis from '../../utils/useAnalysis';
+import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { isFirstInHistory } from '../../utils/firstRecordHistory';
@@ -24,20 +28,21 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
 import { gymValueProblem, gymValueProblems, gymIsEmpty, heartRateOrderProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import { todayISO } from '../../lib/utils';
 import { planItemWithDay } from '../../utils/homeModels';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf } from '../shared/registration/Field';
+import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -76,8 +81,17 @@ function restoreGymScroll(draftKey) {
 function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRestart = null }) {
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
-  const requestId = useClientRequestId();
   const { showToast } = useToast();
+  const mostrarAnular = useUndoToastChain(showToast);
+  // O «Anular» de uma série tirada (ExerciseEditor): à parte do dos prints; sai ao fechar ou ao começar uma leitura.
+  const anularLinha = useUndoToastChain(showToast);
+  // O «Anular» de um exercício eliminado (ExerciseEditor), para sair com os outros.
+  const anularExercicio = useUndoToastChain(showToast);
+  /* Todos os «Anular» do registo saem de uma vez (revisão de b6fe3542; bloqueava): quando se começa a guardar («Guardar
+     e sair» também), quando começa uma leitura, quando os valores de uma leitura entram e quando o formulário fecha (o
+     useUndoToastChain tira-os ao desmontar). Por cima do ecrã de análise, o «Anular» dizia «Anulado.» e o registo
+     ficava sem a linha; depois de uma leitura entrar, repunha a linha por cima das lidas. */
+  const tirarAvisos = () => { mostrarAnular.tirarTodos(); anularLinha.tirarTodos(); anularExercicio.tirarTodos(); };
 
   
   const isEditing = !!sessionIdToEdit;
@@ -92,6 +106,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  // O texto dos números que não se leem, para o rascunho (Field.jsx, DraftTextsContext).
+  const draftTexts = useDraftTexts();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Item do plano que esta sessão vai concluir, se veio do botão "Concluir"
@@ -108,6 +124,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     () => (openedDay && !planItem?.id ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, planItem?.id)),
     [freeDraftKey, openedDay, planItem?.id],
   );
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(planItem?.planned_date || dateIso || todayISO());
@@ -139,12 +157,17 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
   // Foto (IA)
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
+  // Os prints à vista, para o «Anular» contar o limite e repor dois seguidos no mesmo toque (bloco C, revisão, 1 e 2).
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   /* Ponto 7 do redesenho: o mesmo par espera/erro da Refeição
      (src/utils/useAnalysis.js) — a análise por foto é a operação que demora
      e que pode falhar. O registo manual e a edição continuam com `errorMsg`:
      são gravações, não análises de imagem, e não há alternativa manual para
      onde cair. */
   const analysis = useAnalysis({ kind: 'gym' });
+  // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
+  const quotaHit = useQuotaHit();
   const isAnalyzing = analysis.isAnalyzing;
   /* Ler os prints e/ou as observações para o formulário, sem gravar (F2,
      Opção A). `reviewedPhotos` guarda quantos prints havia quando a leitura
@@ -152,6 +175,16 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState(null);
   const [reviewedPhotos, setReviewedPhotos] = useState(null);
+  /* Lido ou escrito (revisão do bloco A, 2; a regra da avaliação): lia um print errado, tirava-o, lia o certo
+     e ficavam os valores e os exercícios dos dois. `fromRead` (campos) e `readExercises` (exercícios) dizem
+     o que veio de uma leitura; `readPhotosRef`, os prints que ela leu; `readGoneRef`, saiu um deles e ficaram
+     outros; `readSeqRef` ignora uma leitura ultrapassada por um print tirado. */
+  const [fromRead, setFromRead] = useState({});
+  const [readExercises, setReadExercises] = useState({});
+  const readPhotosRef = useRef(null);
+  const pendingReadIdxRef = useRef(null);
+  const readGoneRef = useRef(false);
+  const readSeqRef = useRef(0);
   // #106: quantos prints havia na última tentativa de leitura (correu bem ou não).
   const [readAttempt, setReadAttempt] = useState(null);
   /* #106: as perguntas da Carol sobre o que leu nos prints (no máximo 3) e as respostas; seguem
@@ -194,7 +227,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // #120: «Preencher à mão» abre o formulário inteiro sem passar pelos prints.
   const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
-  const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  /* Os prints contam (revisão do bloco B, pequenos; como na refeição): um treino só com prints por ler fechava sem
+     perguntar. */
+  const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   // Ao gravar um treino NOVO (foto ou manual), vai sempre para o
   // Calendário, aberto no dia do treino — mesmo padrão de RunAgenda.jsx
@@ -211,6 +247,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [saved, setSaved] = useState(false);
 
   const finishCreateAndGoToCalendar = async (createdRecord, label = 'Treino registado') => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     setSaved(true);
     // Gravado: o rascunho apaga-se JÁ, não só ao dispensar a confirmação —
@@ -228,12 +265,15 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       const uid = st.session?.user?.id || st.profile?.id;
       if (!(await isFirstInHistory('gym', uid, createdRecord?.id))) first = null;
     }
-    setConfirmation({ label, first, done: () => {
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('gym', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'gym', record: createdRecord });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'gym', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');
@@ -280,6 +320,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
     restoredForKeyRef.current = draftStorageKey;
+    if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted?.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted?.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted?.readNote) setReadNote(persisted.readNote);
 
     const canonicalExercises = exercisesFromSession(session);
     setDate(persisted?.date ?? (session.date || todayISO()));
@@ -348,6 +393,18 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (persisted.exertion !== undefined) setExertion(persisted.exertion);
     if (persisted.exercises) setExercises(persisted.exercises);
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
+    // Os números que não se liam voltam como estavam escritos (20.ª crítica, P2).
+    if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted.readNote) setReadNote(persisted.readNote);
+    if (Number.isInteger(persisted.reviewedPhotos)) setReviewedPhotos(persisted.reviewedPhotos);
+    if (Number.isInteger(persisted.readAttempt)) setReadAttempt(persisted.readAttempt);
+    if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
+    if (persisted.readExercises && typeof persisted.readExercises === 'object') setReadExercises(persisted.readExercises);
+    if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
+    if (persisted.readGone) readGoneRef.current = true;
     setIsFormDirty(true);
     restoreGymScroll(draftStorageKey);
   }, [sessionIdToEdit, draftStorageKey]);
@@ -375,16 +432,39 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   usePersistedFormDraft(draftStorageKey, {
     date, startTime, kind, categories, classTypes, customCategory, name, notes, planChoice,
     durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
+    numberTexts: draftTexts.texts,
+    printQuestions, printAnswers, readNote,
+    /* Quantos prints a leitura viu e quantos tentou (revisão do bloco B, dados e registos, 6): sem eles, depois de
+       recarregar os prints pediam nova leitura e as respostas repostas à Carol não serviam. Como a Avaliação. */
+    reviewedPhotos, readAttempt,
+    // De onde veio cada campo e exercício, e que prints foram lidos (pela posição) (revisão do bloco A, 2).
+    fromRead, readExercises,
+    readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null,
+    readGone: readGoneRef.current,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation && !saved });
+  // Só com prints também: sem isto o rascunho ficava sem data e hora (revisão do bloco B, dados e registos, 4).
+  }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation && !saved });
+  /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
+     deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
+  const teveFotosRef = useRef(false);
+  useEffect(() => {
+    if (photos.length) { teveFotosRef.current = true; return; }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
+  }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
      (relatado 2026-09-13). Só num registo novo: a editar, as fotos já
      gravadas voltam do servidor. Restaurá-las marca o formulário como
      alterado, para o aviso de saída as proteger. */
-  usePersistedDraftMedia(sessionIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => { setPhotos(v); setIsFormDirty(true); });
+  usePersistedDraftMedia(sessionIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => {
+    if (pendingReadIdxRef.current && Array.isArray(v)) {
+      readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
+      pendingReadIdxRef.current = null;
+    }
+    setPhotos(v); setIsFormDirty(true);
+  });
 
   // Só regenera a análise se os dados analíticos mudaram; mudar apenas a data
   // ou o nome não justifica uma chamada ao Gemini.
@@ -402,6 +482,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // formulário quando a resposta chega, não sobre o de quando o pedido saiu.
   const formRef = useRef(null);
   formRef.current = { kind, categories, classTypes, name, durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises };
+  /* Um campo lido que ele mudou passa a escrito, e voltar ao valor lido não o devolve à leitura (revisão do bloco
+     A, print trocado, 2.ª ronda; a regra das origens, utils/fieldOrigins.js). */
+  useEffect(() => {
+    const p = podarLidos(formRef.current, fromRead);
+    if (p !== fromRead) setFromRead(p);
+  });
+  /* A duração que está no alvo do plano: automática e não lida. Trocar de treino passa-a para o alvo novo. */
+  const durationNoAlvo = () => durationAuto && !(fromRead.durationStr !== undefined && String(fromRead.durationStr) === String(durationStr));
 
   const toggleIn = (list, value) => (list.includes(value) ? list.filter(c => c !== value) : [...list, value]);
   const handleToggleCategory = (cat) => setCategories(prev => toggleIn(prev, cat));
@@ -442,7 +530,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        // O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4).
+        if (photosRef.current.length >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        /* A imagem entra: o «Anular» dos prints sai, na mesma atualização que a junta (revisão de b3283fdb; bloqueava).
+           Saía ao escolher o ficheiro, e um aviso nascido durante a compressão repunha por cima do que entrou. Uma
+           imagem que não se lê, ou que o limite recusa, não muda nada: o aviso fica. */
+        mostrarAnular.tirarTodos();
+        photosRef.current = [...photosRef.current, { dataUrl, base64 }];
+        setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReviewedPhotos(null);
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
@@ -452,7 +547,81 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     }
   };
 
-  const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); };
+  /* O que veio da leitura e ninguém mudou sai (revisão do bloco A, 2). A duração volta ao alvo do plano, se
+     havia um, em vez de ficar vazia (revisão do bloco A, print trocado, extra). */
+  const planDurationTarget = () => {
+    // chosenPlanItem vem mais abaixo, no mesmo render: isto só corre num toque, já com ele definido.
+    const alvo = chosenPlanItem?.target_duration_min;
+    return alvo ? String(alvo) : '';
+  };
+  const largarLidos = () => {
+    const form = formRef.current;
+    const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, durationStr: setDurationStr, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+    // O que saiu e com que valor ficou, para o «Anular» do «Seguir sem os prints».
+    const campos = {};
+    for (const k of untouchedReadFields(form, fromRead)) {
+      if (k === 'durationStr') { const alvo = planDurationTarget(); setDurationStr(alvo); setDurationAuto(!!alvo); campos[k] = alvo; }
+      else { setters[k](READ_FIELD_EMPTY[k]); campos[k] = READ_FIELD_EMPTY[k]; }
+    }
+    const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
+    if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
+    /* Os exercícios lidos que ele mudou guardam o lugar (revisão do print trocado, 3.ª ronda, 2): a leitura seguinte
+       casa-os pelo valor lido e, como o print deles saiu (gone), não pela ordem. */
+    const ficam = Object.fromEntries(Object.entries(readExercises || {}).filter(([k]) => !largar.has(k) && form.exercises.some((e) => e.key === k)));
+    setFromRead({}); setReadExercises(ficam); readPhotosRef.current = null; readGoneRef.current = Object.keys(ficam).length > 0; setReadNote(null);
+    return { campos, exercicios: largar };
+  };
+
+  /* O «Anular» de um print tirado ou do «Seguir sem os prints»: volta o que saiu e continua como ficou; o que ele
+     mudou, juntou ou tirou entretanto fica. */
+  const reporLidos = (antes, levados) => {
+    const a = antes.form;
+    const agora = formRef.current;
+    const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+    const fr = {};
+    for (const [k, ficou] of Object.entries(levados.campos)) {
+      if (JSON.stringify(agora[k] ?? '') !== JSON.stringify(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
+      if (k === 'durationStr') { setDurationStr(a.durationStr); setDurationAuto(a.durationAuto); } else setters[k](a[k]);
+      fr[k] = antes.fromRead[k];
+    }
+    // Os exercícios que saíram voltam ao sítio deles; os que ele mudou, juntou ou tirou entretanto ficam como estão.
+    const atuais = new Map(agora.exercises.map((e) => [e.key, e]));
+    const deAntes = new Set(a.exercises.map((e) => e.key));
+    const voltam = a.exercises.flatMap((e) => (levados.exercicios.has(e.key) ? [e] : atuais.has(e.key) ? [atuais.get(e.key)] : []));
+    setExercises([...voltam, ...agora.exercises.filter((e) => !deAntes.has(e.key))]);
+    setFromRead((cur) => ({ ...cur, ...fr }));
+    setReadExercises((cur) => ({ ...cur, ...Object.fromEntries([...levados.exercicios].map((k) => [k, antes.readExercises[k]])) }));
+    readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
+  };
+
+  /* Tirar um print lido (revisão do bloco A, 2): os campos e os exercícios que vieram da leitura e ninguém mudou
+     saem com ele, mesmo com outros lidos a ficar (revisão do print trocado, 3.ª ronda, 3); o que ele escreveu ou
+     mexeu fica. Uma leitura a meio fica ultrapassada. */
+  const removePhoto = (idx) => {
+    const removido = photos[idx];
+    const restantes = photos.filter((_, i) => i !== idx);
+    const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
+    const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
+    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers };
+    readSeqRef.current += 1;
+    if (reading) setReading(false);
+    // Os lidos saem logo, mesmo com outros prints lidos a ficar, que passam a estar por ler (3.ª ronda, 3).
+    const levados = foiLido ? largarLidos() : null;
+    if (!restantes.length) setReadNote(null);
+    setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação). Vale só enquanto nada mudou nos prints (revisão de
+       7674f3f8): começar uma leitura, juntar um print, «Seguir sem os prints» ou fechar tiram-no. Repõe exatamente o
+       que havia: o print no lugar dele, a leitura, os valores lidos e as perguntas. */
+    mostrarAnular('Print removido.', () => {
+      const agoraFotos = photosRef.current;
+      photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+      setPhotos(photosRef.current);
+      setReviewedPhotos(antes.reviewedPhotos); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
+      if (levados) reporLidos(antes, levados);
+      else { readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); }
+      return true;
+    });
+  };
 
   /* O plano do dia (F3): os treinos pendentes do tipo, nos planos aceites.
      Vindo do botão "Registar sessão" já está ligado, sem banner. */
@@ -494,7 +663,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setPlanChoice({ id: item.id, mode: 'plano' });
     if (!categories.length && item.categories?.length) setCategories(item.categories);
     if (!notes.trim() && item.notes) setNotes(item.notes);
-    if (!durationStr.trim() && item.target_duration_min) { setDurationStr(String(item.target_duration_min)); setDurationAuto(true); }
+    // A duração entra vazia ou no alvo do treino anterior (revisão do bloco A, print trocado, 2.ª ronda); lida ou escrita, fica.
+    if (!durationStr.trim() || durationNoAlvo()) { const alvo = item.target_duration_min ? String(item.target_duration_min) : ''; setDurationStr(alvo); setDurationAuto(!!alvo); }
     if (incoming.length) setExercises(prev => appendExercises(prev, incoming));
     setIsFormDirty(true);
   };
@@ -509,6 +679,12 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const handleRead = async () => {
     if (reading || isSaving || isAnalyzing) return;
     const fromPhotos = photos.length > 0;
+    const seq = ++readSeqRef.current;
+    const lidasAgora = [...photos];
+    // Começa uma leitura: os «Anular» saem (revisão de 7674f3f8 e de b6fe3542).
+    tirarAvisos();
+    // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
+    const haviaLeitura = reviewedPhotos !== null;
     setReading(true);
     setReadNote(null);
     try {
@@ -522,18 +698,31 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })),
         },
       }, ANALYZE_TIMEOUT_MS));
+      if (seq !== readSeqRef.current) return; // ultrapassada: um print saiu entretanto
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
+      // Os valores da leitura entram: os «Anular» saem (um tirado agora repunha-se por cima dos lidos).
+      tirarAvisos();
 
-      const result = mergePreview(formRef.current, data.preview, planBlocks);
+      const result = mergePreview(formRef.current, data.preview, planBlocks, { fromRead, readExercises, gone: readGoneRef.current });
       const { patch } = result;
+      if (result.algumValor) {
+        setFromRead(result.fromRead);
+        setReadExercises(result.readExercises);
+        readPhotosRef.current = fromPhotos ? lidasAgora : readPhotosRef.current;
+        readGoneRef.current = false;
+      }
       if (patch.categories) setCategories(patch.categories);
       if (patch.classTypes) setClassTypes(patch.classTypes);
       if (patch.name !== undefined) setName(patch.name);
-      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationAuto(true); }
+      if (patch.durationStr !== undefined) {
+        // Um lido que sai sem substituto volta ao alvo do plano, se havia um (revisão do bloco A, print trocado, extra).
+        const dur = patch.durationStr === '' ? planDurationTarget() : patch.durationStr;
+        setDurationStr(dur); setDurationAuto(dur !== '');
+      }
       if (patch.calories !== undefined) setCalories(patch.calories);
       if (patch.avgHr !== undefined) setAvgHr(patch.avgHr);
       if (patch.maxHr !== undefined) setMaxHr(patch.maxHr);
@@ -542,16 +731,28 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (Object.keys(patch).length) setIsFormDirty(true);
       const readable = !!data.readable;
       setReviewedPhotos(fromPhotos && readable ? photos.length : null);
-      setPrintQuestions(fromPhotos ? readQuestions(data) : []); // só as de prints: uma leitura das notas não pergunta
-      setPrintAnswers({});
+      const novas = fromPhotos ? readQuestions(data) : []; // só as de prints: uma leitura das notas não pergunta
+      setPrintQuestions(novas);
+      // A mesma pergunta que volta numa releitura (o mesmo id e o mesmo texto) fica com a resposta que tinha.
+      setPrintAnswers((prev) => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => novas.some((q) => q.id === id && printQuestions.some((p) => p.id === id && p.question === q.question)))));
       setReadNote({ tone: readable ? 'ok' : 'warn', text: readSummary(result, fromPhotos ? 'foto' : 'notas') });
+      quotaHit.clear();
     } catch (err) {
+      if (seq !== readSeqRef.current) return;
       console.error(err);
+      quotaHit.note(err);
+      /* Reler que falha (429, rede) mantém a pergunta e a resposta, como nas refeições (revisão da ligação ao plano, 3). */
+      if (haviaLeitura) {
+        setReadNote({ tone: 'warn', text: `${err.message || READ_FALLBACK_TEXT} Fica a leitura de antes.`, retry: !!err.retry });
+        return;
+      }
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ tone: 'warn', text: err.message || READ_FALLBACK_TEXT, retry: !!err.retry });
     } finally {
-      setReadAttempt(photos.length);
-      setReading(false);
+      if (seq === readSeqRef.current) {
+        setReadAttempt(photos.length);
+        setReading(false);
+      }
     }
   };
   // #106: com prints por ler, o primeiro passo é lê-los; o «Analisar» vem depois.
@@ -568,10 +769,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
      ('plano'); sem escolha, é o treino pendente desse dia ('auto': um treino
      livre que o risca — decisão 3 do registo unificado). Só ginásio: uma
      corrida planeada no mesmo dia continua pendente — o tipo tem de bater. */
-  const completePlanItemForSession = async (savedSession) => {
+  // `onlyIfFree`: um «Guardar à parte» não tira o treino do plano ao primeiro registo (revisão de 58a521d7, 5).
+  const completePlanItemForSession = async (savedSession, { onlyIfFree = false } = {}) => {
     if (!linkedPlanItem) return;
     try {
-      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource }));
+      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource, onlyIfFree }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -628,7 +830,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // mesmas fotos e os mesmos campos.
   const analyzePhotosTask = async () => {
     {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           images: photos.map(p => p.base64),
@@ -658,17 +860,21 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
          era [] — gravava-se [esta] por cima das 16 e a Carol dizia «O primeiro treino de ginásio». */
       const sessionWithSets = await persistSessionStartTime(analysed);
       setGymSessions(upsertById(useAppStore.getState().gymSessions, sessionWithSets));
-      requestId.renew();
-      await completePlanItemForSession(sessionWithSets);
+      await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
-      finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      await finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+         a nova tentativa leva o mesmo pedido, e o servidor devolve o treino já gravado em vez de gravar outro. */
+      requestId.renew();
     }
   };
 
   const handleAnalyzePhotos = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (!photos.length || isAnalyzing) return;
     setErrorMsg('');
-    analysis.run(analyzePhotosTask);
+    tirarAvisos();
+    analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
   };
 
   // Um valor impossível (uma carga com um zero a mais) não se grava: diz-se qual é, abre-se o
@@ -742,12 +948,17 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // o comentário do Coach a partir dos números indicados, comparando com
   // sessões anteriores do mesmo tipo — mode:"manual" em analyze-gym.
   // ----------------------------------
+  /* «Tentar de novo» envia sempre o formulário de agora (20.ª crítica, P1 5a): a função guardada na falha
+     ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
+  const latestSaveRef = useRef({});
   const handleSaveManual = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           mode: 'manual',
@@ -770,22 +981,26 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       }
       const sessionWithSets = await persistSessionStartTime(analysed);
       setGymSessions(upsertById(useAppStore.getState().gymSessions, sessionWithSets));
-      requestId.renew();
 
       // Se esta sessão vem do plano (ou bate com um treino de ginásio
       // pendente nesse dia), marca o item como concluído — a data usada é a
       // do formulário, que pode ter sido alterada face ao planned_date (ver
       // specs/plano-de-treino.md §4-§5.2).
-      await completePlanItemForSession(sessionWithSets);
+      await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
 
-      finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      await finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      requestId.renew(); // só com tudo fechado: como na leitura dos prints
     } catch (err) {
+      savedLock.unlock(); // rebentou depois de gravado: «Tentar de novo» e o aviso de saída voltam (o mesmo pedido)
+      // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
+      if (err?.silent) return;
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveManual() });
     } finally {
       setIsSaving(false);
     }
@@ -799,8 +1014,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   //   • Só a data/nome mudaram → update direto, sem chamada ao Gemini.
   // ----------------------------------
   const handleSaveEdit = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving || blockImpossibleValue()) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       const nameParts = kind === 'aula' ? classTypes : categories;
@@ -840,13 +1057,16 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       savedSession = await persistSessionStartTime(savedSession);
 
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
+      const reanalisado = needsReanalysis && reanalisou('gym', (gymSessions || []).find(s => s.id === sessionIdToEdit), savedSession);
+      await finishCreateAndGoToCalendar(savedSession, reanalisado ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
     } catch (err) {
+      savedLock.unlock(); // a editar, a nova tentativa atualiza o mesmo treino
       console.error(err);
       reportSaveFailure('gym', err, { step: 'edit' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveEdit() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
     } finally {
       setIsSaving(false);
     }
@@ -868,8 +1088,12 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   /* #105: exercícios por terminar (alguma série sem ✓) → pergunta antes de gravar. Sem prints:
      com prints, as séries vêm da leitura. As séries do plano por confirmar têm o seu próprio aviso. */
   const [confirmUnfinished, setConfirmUnfinished] = useState(false);
-  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done));
+  /* Só as séries vazias (20.ª crítica, P2): quem regista depois do treino escreve as repetições e o peso sem tocar
+     no ✓, e via o aviso sempre. Uma série com valores grava-se com ou sem ✓ (flattenExercises). */
+  const emptySet = (st) => [st.reps, st.weight, st.durationMin, st.distance, st.laps].every((v) => v === '' || v == null);
+  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done && emptySet(st)));
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (needsRead) { handleRead(); return; }
     if (blockImpossibleValue()) return;
     if (nothingToSave) return; // um treino vazio não segue para o servidor
@@ -945,15 +1169,29 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
             onManual={!isEditing && photos.length
               ? () => {
                 // Os prints saem com «Anular» (19.ª crítica, A3-6): saíam sem volta.
-                const antes = { photos, reviewedPhotos };
+                /* E o que só veio deles também (revisão do bloco A, print trocado, extra): o exercício e a FC
+                   desse print ficavam. O «Anular» devolve tudo. */
+                /* O «Anular» devolve só o que saiu e continua como ficou (revisão do bloco A, print trocado, 2.ª
+                   ronda): o que ele escreveu entretanto fica. */
+                // O «Anular» de um print tirado sai: os prints mudam (revisão de 7674f3f8).
+                mostrarAnular.tirarTodos();
+                const f = formRef.current;
+                const antes = { photos, reviewedPhotos, form: f, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, printQuestions, printAnswers };
+                readSeqRef.current += 1;
+                const levados = largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
-                showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-                  setPhotos(antes.photos); setReviewedPhotos(antes.reviewedPhotos);
+                /* O «Anular» vale só enquanto nada mudou nos prints (revisão de 7674f3f8): juntar um print ou começar uma
+                   leitura tira-o. Repõe exatamente o que havia; o que ele escreveu entretanto fica. */
+                mostrarAnular(antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
+                  photosRef.current = antes.photos; setPhotos(antes.photos);
+                  reporLidos(antes, levados);
+                  setReviewedPhotos(antes.reviewedPhotos); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
                   return true;
-                });
+                }, { encadear: false });
               }
               : undefined}
             manualLabel="Seguir sem os prints"
@@ -1040,7 +1278,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       mode={planChoice?.mode || null}
       onUse={handleUsePlan}
       onFree={handleFreeWorkout}
-      onChange={() => setPlanChoice(null)}
+      onChange={() => { if (durationNoAlvo()) { setDurationStr(''); setDurationAuto(false); } setPlanChoice(null); }}
       dayLabel={date === todayISO() ? 'hoje' : formatDay(date)}
       freeCountsAs={pendingPlanItems.length > 1 ? describePlanItem(pendingPlanItems[0]) : null}
     />
@@ -1061,26 +1299,33 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         onRemove={removePhoto}
         // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
         onRead={handleRead}
+        readDone={!!photos.length && reviewedPhotos === photos.length}
         reading={reading}
         note={readNote}
       />
-      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
     </RegistrationSection>
   );
   // A editar não há o passo dos prints: os outros contam a partir de 1.
   const stepOf = (n) => (isEditing ? n - 1 : n);
 
+  latestSaveRef.current = { handleSaveManual, handleSaveEdit };
   return (
+    <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
+      savedLock={savedLock}
       accent="var(--gym)"
       icon={Dumbbell}
       title={isEditing ? 'Editar treino' : 'Novo treino'}
       titleNote={planItem ? planItemWithDay(planItem) : null}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={leaveQuota(analysis.quota, quotaHit.hit)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
-      isSaving={isSaving}
+      // A meio da análise também (revisão de 58a521d7, 1): «Sair sem guardar» ficava ativo, como nos outros três não.
+      isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
       failure={failure}
@@ -1196,6 +1441,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           openRequest={openRequest}
           setProblem={setProblem}
           nameProblem={nameProblem}
+          anularLinha={anularLinha}
+          anularExercicio={anularExercicio}
         />
       </RegistrationSection>
 
@@ -1315,6 +1562,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         )}
       </div>
     </RegistrationShell>
+    </DraftTextsContext.Provider>
   );
 }
 

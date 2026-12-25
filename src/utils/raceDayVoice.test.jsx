@@ -52,12 +52,27 @@ describe('a fase da prova', () => {
     expect(raceDayPhase({ ...MANHA, status: 'concluida' }, { agora: at('22:35') })).toBe('registada');
   });
 
-  it('sem hora marcada, conta como uma partida às 9:00; sem objetivo, 7 min/km', () => {
+  // 20.ª crítica, P1 9: contava-se uma partida às 9:00, e às 10:40 a prova de 10 km já tinha passado.
+  it('sem hora marcada, nunca se diz que passou: antes da partida o dia todo', () => {
     const semHora = { ...MANHA, start_time: null, target_time: null, target_time_seconds: null };
-    expect(raceDayPhase(semHora, { agora: at('08:30') })).toBe('antes');
-    // 10 km a 7 min/km = 70 min, mais 30: até às 10:40.
-    expect(raceDayPhase(semHora, { agora: at('10:39') })).toBe('aCorrer');
-    expect(raceDayPhase(semHora, { agora: at('10:40') })).toBe('porRegistar');
+    for (const h of ['08:30', '10:40', '15:00', '23:30']) expect(raceDayPhase(semHora, { agora: at(h) }), h).toBe('antes');
+    expect(raceDayPhase(semHora, { agora: at('15:00'), registered: true })).toBe('registada');
+    const v = raceDayVoice({ race: semHora, agora: at('15:00') });
+    expect(v.action).toMatchObject({ label: 'Registar a prova', registar: true });
+    expect(v.secondary).toMatchObject({ kind: 'openRaceTime', label: 'Marcar a hora' });
+  });
+
+  /* Revisão da 20.ª, ponto 5: os km de hoje não chegavam à fala da prova sem hora; e, sem plano, às 21:00
+     contava-se «2 h 45 antes da partida» de uma partida que não se conhece. */
+  it('sem hora, com uma corrida registada hoje: pergunta pela prova e abre-a', () => {
+    const semHora = { ...MANHA, start_time: null, target_time: null, target_time_seconds: null };
+    const v = raceDayVoice({ race: semHora, agora: at('21:00'), kmHoje: 10 });
+    expect(v.text).toBe('Vi 10 km registados hoje. Quero saber como correu a prova.');
+    expect(v.action).toMatchObject({ kind: 'openRace', label: 'Abrir a prova' });
+    // Sem plano nem corrida: nada de horas contadas a partir da partida.
+    const s = raceDayVoice({ race: semHora, agora: at('21:00') });
+    expect(s.text).not.toMatch(/antes da partida|\d+ h/);
+    expect(s.text).toBe('Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço.');
   });
 });
 

@@ -618,7 +618,9 @@ export const useAppStore = create((set, get) => ({
   registerDay: null,
   openRegistrationV2: (mode, day = null) => set((s) => ({
     registerDay: day,
-    runRegistrationReturn: s.editingRaceId ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
+    /* O regresso: o hub da prova, ou O plano (revisão da navegação, 4: o «+» aberto em O plano voltava ao
+       Início). Um registo aberto por baixo não: fechar o novo não o reabre. */
+    runRegistrationReturn: s.editingRaceId || s.openCreationMode === 'plano' ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
     editingRunId: null,
     editingRaceId: null,
     openCreationMode: mode,
@@ -1788,7 +1790,11 @@ export const useAppStore = create((set, get) => ({
   // `source` (registo unificado, F3): 'plano' = o atleta escolheu o treino do
   // plano ("Usar o plano" ou "Registar sessão"); 'auto' = um treino livre que
   // riscou o item do dia (decisão 3). Sem `source`, a coluna não muda.
-  completePlanItem: async (itemId, { actualDate, runId = null, sessionId = null, source = undefined }) => {
+  /* `onlyIfFree`: só se o item ainda não estiver ligado a outro registo (revisão de 58a521d7, 5: «Guardar à
+     parte» tirava a ligação ao primeiro). A condição vai na base de dados: o store pode não ter a ligação (feita
+     noutro aparelho, ou antes de recarregar). Quem liga o treino ao registo é sempre o cliente, aqui, depois de
+     gravar: as analyze-* não o fazem. */
+  completePlanItem: async (itemId, { actualDate, runId = null, sessionId = null, source = undefined, onlyIfFree = false }) => {
     const updates = {
       status: 'concluido',
       actual_date: actualDate,
@@ -1796,8 +1802,11 @@ export const useAppStore = create((set, get) => ({
       completed_session_id: sessionId,
       ...(source ? { completion_source: source } : {}),
     };
-    const { error } = await supabase.from('coach_plan_items').update(updates).eq('id', itemId);
+    let query = supabase.from('coach_plan_items').update(updates).eq('id', itemId);
+    if (onlyIfFree) query = query.is('completed_run_id', null).is('completed_session_id', null).select('id');
+    const { data, error } = await query;
     if (error) { console.error('Error completing plan item:', error); return false; }
+    if (onlyIfFree && (!Array.isArray(data) || data.length === 0)) return false;
     set((state) => ({
       coachPlanItems: state.coachPlanItems.map(i => i.id === itemId ? { ...i, ...updates } : i),
     }));

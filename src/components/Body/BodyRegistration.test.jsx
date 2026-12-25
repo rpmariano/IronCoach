@@ -1,13 +1,19 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { onTestFinished, describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import BodyRegistration from './BodyRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { relogioAoMeioDia } from '../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+/* Acertos do «Guardar e sair», 1: `primeiro.falha` faz o fecho rebentar depois de gravado, uma vez por unidade. */
+const primeiro = vi.hoisted(() => ({ falha: 0 }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('../../utils/bodyGoal', () => ({ bodyGoalMoment: () => null }));
 
 // analyze-body é a única coisa que estes testes exercitam de facto — tanto
@@ -86,6 +92,41 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
   });
 
+  // 20.ª crítica, P2: com o limite do dia, o ✕ só dava «Guardar e sair» (voltava a falhar) ou «Sair sem guardar» (apagava).
+  it('na quota do dia, o ✕ oferece «Sair e guardar o rascunho», que sai e deixa o rascunho', async () => {
+    localStorage.clear();
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    const { unmount } = render(<BodyRegistration onClose={onClose} />);
+    await selectPhoto();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    await screen.findByTestId('analysis-failure');
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair e guardar o rascunho' }));
+    expect(onClose).toHaveBeenCalled();
+    // A última alteração, ainda à espera do atraso de guardar, grava-se ao sair.
+    unmount();
+    const chave = Object.keys(localStorage).find((k) => k.endsWith('avaliacao-rascunho:nova'));
+    expect(JSON.parse(localStorage.getItem(chave)).metrics.weight_kg).toBe('78.6');
+  });
+
+  it('sem a quota, o aviso de saída é o de sempre', async () => {
+    localStorage.clear();
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair e guardar o rascunho' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(Object.keys(localStorage).filter((k) => k.endsWith('avaliacao-rascunho:nova'))).toEqual([]);
+  });
+
   it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
@@ -150,6 +191,17 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     // Um só valor escrito, no singular (19.ª crítica, P3: «Os 1 que já tinhas escrito ficaram»).
     expect(screen.getByText(/O que já tinhas escrito ficou\./)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  /* Bloco C, o bloco dos prints igual nos registos: lidos, o botão diz «Ler outra vez», como nas refeições. */
+  it('lidos os prints, o botão diz «Ler outra vez»', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: PREVIEW }, error: null });
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
+    await screen.findByText(/Li \d+ valor/);
+    expect(screen.getByTestId('read-prints-button')).toHaveTextContent('Ler outra vez');
   });
 
   it('depois de ler, gravar não volta a ler: vai o formulário revisto com as etiquetas', async () => {
@@ -694,6 +746,21 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     expect(onClose).toHaveBeenCalled();
   });
 
+  // 20.ª crítica, P2: a pergunta e a resposta à Carol, e a nota da leitura, desapareciam ao recarregar.
+  it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+    // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+    const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::photos') ? [foto] : undefined));
+    onTestFinished(() => spy.mockRestore());
+    localStorage.setItem('ironcoach:avaliacao-rascunho:nova', JSON.stringify({ metrics: { weight_kg: '78.5' }, printQuestions: [{ id: 'q1', question: 'Foi em jejum?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } }));
+    render(<BodyRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em jejum?'));
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
+    localStorage.removeItem('ironcoach:avaliacao-rascunho:nova');
+  });
+
   it('gravar com sucesso limpa o rascunho — a próxima avaliação nova não vem com valores antigos', async () => {
     // Simula um rascunho já persistido de uma sessão anterior (poupa esperar
     // pelo debounce real de formDraftPersistence.js).
@@ -867,6 +934,37 @@ describe('BodyRegistration — #106: as perguntas da leitura seguem com a avalia
   });
 });
 
+/* Revisão da ligação ao plano, 3: «Ler outra vez» que falha (429, rede) mantém o peso lido, a pergunta e a resposta,
+   como nas refeições; gravar manda a resposta. */
+describe('BodyRegistration — reler que falha', () => {
+  beforeEach(() => {
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
+  });
+  const Q = { id: 'b1', kind: 'contexto', topic: 'jejum', item_name: null, question: 'Pesaste-te em jejum?', options: ['Sim', 'Não'], assumed: 'Sim', impact_kcal: 0, impact_protein_g: 0, answer: null, answered_at: null };
+  it.each([
+    ['rede', { data: null, error: 'x', status: 500 }],
+    ['429', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('%s: o peso lido, a pergunta e a resposta ficam e seguem ao gravar', async (_n, falha) => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } }, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-b1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce(falha);
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    await waitFor(() => expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument());
+    expect(within(screen.getByTestId('carol-question-b1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    setHora();
+    mocks.invoke.mockResolvedValueOnce({ data: { assessment: { id: 'a-1', date: '2026-11-01' } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const body = mocks.invoke.mock.calls[2][1].body;
+    expect(body.metrics).toEqual(expect.objectContaining({ weight_kg: 72.4 }));
+    expect(body.carol_questions).toEqual([expect.objectContaining({ id: 'b1', answer: 'Não' })]);
+  });
+});
+
 describe('BodyRegistration — #106: trocar um print volta a pedir a leitura', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
@@ -949,14 +1047,16 @@ describe('BodyRegistration — «Guardar e sair» com prints por ler', () => {
 });
 
 // 19.ª crítica, P2: tirar um print já lido obrigava a reler, sem «Anular», com os valores lidos à vista.
+// Revisão da 20.ª, ponto 6: com outro print lido que fica, volta a pedir nova leitura (os valores ficam).
 describe('BodyRegistration — tirar um print já lido', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
-  it('a leitura vale para os que ficam (grava revisto, sem reler) e há «Anular»', async () => {
+  it('os que ficam pedem nova leitura; «Anular» repõe a leitura; relido, grava revisto', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })
       .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })
       .mockResolvedValueOnce({ data: { assessment: { id: 'assess-9' } }, error: null });
     render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
@@ -973,10 +1073,111 @@ describe('BodyRegistration — tirar um print já lido', () => {
     expect(await screen.findByAltText('Print 2')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
+    expect(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
-    const [, { body }] = mocks.invoke.mock.calls[1];
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1)).toBeEnabled());
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const [, { body }] = mocks.invoke.mock.calls[2];
     expect(body.reviewed).toBe(true);
     expect(body.images).toEqual(['AAA']);
+  });
+});
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar (o aviso ficava por cima da confirmação, com os botões
+   ativos). */
+describe('BodyRegistration — «Guardar e sair» grava uma vez só', () => {
+  const gravacoes = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').length;
+  const preencher = () => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    abrirFormulario();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+  };
+  beforeEach(() => {
+    localStorage.clear(); mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [], activeTab: 'corpo', navGuard: null });
+    mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1' } }, error: null });
+  });
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    const barra = screen.queryAllByRole('button', { name: /Guardar avaliação/ }).at(-1);
+    if (barra) fireEvent.click(barra);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  /* Acertos do «Guardar e sair», 1: uma exceção depois de a trava fechar prendia-o. */
+  const pedidos = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').map((c) => c[1]?.body?.client_request_id);
+  it('rebentou depois de gravada: «Tentar de novo» volta a enviar, com o mesmo pedido', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/ }).at(-1));
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar de novo/ }, { timeout: 3000 }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+  it('rebentou depois de gravada: o ✕ volta a perguntar, e «Guardar e sair» envia o mesmo pedido', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/ }).at(-1));
+    await screen.findByRole('button', { name: /Tentar de novo/ }, { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  /* Revisão da navegação, 4 (f71e54ba): aberta pelo «+» d'O plano, guardar deixava O plano por cima do Calendário. */
+  it("aberta a partir d'O plano, guardar leva ao Calendário; O plano não volta por cima", async () => {
+    useAppStore.setState({ openCreationMode: 'assessment', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<BodyRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      abrirFormulario(); setHora(); fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+      fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/ }).at(-1));
+      await dispensarConfirmacao({ timeout: 3000 });
+      await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+      expect(useAppStore.getState().openCreationMode).toBeNull();
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+  it("o caminho contrário: aberta a partir d'O plano, fechar sem mexer volta a O plano", () => {
+    useAppStore.setState({ openCreationMode: 'assessment', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<BodyRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      expect(useAppStore.getState().openCreationMode).toBe('plano');
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    preencher();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await dispensarConfirmacao({ timeout: 3000 });
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
   });
 });

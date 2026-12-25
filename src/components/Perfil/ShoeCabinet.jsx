@@ -1,10 +1,12 @@
-import React, { useState, useMemo, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useMemo, useRef, useImperativeHandle, forwardRef } from 'react';
 import { Footprints, Plus, Pencil, Trash2, Archive, RotateCcw, Sparkles, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
 import PremiumModal from '../shared/PremiumModal';
+import UnsavedChangesModal from '../shared/UnsavedChangesModal';
+import SaveErrorLine from '../shared/SaveErrorLine';
 import { accountIdOf } from '../../utils/accountId';
 import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
@@ -84,6 +86,12 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const { showToast } = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
+  const [openedForm, setOpenedForm] = useState(emptyForm);
+  const [askLeave, setAskLeave] = useState(false);
+  /* A falha ao guardar diz-se dentro da folha, por cima dos botões, e o foco vai ao «Guardar» (20.ª crítica,
+     P2): o aviso vermelho tapava «Cancelar» e «Guardar», o foco caía no body, e ficava depois de guardar. */
+  const [saveFailed, setSaveFailed] = useState(false);
+  const saveBtnRef = useRef(null);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -107,8 +115,10 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const setField = (key, value) => setForm(f => ({ ...f, [key]: value }));
 
   const openNew = () => {
+    setSaveFailed(false);
     setEditingId(null);
     setForm(emptyForm);
+    setOpenedForm(emptyForm);
     setTried(false);
     setFormOpen(true);
   };
@@ -118,7 +128,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const openEdit = (shoe) => {
     const [y, m] = (shoe.started_on || '').split('-');
     setEditingId(shoe.id);
-    setForm({
+    setSaveFailed(false);
+    const aberto = {
       brand: shoe.brand || '',
       model: shoe.model || '',
       startMonth: m ? String(Number(m)) : String(new Date().getMonth() + 1),
@@ -128,16 +139,29 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       lifespan_source: shoe.lifespan_source || null,
       lifespan_notes: shoe.lifespan_notes || '',
       shoe_category: shoe.shoe_category || '',
-    });
+    };
+    setForm(aberto);
+    setOpenedForm(aberto);
     setFormOpen(true);
   };
 
   const closeForm = () => {
     if (saving || askingCarol) return;
+    setAskLeave(false);
+    setSaveFailed(false);
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);
     setTried(false);
+  };
+
+  /* O ✕ e o Escape com o par por guardar perguntam (20.ª crítica, P2): fechavam e perdia-se tudo, sem aviso.
+     «Cancelar» é escolher sair, e sai. */
+  const formDirty = formOpen && JSON.stringify(form) !== JSON.stringify(openedForm);
+  const requestClose = () => {
+    if (saving || askingCarol) return;
+    if (formDirty) { setAskLeave(true); return; }
+    closeForm();
   };
 
   const handleAskCarol = async () => {
@@ -208,11 +232,13 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
     };
 
     setSaving(true);
+    setSaveFailed(false);
     const ok = editingId ? await updateShoe(editingId, payload) : await addShoe(payload);
     setSaving(false);
 
     if (!ok) {
-      showToast('Não consegui guardar as sapatilhas. Tenta novamente.', 'error');
+      setSaveFailed(true);
+      setTimeout(() => saveBtnRef.current?.focus(), 0);
       return;
     }
     showToast(editingId ? 'Sapatilhas atualizadas' : 'Sapatilhas adicionadas ao armário', { haptic: 'success' });
@@ -321,7 +347,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       {/* ── Formulário (novo / editar) ─────────────────────────────────── */}
       <PremiumModal
         isOpen={formOpen}
-        onClose={closeForm}
+        onClose={requestClose}
         title={editingId ? 'Editar sapatilhas' : 'Novas sapatilhas'}
         subtitle={editingId ? shoeLabel(form) : 'Adicionar um par ao armário'}
         icon={Footprints}
@@ -419,11 +445,13 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             )}
           </div>
 
+          <SaveErrorLine className="" message={saveFailed ? 'Não consegui guardar as sapatilhas. Tenta novamente.' : null} />
           <div className="v2-pfs-form-acts">
             <button type="button" onClick={closeForm} disabled={saving} className="v2-pfs-btn">
               Cancelar
             </button>
             <button
+              ref={saveBtnRef}
               type="button"
               onClick={handleSave}
               disabled={saving || askingCarol}
@@ -435,6 +463,13 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
           </div>
         </div>
       </PremiumModal>
+      <UnsavedChangesModal
+        isOpen={askLeave}
+        isSaving={saving}
+        onSaveAndLeave={() => { setAskLeave(false); handleSave(); }}
+        onDiscardAndLeave={closeForm}
+        onCancel={() => setAskLeave(false)}
+      />
     </section>
   );
 });

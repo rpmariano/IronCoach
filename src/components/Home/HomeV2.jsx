@@ -11,7 +11,7 @@ import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
-import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
+import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, isMealsOnlyPlan, planRaceAhead } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
@@ -286,6 +286,15 @@ const HollowDiamond = ({ color, pending = false }) => (
   </svg>
 );
 
+/* A marca de um tipo na faixa, conforme o estado do dia: feito, por registar ou planeado. */
+function marcaDoTipo(kind, { feito, porRegistar, segundo = false }) {
+  const extra = segundo ? { 'data-testid': 'home-v2-week-second' } : {};
+  if (porRegistar && KIND_DOT[kind]) return <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_LINE[kind] }} {...extra} />;
+  if (feito && KIND_DOT[kind]) return <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }} {...extra}><Check size={11} strokeWidth={3.5} /></span>;
+  if (feito) return <Check size={14} strokeWidth={3} />;
+  return KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} {...extra} /> : <i className="v2-week-none" />;
+}
+
 function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canSelect }) {
   return (
     <ol
@@ -324,17 +333,16 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
-              <span className="v2-week-k" aria-hidden="true">
+              <span className={`v2-week-k${outros ? ' is-two' : ''}`} aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
                   : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} pending={porRegistar} />
-                  : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_LINE[kind] }} />
-                  : feito && KIND_DOT[kind]
-                  ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
-                  : feito ? <Check size={14} strokeWidth={3} />
-                    : KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                  : marcaDoTipo(kind, { feito, porRegistar })}
+                {/* Dois treinos (20.ª crítica, P2): o segundo ponto, como no Calendário. O «+1» no texto não cabia
+                    na coluna (47,8 px em 47,7) e não se via. */}
+                {outros > 0 && marcaDoTipo(treinosDoDia[1].kind, { feito, porRegistar, segundo: true })}
               </span>
-              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}{outros > 0 && <span className="v2-week-more" data-testid="home-v2-week-more">{` +${outros}`}</span>}</span>
+              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}</span>
             </button>
           </li>
         );
@@ -702,12 +710,20 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // Só conta como plano o que ainda tem treino de hoje em diante: um plano que vai até à prova
   // com os treinos acabados é «o plano acabou», com o pedido da semana seguinte (2026-12-07).
   const temPlano = hasCurrentAcceptedPlan(coachPlans, coachPlanItems, today);
+  /* A linha «O plano» vai com a janela do plano aceite (computeAcceptedWindow), que conta também o de refeições:
+     só com ele, o ecrã mostra as refeições de cada dia e a linha saía do Início (revisão da navegação, 2). */
+  const temJanela = !!computeAcceptedWindow(coachPlans, coachPlanItems, today);
+  /* Só com planos de refeições em curso, a linha diz «Refeições sugeridas» (o título dessa parte n'O plano): «Os
+     próximos treinos, um a um» prometia treinos que não há (revisão da navegação). */
+  const planosEmCurso = (coachPlans || []).filter((p) => p?.status === 'aceite' && String(p.period_end || '') >= today);
+  const soRefeicoes = !temPlano && planosEmCurso.length > 0 && planosEmCurso.every((p) => isMealsOnlyPlan(p, coachPlanItems));
   // A prova do plano (race_id) quando a há e ainda vem aí; senão, a próxima (a do herói).
   const provaDoPlano = planRaceAhead(coachPlans, raceEvents, today, race && raceDateISO > today ? race : null);
   const provaDoPlanoISO = provaDoPlano?.date?.slice(0, 10) || null;
   const semPlano = temPlano ? null : noPlanCopy({
     pendingCount: propostas,
-    hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
+    // Só um plano de treino conta como «o último plano»: o de refeições não (revisão da navegação, 2).
+    hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite' && !isMealsOnlyPlan(p, coachPlanItems)),
     raceToday: raceOfDay(raceEvents, today),
     nextRace: provaDoPlano && provaDoPlanoISO > today ? { name: provaDoPlano.name, days: diasEntre(today, provaDoPlanoISO) } : null,
   });
@@ -784,7 +800,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const acaoDoDia = diaDaProva
     ? null
     : consertoDeHoje
-      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
+      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true, fixItem: consertoDeHoje.itemId }
     : pendenteHoje
       /* «Registar», e não «Começar» (18.ª crítica, P2): a app regista o que se fez, não cronometra. */
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Registar o treino de hoje' : 'Registar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje), itemId: pendenteHoje.id }
@@ -833,7 +849,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const vespera = momento === 'vespera';
   // Dois consertos iguais (duas provas) dizem no nome acessível de que prova é cada um (16.ª crítica, P3).
   const botaoConserto = (f, todos) => (
-    <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}
+    <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" data-fix-item={f.itemId} disabled={!!consertando} onClick={() => consertar(f)}
       aria-label={f.raceLabel && consertando !== f.itemId && todos.filter((g) => g.label === f.label).length > 1 ? `${f.label}: ${f.raceLabel}` : undefined}>
       {consertando === f.itemId ? 'A mudar o plano…' : f.label}
     </button>
@@ -918,8 +934,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
+      {/* Sem hora de partida (20.ª crítica, P1 9): «Marcar a hora», ao lado de «Registar a prova». */}
+      {raceDayAction && raceVoice?.secondary && (
+        <button type="button" className="v2-btn is-quiet" onClick={() => runRaceAction(raceVoice.secondary, { onOpenRace })} data-testid="home-v2-action-secondary">{raceVoice.secondary.label}</button>
+      )}
       {action && (
-        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action">{action.label}</button>
+        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action" data-fix-item={action.fixItem}>{action.label}</button>
       )}
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
@@ -1037,12 +1057,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
           Só com plano aceite em curso; sem plano, o cartão de cima já diz o que fazer. */}
-      {temPlano && (
+      {(temPlano || temJanela) && (
         <button type="button" className="v2-row is-solo v2-home-plano" data-testid="home-v2-plano" onClick={() => useAppStore.getState().setOpenCreationMode('plano')}>
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">
             <span className="v2-row-t">O plano</span>
-            <span className="v2-row-s">Os próximos treinos, um a um</span>
+            <span className="v2-row-s">{soRefeicoes ? 'Refeições sugeridas' : 'Os próximos treinos, um a um'}</span>
           </span>
           <ChevronRight aria-hidden="true" />
         </button>

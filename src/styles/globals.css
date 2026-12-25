@@ -914,6 +914,13 @@ html[data-page-hidden] .carol-talk {
 :root[data-keyboard="open"] .hide-when-keyboard {
   display: none !important;
 }
+/* O campo em uso nunca fica por baixo da barra (20.ª crítica, P2): o browser rola o campo focado, e o que
+   se escreve, para dentro da área visível, mas um campo «à vista» por baixo da barra fixa contava como
+   visto. Com a altura da barra (--action-bar-h, ActionBar.jsx) e o que está por baixo dela (a nav, ou nada
+   com o teclado aberto) no scroll-padding, essa faixa deixa de contar. */
+html {
+  scroll-padding-bottom: calc(var(--actionbar-bottom, 0px) + var(--action-bar-h, 0px) + 12px);
+}
 
 /* O resumo dos exercícios (shared/PrescriptionExercises, resumo): sem o triângulo do <details>,
    com o chevron a rodar ao abrir — como o da sugestão alimentar (WeeklyPlanCard.css). */

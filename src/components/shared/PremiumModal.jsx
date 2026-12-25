@@ -11,6 +11,8 @@ const THEME_ICON = { danger: 'var(--danger)', warning: 'var(--warn)', race: 'var
 export default function PremiumModal({
   isOpen,
   onClose,
+  /* Chamado logo que o fecho começa (o Escape, o ✕, arrastar), antes da animação; onClose só no fim dela. */
+  onClosing = null,
   title,
   subtitle,
   icon: Icon,
@@ -20,6 +22,10 @@ export default function PremiumModal({
   maxWidth = 'max-w-md',
   enableDrag = true,
   testId,
+  /* O «voltar» que a fecha deixa o ecrã onde estava (o reporScroll, como no menu do «+» e na folha da água). */
+  keepScrollOnBack = false,
+  /* Fica fixo em baixo, fora do que rola, com a área segura do telemóvel (a análise ao guardar: o «Fechar»). */
+  footer = null,
 }) {
   const [isClosing, setIsClosing] = useState(false);
   // Um id por folha (17.ª crítica, P2): com duas abertas, «modal-title» repetia-se e o nome da de cima
@@ -32,6 +38,7 @@ export default function PremiumModal({
   const touchStartY = useRef(0);
   const dragYRef = useRef(0);
   const isDraggingRef = useRef(false);
+  const foraDoCorpoRef = useRef(false); // o toque nasceu na pega ou no cabeçalho
   const scrollRef = useRef(null);
   const dragAreaRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -53,7 +60,7 @@ export default function PremiumModal({
     if (!box) return undefined;
     const back = document.activeElement;
     const requestClose = () => dismissRef.current?.();
-    const popClose = pushCloseStack(requestClose);
+    const popClose = pushCloseStack(requestClose, { keepScroll: keepScrollOnBack });
     const SEL = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const focusables = () => [...box.querySelectorAll(SEL)].filter((el) => !el.closest('[hidden]'));
     box.focus?.({ preventScroll: true });
@@ -100,9 +107,12 @@ export default function PremiumModal({
   // Quem chama pode recusar o fecho (alterações por gravar, useCloseGuard): a folha volta ao lugar.
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
+  const onClosingRef = useRef(onClosing);
+  onClosingRef.current = onClosing;
   const handleDismiss = () => {
     if (isClosing) return;
     setIsClosing(true);
+    onClosingRef.current?.();
     setTimeout(() => {
       onCloseRef.current?.();
       setTimeout(() => { if (isOpenRef.current) setIsClosing(false); }, 0);
@@ -116,7 +126,19 @@ export default function PremiumModal({
     const el = dragAreaRef.current;
     if (!el) return;
 
+    /* Um toque que começa a meio do texto nunca arrasta a folha (revisão da análise ao guardar, bloqueava): o dedo
+       que desce para reler passava o topo e, 60 px depois, a folha ia-se. Só arrasta o toque que começa com o texto
+       já no topo, ou fora dele (a pega e o cabeçalho arrastam sempre). */
+    /* Revisão de 9f4d4b8b, 5 e 6: a pega e o cabeçalho arrastam sempre, mesmo com o texto rolado (o toque guarda se
+       nasceu fora do corpo); uma zona que rola por dentro e não está no topo não deixa arrastar (sobe do alvo até ao
+       painel); e um segundo dedo não volta a armar o arrasto. */
     const handleTouchStart = (e) => {
+      if (e.touches.length > 1) return;
+      const s = scrollRef.current;
+      foraDoCorpoRef.current = !!s && !s.contains(e.target) && e.target !== el; // o próprio painel não é a pega
+      for (let n = e.target; n && n !== el; n = n.parentElement) {
+        if (n.scrollTop > 0) { isDraggingRef.current = false; return; }
+      }
       touchStartY.current = e.touches[0].clientY;
       isDraggingRef.current = true;
       setIsDragging(true);
@@ -125,8 +147,14 @@ export default function PremiumModal({
     const handleTouchMove = (e) => {
       if (!isDraggingRef.current) return;
       const currentY = e.touches[0].clientY;
+      /* A distância conta desde que o conteúdo chega ao topo, como no Sheet (revisão da análise ao guardar, 1): contava
+         desde o início do toque, e voltar a subir no texto com o dedo a descer fechava a folha a quem lia. */
+      if (dragYRef.current === 0 && scrollRef.current && ((!foraDoCorpoRef.current && scrollRef.current.scrollTop > 0) || currentY < touchStartY.current)) {
+        touchStartY.current = currentY;
+        return;
+      }
       const deltaY = currentY - touchStartY.current;
-      const isAtTop = !scrollRef.current || scrollRef.current.scrollTop <= 0;
+      const isAtTop = foraDoCorpoRef.current || !scrollRef.current || scrollRef.current.scrollTop <= 0;
 
       if (deltaY > 0 && isAtTop) {
         if (e.cancelable) e.preventDefault(); // CANCELA PULL-TO-REFRESH
@@ -199,7 +227,7 @@ export default function PremiumModal({
   // meio da página, com a maior parte por baixo da dobra e sem forma de lhe
   // chegar por scroll.
   return createPortal(
-    <div className={`fixed inset-0 z-[100] flex ${isDialog ? 'items-center justify-center p-4' : 'flex-col justify-end'}`}>
+    <div data-layer="100" className={`fixed inset-0 z-[100] flex ${isDialog ? 'items-center justify-center p-4' : 'flex-col justify-end'}`}>
       {/* Backdrop */}
       <div 
         className={`fixed inset-0 bg-[var(--bg-scrim)] transition-all duration-400 ease-in-out ${overlayAnimation}`}
@@ -215,7 +243,7 @@ export default function PremiumModal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : 'is-sheet max-h-[90vh] pb-safe'}`}
+        className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : `is-sheet max-h-[90vh]${footer ? '' : ' v2-pm-safe'}`}`}
         style={transformStyle}
       >
         {/* Grab Handle for Bottom Sheet */}
@@ -265,6 +293,7 @@ export default function PremiumModal({
         >
           {children}
         </div>
+        {footer && <div className="v2-pm-foot shrink-0" data-testid="premium-modal-footer">{footer}</div>}
       </div>
     </div>,
     document.body

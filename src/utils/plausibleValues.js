@@ -1,5 +1,5 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
-import { formatDuration, formatPaceKm, parseDurationToSeconds } from './run';
+import { formatDuration, formatPaceKm, parseDurationToSeconds, parsePaceStrict, parsePaceToSeconds } from './run';
 import { todayISO } from '../lib/utils';
 import { distanceUnitOf, formatDurationInput, parseDurationInput, repUnitOf } from './gymSets';
 
@@ -163,6 +163,17 @@ export const DAYS_PER_WEEK_LIMITS = [0, 7];
 // Dos 100 m às provas de vários dias.
 export const RACE_KM_LIMITS = [0.1, 1000];
 const RACE_ELEVATION_LIMITS = [0, 30000];
+/* A subida por km (20.ª crítica, P2): 99 999 m em 21,1 km passava, e o hub dava 367:41 /km. Um
+   quilómetro vertical sobe 1000 m num km; acima disso, por km, não há prova. */
+const MAX_ELEVATION_PER_KM = 1000;
+// Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2).
+export const ELEVATION_TOO_HIGH_TEXT = 'É mais de 1000 m de subida por km. Confirma o valor, em metros.';
+/** A subida da prova acima do que cabe na distância, ou null (sem distância ou sem subida, nada). */
+export function raceClimbPerKmProblem(climb, km) {
+  const c = readNumber(climb);
+  const d = readNumber(km);
+  return c !== null && d !== null && d > 0 && c > d * MAX_ELEVATION_PER_KM ? ELEVATION_TOO_HIGH_TEXT : null;
+}
 
 /* A frase única de um valor fora do possível (15.ª crítica, P3, e a revisão dela): o valor escrito, e o
    intervalo que serve. Perfil, Avaliação e Prova dizem-na igual; a Avaliação põe o nome à frente. */
@@ -277,7 +288,7 @@ export function declaredRaceProblems({ race_date: date, race_distance_km: km, ra
   if (badKm) out.race_distance_km = badKm;
   const badGoal = goalUntouched ? null : raceGoalProblem({ race_distance_km: km, race_target_time: goal });
   if (badGoal) out.race_target_time = badGoal.message;
-  const badClimb = type === 'trail' && outside(climb, RACE_ELEVATION_LIMITS, 'm');
+  const badClimb = type === 'trail' && (outside(climb, RACE_ELEVATION_LIMITS, 'm') || raceClimbPerKmProblem(climb, km));
   if (badClimb) out.race_elevation_gain_m = badClimb;
   return out;
 }
@@ -538,11 +549,14 @@ export function heartRateOrderProblem(avg, max) {
   return a !== null && m !== null && m < a ? `A FC máxima (${fmt(m)} bpm) não pode ser menor do que a média (${fmt(a)} bpm).` : null;
 }
 
-/** O ritmo máximo de uma corrida: «4:15», entre 1:00 e 30:00 por quilómetro. «banana» virava vazio em silêncio. */
+/** O ritmo máximo de uma corrida: «4:15», entre 1:00 e 30:00 por quilómetro. «banana» virava vazio em silêncio.
+ *  Lê-se como os outros campos de ritmo (bloco C, formatos): «4.15», «4'15"», «4m15» e «4:15 /km» também, como
+ *  o parsePaceToSeconds que o grava. Só «m:ss» passava, e o resto dizia-se errado. */
 export function paceProblem(text, savedSeconds = null) {
   const clean = String(text ?? '').trim();
   if (!clean) return null;
-  const secs = /^\d{1,2}:[0-5]\d$/.test(clean) ? parseClock(clean) : null;
+  // «4.5» e «4:5» não se leem: 4:05, 4:30 ou 4:50? (revisão da ligação ao plano, 4)
+  const secs = parsePaceStrict(clean);
   if (secs && savedSeconds && secs === Math.round(savedSeconds)) return null;
   return secs && secs >= 60 && secs <= 1800 ? null : 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
 }

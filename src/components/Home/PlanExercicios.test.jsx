@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
@@ -23,13 +23,22 @@ const gym = (over = {}) => ({
 });
 
 describe('PrescriptionExercises', () => {
-  it('lista: nome, séries×reps (ou duração) e objetivo', () => {
+  // 2026-12-23 (pedido do Rui): o objetivo sai da lista e vai para a persiana «Como se faz».
+  it('lista: nome, séries×reps (ou duração) e o «?»; o objetivo na persiana', () => {
     render(<PrescriptionExercises prescription={prescription} />);
     const itens = screen.getAllByTestId('plan-exercicios-item');
     expect(itens).toHaveLength(4);
     expect(itens[0]).toHaveTextContent('Cadeira extensora');
     expect(itens[0]).toHaveTextContent('3×12');
-    expect(itens[0]).toHaveTextContent('descida em 2 s, RPE 7');
+    expect(itens[0]).not.toHaveTextContent('descida em 2 s, RPE 7');
+    fireEvent.click(within(itens[0]).getByRole('button', { name: 'Como se faz: Cadeira extensora' }));
+    const folha = screen.getByTestId('howto-sheet');
+    expect(folha).toHaveTextContent('descida em 2 s, RPE 7');
+    expect(folha).toHaveTextContent('3×12');
+    // No plano só se lê: sem «Alterar» nem «Cumpriste?».
+    expect(within(folha).queryByRole('button', { name: /Alterar|Escrever/ })).toBeNull();
+    expect(within(folha).getByTestId('howto-videos')).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=como%20fazer%20cadeira%20extensora');
+    expect(within(folha).getByTestId('howto-videos')).toHaveAttribute('rel', 'noopener noreferrer');
     expect(itens[2]).toHaveTextContent('Bicicleta');
     expect(itens[2]).toHaveTextContent('10 min');
     expect(itens[3]).toHaveTextContent('4×15');

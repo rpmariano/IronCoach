@@ -124,7 +124,7 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
     render(<RacesScreen />);
     await esperarLista();
     expect(screen.getByTestId('races-screen')).toBeInTheDocument();
-    expect(screen.getByTestId('races-v2-empty')).toHaveTextContent('Ainda sem provas marcadas.');
+    expect(screen.getByTestId('races-v2-empty')).toHaveTextContent('Ainda sem provas marcadas. Marca uma e montamos o plano até lá.');
     expect(screen.getByTestId('race-list-nova')).toHaveTextContent('Marcar prova');
     // Aqui não há "Todas as provas": já se está nelas.
     expect(screen.queryByTestId('race-card-all')).not.toBeInTheDocument();

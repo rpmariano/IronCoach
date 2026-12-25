@@ -48,7 +48,8 @@ const CORRIDAS = [3, 8, 14].map((d) => ({ id: `r${d}`, kind: 'treino', date: add
 const abre = (state = {}) => { useAppStore.setState(state); return monta(<RunAgenda onClose={() => {}} />); };
 
 describe('«Sugere-me um tempo» acompanha a prova', () => {
-  const sugere = () => fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
+  // A distância começa vazia (20.ª crítica, P2): 10 km, como antes.
+  const sugere = () => { if (!campo('ra-distancia').value) escreve('ra-distancia', '10'); fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' })); };
   const tempo = () => campo('ra-objetivo-tempo-total').value;
   const segundos = (t) => t.split(':').reduce((a, n) => a * 60 + Number(n), 0);
 
@@ -104,6 +105,20 @@ describe('«Marcar prova» diz que retomou um rascunho', () => {
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); });
     await waitFor(() => expect(campo('ra-nome-da-prova')).toHaveValue('Corrida do Tejo'));
   });
+  /* Revisão do bloco A, 4: o «Anular» repunha o texto e as fotos, mas não o pedido (o id e os envios): o
+     registo que já estava no servidor ia outra vez, a dobrar. */
+  it('«Começar de novo» e «Anular»: o pedido volta com o rascunho', async () => {
+    guarda();
+    const pedido = JSON.stringify({ id: 'id-antigo', sums: ['s1'], recordId: 'r1' });
+    localStorage.setItem(`${CHAVE}:pedido`, pedido);
+    abre();
+    await act(async () => { fireEvent.click(within(screen.getByTestId('draft-resumed')).getByRole('button', { name: 'Começar de novo' })); });
+    await waitFor(() => expect(screen.queryByTestId('draft-resumed')).toBeNull());
+    expect(localStorage.getItem(`${CHAVE}:pedido`)).toBeNull();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); });
+    await waitFor(() => expect(campo('ra-nome-da-prova')).toHaveValue('Corrida do Tejo'));
+    expect(localStorage.getItem(`${CHAVE}:pedido`)).toBe(pedido);
+  });
   it('reabrir não o torna de hoje', async () => {
     const guardado = () => JSON.parse(localStorage.getItem(CHAVE));
     const espera = () => act(() => new Promise((r) => { setTimeout(r, 900); })); // mais do que o atraso de guardar
@@ -155,6 +170,7 @@ describe('depois de guardar', () => {
     escreve('ra-nome-da-prova', 'Prova Teste');
     escreve('ra-data', addDaysISO(todayISO(), 60));
     escreve('ra-local', 'Porto');
+    escreve('ra-distancia', '10');
     fireEvent.change(campo('ra-nivel-para-esta-prova'), { target: { value: 'medio' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
   };

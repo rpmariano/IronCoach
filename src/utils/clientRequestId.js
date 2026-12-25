@@ -20,14 +20,93 @@ export function newClientRequestId() {
   });
 }
 
-/** O id do formulário: `get()` devolve sempre o mesmo até `renew()`. */
-export function useClientRequestId() {
+/** Onde fica o pedido de um rascunho: o id, os resumos dos corpos enviados com ele e o id do registo
+ *  já gravado (revisão da 20.ª, ponto 3). Ao lado da chave do rascunho, e apaga-se com ele
+ *  (clearPersistedFormDraft). Só em memória, recarregar a meio de um reenvio falhado criava outro registo. */
+export const requestStorageKey = (draftKey) => (draftKey ? `${draftKey}:pedido` : null);
+
+export function readRequestState(draftKey) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(k) || 'null');
+    return s && typeof s.id === 'string' ? s : null;
+  } catch { return null; }
+}
+export function writeRequestState(draftKey, state) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return;
+  try { localStorage.setItem(k, JSON.stringify(state)); } catch { /* sem storage: fica em memória */ }
+}
+export function clearRequestState(draftKey) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return;
+  try { localStorage.removeItem(k); } catch { /* sem storage */ }
+}
+
+// O rascunho de cada id em uso, para o saveResend guardar lá os resumos.
+const draftOfId = new Map();
+export const draftKeyOfRequest = (id) => draftOfId.get(id) || null;
+
+/* «É o mesmo registo?» (revisão do bloco A, 1): um id que veio de um rascunho reaberto (recarregar, ou fechar
+   e reabrir o registo) com envios já feitos pode ter um registo gravado no servidor que ele já não vê. Um
+   registo novo escrito por cima desse rascunho seria reenviado e substituía o antigo. O saveResend pergunta
+   antes, só para estes ids. */
+const reabertos = new Set();
+export const isReopenedRequest = (id) => reabertos.has(id);
+/* «Corrigir esse» vale só para o formulário aberto (revisão de 58a521d7, 2): reaberto o rascunho (fechar e
+   voltar, sem recarregar), pergunta-se outra vez. */
+const respondidos = new Set();
+export const isAnsweredRequest = (id) => respondidos.has(id);
+export const markAnsweredRequest = (id) => { respondidos.add(id); };
+// «Guardar à parte»: o id antigo passa a outro, novo; o formulário passa a usar o novo no get() seguinte.
+const trocados = new Map();
+export function swapRequestId(oldId) {
+  const key = draftOfId.get(oldId) || null;
+  const novo = newClientRequestId();
+  draftOfId.delete(oldId);
+  reabertos.delete(oldId);
+  respondidos.delete(oldId);
+  trocados.set(oldId, novo);
+  if (key) {
+    draftOfId.set(novo, key);
+    writeRequestState(key, { id: novo, sums: [], recordId: null });
+  }
+  return novo;
+}
+
+/** O id do formulário: `get()` devolve sempre o mesmo até `renew()`. Com `draftKey`, o id vem do
+ *  rascunho (reaberto depois de recarregar, é o mesmo) e fica lá. Rascunhos antigos sem ele: um novo. */
+export function useClientRequestId(draftKey = null) {
   const ref = useRef(null);
+  const keyRef = useRef(draftKey);
+  keyRef.current = draftKey;
   const get = useCallback(() => {
-    if (!ref.current) ref.current = newClientRequestId();
+    while (ref.current && trocados.has(ref.current)) ref.current = trocados.get(ref.current);
+    if (!ref.current) {
+      const key = keyRef.current;
+      /* Só com o rascunho dele: um pedido que ficou sem rascunho daria o id de um registo antigo a um
+         registo novo, e o reenvio gravava por cima dele. */
+      let temRascunho = false;
+      try { temRascunho = !!key && localStorage.getItem(key) != null; } catch { /* sem storage */ }
+      if (!temRascunho) clearRequestState(key);
+      const saved = temRascunho ? readRequestState(key) : null;
+      ref.current = saved?.id || newClientRequestId();
+      // Reaberto com envios já feitos: o servidor pode ter um registo com este id.
+      if (saved?.id && Array.isArray(saved.sums) && saved.sums.length > 0) reabertos.add(saved.id);
+      if (saved?.id) respondidos.delete(saved.id);
+      if (key) {
+        draftOfId.set(ref.current, key);
+        if (!saved) writeRequestState(key, { id: ref.current, sums: [], recordId: null });
+      }
+    }
     return ref.current;
   }, []);
-  const renew = useCallback(() => { ref.current = newClientRequestId(); }, []);
+  const renew = useCallback(() => {
+    if (ref.current) { draftOfId.delete(ref.current); reabertos.delete(ref.current); }
+    clearRequestState(keyRef.current);
+    ref.current = null;
+  }, []);
   return { get, renew };
 }
 
@@ -37,6 +116,22 @@ export function upsertById(list, row) {
   if (!row?.id) return [row, ...(list || [])];
   return [row, ...(list || []).filter((r) => r?.id !== row.id)];
 }
+
+/** A pergunta «É o mesmo registo?» (saveResend.js). Aprovadas pelo Rui (2026-12-24). */
+export const SAME_RECORD_TITLE = 'É o mesmo registo?';
+/* Sem a data na resposta do servidor, corta-se só essa parte (coordenador, 2026-12-24). */
+export const sameRecordText = (tipo, data) => (data ? `A primeira tentativa ficou guardada: ${tipo}, ${data}.` : `A primeira tentativa ficou guardada: ${tipo}.`);
+export const SAME_RECORD_FIX = 'Corrigir esse';
+export const SAME_RECORD_APART = 'Guardar à parte';
+
+/** O reenvio (saveResend.js) com erro respondido pelo servidor: o registo ficou como estava. Aprovada
+ *  pelo Rui (2026-12-23). */
+export const KEPT_OLD_TEXT = 'Ficou guardado, mas com os valores da primeira tentativa. Tenta de novo para guardar os de agora.';
+/** O reenvio sem resposta (timeout ou rede): pode ter gravado. Aprovada pelo Rui (2026-12-23); só é
+ *  verdade com o id e os resumos no rascunho, também depois de recarregar. */
+export const NO_ANSWER_TEXT = 'Não sei se os valores de agora ficaram guardados. Tenta de novo: não ficas com o registo a dobrar.';
+/** A quota depois de um reenvio: o registo existe, com os valores de antes (aprovado pelo Rui, 2026-12-24). */
+export const QUOTA_KEPT_OLD_TEXT = 'Ficou guardado com os valores da primeira tentativa. O que escreveste agora continua aqui, por guardar.';
 
 /** A mensagem de uma gravação que falhou: num timeout ou numa falha de rede o registo pode já ter
  *  ficado gravado no servidor — e tentar outra vez já não o repete. */

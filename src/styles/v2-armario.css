@@ -99,3 +99,6 @@
 .v2-arm-pick-n { min-width: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-arm-pick-l { flex-shrink: 0; font-size: 13px; color: var(--v2-ink2); }
 .v2-arm-pick-empty { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+/* «Como se faz» ao lado da linha (2026-12-23): a linha encolhe, o «?» fica à direita. */
+.v2-arm-list > li.v2-arm-li { display: flex; align-items: center; gap: 4px; }
+.v2-arm-li > .v2-arm-row { flex: 1; min-width: 0; }

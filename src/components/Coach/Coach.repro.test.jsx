@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /* Regressão do caso de pssmartins (25/10): o turno que propõe a semana 1 demora
@@ -12,6 +12,13 @@ const { supabase, invokeEdgeFunctionWithTimeout } = await import('../../lib/supa
 const { useAppStore } = await import('../../store');
 const { default: Coach } = await import('./Coach');
 const { ToastProvider } = await import('../shared/ToastProvider');
+
+/* O Coach responde pela answerPlan ({ ok, reason, already?, shared? }) quando o store a tem (revisão do bloco B,
+   folha da proposta, 1). Com o store da dev-back ela existe sempre, e um mock só da respondToPlan deixava a
+   verdadeira a responder: aqui a answerPlan passa pela respondToPlan do teste, com a forma dela. */
+const answerPlanDoTeste = (planId, accept) => Promise.resolve(useAppStore.getState().respondToPlan(planId, accept))
+  .then((ok) => ({ ok: !!ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' }));
+beforeEach(() => { useAppStore.setState({ answerPlan: answerPlanDoTeste, planAnswering: {} }); });
 
 const CONT = { of: 5, to: '2026-11-08', from: '2026-11-02', part: 2, until: '2026-11-29' };
 const PLAN = { id: 'p1', status: 'proposto', race_id: 'race-meia', period_start: '2026-10-26', period_end: '2026-11-01', summary: 'Semana 1' };
@@ -95,6 +102,22 @@ describe('repro pssmartins 25/10', () => {
     expect(screen.queryByTestId('plan-part-note')).not.toBeInTheDocument();
   });
 
+  // 20.ª crítica, P2: ao fechar a proposta, o foco voltava à caixa de texto e o teclado escondia o botão.
+  it('fechar a proposta leva o foco a «Proposta de plano por rever», e não à caixa de texto', async () => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [] });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    const botao = await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ });
+    screen.getByPlaceholderText('Escreve a tua pergunta...').focus();
+    await act(async () => { fireEvent.click(botao); });
+    await screen.findByRole('button', { name: 'Aceitar plano' });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })));
+  });
+
   // 19.ª crítica, P1: recusar ou aceitar com o servidor a falhar fechava a folha sem uma palavra.
   it.each([['Recusar plano', false], ['Aceitar plano', true]])('«%s» que falha avisa e a folha fica aberta', async (nome) => {
     supabase.from.mockImplementation((table) => (table !== 'coach_messages'
@@ -125,6 +148,48 @@ describe('repro pssmartins 25/10', () => {
     expect(await screen.findByText('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
     expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
+  });
+
+  /* Revisão do bloco B, D: a trava vivia na folha. Com plano e objetivos, só dois dos quatro botões a mostravam;
+     e fechar a folha a meio e reabri-la perdia-a: o 2.º «Aceitar plano» repetia o pedido. */
+  describe('a resposta em curso sobrevive à folha', () => {
+    const semConversa = () => supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    const GOAL = { id: 'g1', status: 'pendente', goals: { goals_target_date: null, calorie_target: 2400 }, rationale: 'Mais energia nos longos.' };
+
+    it('com plano e objetivos, os quatro botões mostram-se travados', async () => {
+      semConversa();
+      let fim;
+      useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], coachGoalProposals: [GOAL],
+        respondToPlan: vi.fn(() => new Promise((r) => { fim = r; })) });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Propostas por rever [(]2[)]/ })); });
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+      for (const nome of ['A guardar…', 'Recusar plano', 'Aceitar objetivos', 'Recusar objetivos']) {
+        expect(screen.getByRole('button', { name: nome })).toHaveAttribute('aria-disabled', 'true');
+      }
+      await act(async () => { fim(false); });
+    });
+
+    it('fechar a meio e reabrir: diz «A guardar…» e um 2.º toque não repete o pedido', async () => {
+      semConversa();
+      let fim;
+      const respondToPlan = vi.fn(() => new Promise((r) => { fim = r; }));
+      useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], respondToPlan });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+      const aGuardar = await screen.findByRole('button', { name: 'A guardar…' });
+      expect(aGuardar).toHaveAttribute('aria-busy', 'true');
+      await act(async () => { fireEvent.click(aGuardar); });
+      expect(respondToPlan).toHaveBeenCalledTimes(1);
+      await act(async () => { fim(false); });
+      expect(await screen.findByRole('button', { name: 'Aceitar plano' })).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   it('a sondagem desiste (lock livre) e a resposta chega depois: a leitura tardia mostra-a e abre «Parte 1 de 5»', async () => {

@@ -548,9 +548,12 @@ export default function ChartFrame({
         }}
       >
         {hasValueAxis && (
-          <div data-testid="chart-frame-value-axis" className="v2-sh-frame-yaxis v2-num" style={{ left: -VALUE_AXIS_W, width: VALUE_AXIS_W - 6 }}>
+          /* Tudo com o mesmo valor (revisão do bloco B, E): um só rótulo, a meio, onde a linha fica; eram dois
+             iguais, em cima e em baixo. */
+          <div data-testid="chart-frame-value-axis" className="v2-sh-frame-yaxis v2-num"
+            style={{ left: -VALUE_AXIS_W, width: VALUE_AXIS_W - 6, ...(valueAxis.min === valueAxis.max ? { justifyContent: 'center' } : null) }}>
             <span>{valueAxis.max}</span>
-            <span>{valueAxis.min}</span>
+            {valueAxis.min !== valueAxis.max && <span>{valueAxis.min}</span>}
           </div>
         )}
         {mounted ? children : null}

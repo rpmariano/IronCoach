@@ -65,7 +65,13 @@ export function onCloseStackChange(fn) {
 }
 
 /* `escape: false`: só o «voltar» do telemóvel fecha (um formulário aberto por cima do Calendário). */
-export function pushCloseStack(requestClose, { escape = true } = {}) {
+/* As camadas cujo «voltar» deixa o ecrã onde estava (revisão da navegação, F, e a revisão dela): só o menu do «+»
+   e a folha da água, marcadas por `keepScroll`. As outras (a confirmação de guardado, o hub da prova…) não. */
+const keepsScroll = new WeakSet();
+/** A camada de cima pediu para o «voltar» deixar o ecrã onde estava? */
+export const topOverlayKeepsScroll = () => keepsScroll.has(closeStack[closeStack.length - 1]);
+export function pushCloseStack(requestClose, { escape = true, keepScroll = false } = {}) {
+  if (keepScroll) keepsScroll.add(requestClose);
   closeStack.push(requestClose);
   notifyCloseStack();
   const onKey = (e) => {
@@ -109,10 +115,11 @@ export function useEscapeClose(onClose, active = true, options) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const escape = options?.escape !== false;
-  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape }) : undefined), [active, escape]);
+  const keepScroll = options?.keepScroll === true;
+  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape, keepScroll }) : undefined), [active, escape, keepScroll]);
 }
 
-function useEnterExit(onClose, closeMs) {
+function useEnterExit(onClose, closeMs, keepScroll = false) {
   const [visible, setVisible] = useState(false);
   const closingRef = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -128,7 +135,7 @@ function useEnterExit(onClose, closeMs) {
     const ms = prefersReducedMotion() ? 120 : closeMs;
     setTimeout(() => onCloseRef.current?.(), ms);
   }, [closeMs]);
-  useEffect(() => pushCloseStack(requestClose), [requestClose]);
+  useEffect(() => pushCloseStack(requestClose, { keepScroll }), [requestClose, keepScroll]);
   return { visible, requestClose };
 }
 
@@ -175,8 +182,22 @@ function useDialogFocus(panelRef, requestClose) {
   }, [panelRef, requestClose, opener]);
 }
 
-export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId }) {
-  const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS);
+/* A camada de quem a abriu (revisão do «Como se faz», 1; bloqueava): o «?» de um exercício na proposta
+   do plano (PremiumModal, z 100) abria a persiana em z 70, por baixo; via-se só a proposta, e tocar no
+   fundo fechava a proposta. Aberta de dentro de uma camada marcada com `data-layer`, sobe acima dela. */
+function useLayerAbove() {
+  const [layer] = useState(() => {
+    const at = typeof document !== 'undefined' ? document.activeElement : null;
+    const n = Number(at?.closest?.('[data-layer]')?.getAttribute('data-layer'));
+    return Number.isFinite(n) && n >= 70 ? n : 0;
+  });
+  return layer ? { scrim: { zIndex: layer + 1 }, panel: { zIndex: layer + 2 }, attr: layer + 2 } : { scrim: null, panel: null, attr: undefined };
+}
+
+/* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»). */
+export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null, keepScrollOnBack = false }) {
+  const layer = useLayerAbove();
+  const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS, keepScrollOnBack);
   const panelRef = useRef(null);
   useDialogFocus(panelRef, requestClose);
   const bodyRef = useRef(null);
@@ -192,10 +213,25 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
   useEffect(() => {
     const el = panelRef.current;
     if (!el) return;
-    const start = (e) => { dragRef.current = { startY: e.touches[0].clientY, y: 0, active: true }; };
+    /* Só arrasta o toque que começa com o corpo no topo, ou fora dele (a pega e o cabeçalho): o que começa a meio do
+       texto e passa o topo não fecha a folha (revisão da análise ao guardar, bloqueava). */
+    /* Revisão de 9f4d4b8b, 5 e 6: a pega e o cabeçalho arrastam sempre, mesmo com o corpo rolado (o toque guarda se
+       nasceu fora do corpo); uma zona que rola por dentro e não está no topo não deixa arrastar (sobe do alvo até ao
+       painel); e um segundo dedo não volta a armar o arrasto. */
+    const start = (e) => {
+      if (e.touches.length > 1) return;
+      const b = bodyRef.current;
+      let aMeio = false;
+      for (let n = e.target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) { aMeio = true; break; }
+      /* A faixa por cima da pega conta como pega, pela posição do toque (revisão de e0525e9c, 6): o toque nasce no
+         próprio painel, e com o texto rolado não arrastava. */
+      const y = e.touches[0].clientY;
+      const acimaDoCorpo = !!b && y < b.getBoundingClientRect().top;
+      dragRef.current = { startY: y, y: 0, active: !aMeio, fora: !!b && ((!b.contains(e.target) && e.target !== el) || acimaDoCorpo) };
+    };
     const move = (e) => {
       if (!dragRef.current.active) return;
-      const atTop = !bodyRef.current || bodyRef.current.scrollTop <= 0;
+      const atTop = dragRef.current.fora || !bodyRef.current || bodyRef.current.scrollTop <= 0;
       /* A distância conta desde que o conteúdo chega ao topo (19.ª crítica, P2): contava desde o início do
          toque, e voltar ao topo do conteúdo com o dedo a descer fazia a folha saltar e fechar. */
       if (!atTop || e.touches[0].clientY < dragRef.current.startY) {
@@ -233,7 +269,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         onClick={requestClose}
         aria-hidden="true"
         className="v2-sh-scrim is-sheet fixed inset-0 z-[60]"
-        style={{ opacity: visible ? 1 : 0 }}
+        style={{ opacity: visible ? 1 : 0, ...layer.scrim }}
       />
       <div
         ref={panelRef}
@@ -242,8 +278,10 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         tabIndex={-1}
         aria-labelledby={title ? titleId : eyebrow ? eyebrowId : undefined}
         data-testid={testId}
+        data-layer={layer.attr}
         className="v2-sh-sheet fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
         style={{
+          ...layer.panel,
           maxHeight,
           transform: `translate(-50%, ${visible ? dragY : '100%'}${visible ? 'px' : ''})`,
           transition: dragging ? 'none' : `transform ${visible ? 'var(--dur-sheet-open)' : 'var(--dur-sheet-close)'} var(--ease-out)`,
@@ -259,7 +297,8 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
             <X size={16} />
           </button>
         </div>
-        <div ref={bodyRef} className="data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
+        <div ref={bodyRef} className="v2-sh-body data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
+        {footer && <div className="v2-sh-foot shrink-0">{footer}</div>}
       </div>
     </>
   );
@@ -298,7 +337,7 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
             </button>
           </div>
         )}
-        <div className="data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5"><OwnForm>{children}</OwnForm></div>
+        <div className="v2-sh-body data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5"><OwnForm>{children}</OwnForm></div>
         {actions && <div className="flex gap-2 mt-1">{actions}</div>}
       </div>
     </>

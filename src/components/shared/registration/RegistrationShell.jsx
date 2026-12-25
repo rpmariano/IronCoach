@@ -7,6 +7,7 @@ import RecordConfirmation from '../RecordConfirmation';
 import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
+import SameRecordQuestion from './SameRecordQuestion';
 import { v2Accent } from './v2Accent';
 import { FieldErrorContext, RevealContext, UnreadableContext, badFieldIn, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
@@ -28,6 +29,13 @@ import '../../../styles/v2-registo-partilhado.css';
    `overlays`: o que mais flutua por cima do registo (o aviso das métricas em
    falta da Corrida, o diálogo dos dados incompletos). */
 export const REG_ERROR_ID = 'reg-save-error';
+// Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): o aviso de saída com o limite do dia.
+export const QUOTA_LEAVE_TEXT = 'Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.';
+/* Aprovado (revisão do bloco B, dados e registos, 2): o limite da hora, ou um limite sem âmbito. O do dia dizia
+   «para amanhã», o que aqui é falso. */
+export const QUOTA_HOUR_LEAVE_TEXT = 'Agora já não dá para guardar. Se saíres, o que escreveste fica no rascunho.';
+/** A frase do aviso de saída para o limite: «para amanhã» só no do dia. */
+export const quotaLeaveText = (quota) => (quota === 'day' ? QUOTA_LEAVE_TEXT : QUOTA_HOUR_LEAVE_TEXT);
 
 export { focusMissingField };
 
@@ -53,10 +61,16 @@ export default function RegistrationShell({
   onBlocked = null,
   // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
   failure = null,
+  /* O limite do dia (429) bateu ao guardar (20.ª crítica, P2): o aviso de saída troca «Guardar e sair», que
+     voltava a falhar, por «Sair e guardar o rascunho». false, ou o âmbito: 'day' | 'hour' | true (a frase muda). */
+  quota = false,
+  /* A trava de depois de gravado (useSavedLock): gravado, o aviso de saída fecha-se sem perder o destino, e
+     nenhum guardar volta a enviar (revisão do bloco A: «Guardar e sair» gravava a dobrar). */
+  savedLock = null,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInput, onBlurCapture } = useBadFieldGuard();
   const blockBadField = () => { const bad = guard(); if (bad) onBlocked?.(); return bad; };
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
@@ -64,12 +78,34 @@ export default function RegistrationShell({
   /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
      se tentar gravar (com um erro já à vista, o X continua a abrir o aviso). */
   const [leaveTry, setLeaveTry] = useState(false);
+  /* A análise ao guardar (pedido do Rui, 2026-12-24): com a análise da Carol, a folha dela é a confirmação, sem o
+     visto de 3 s antes (uma confirmação por gravação). Os parabéns (prova, primeiro registo, recorde) e a ação
+     da corrida por print continuam primeiro, com «Continuar»; a folha vem a seguir. */
+  const semVisto = !!(confirmation?.analysis && !confirmation.first && !confirmation.achievement
+    && confirmation.tone !== 'race' && !confirmation.action);
+  const semVistoFeitoRef = useRef(null);
+  useEffect(() => {
+    if (!semVisto || semVistoFeitoRef.current === confirmation) return;
+    semVistoFeitoRef.current = confirmation;
+    confirmation.done();
+  }, [semVisto, confirmation]);
+  // Um «Guardar e sair» a caminho: um segundo toque antes do primeiro render não envia outra vez.
+  const leavingRef = useRef(false);
+  const travado = () => !!savedLock?.isLocked();
   useEffect(() => {
     if (!leaveTry || isSaving) return;
     const falhou = !!(error?.message || failure);
     if (falhou && exit.showUnsaved) exit.cancelLeave();
-    if (falhou || !exit.showUnsaved) setLeaveTry(false);
+    if (falhou || !exit.showUnsaved) { setLeaveTry(false); leavingRef.current = false; }
   }, [leaveTry, isSaving, error?.message, failure, exit]);
+  /* Gravado: o aviso sai já, com hideUnsaved (o cancelLeave apagava o destino da saída, que a confirmação
+     ainda vai cumprir). Ficava por cima de «Treino registado», com os botões outra vez ativos. */
+  const savedNow = !!savedLock?.saved;
+  useEffect(() => {
+    if (!savedNow) { leavingRef.current = false; return; }
+    if (exit.showUnsaved) exit.hideUnsaved();
+    setLeaveTry(false);
+  }, [savedNow, exit]);
   const errorField = error?.field || null;
   const errorId = error?.fieldErrorId || REG_ERROR_ID;
   const errorMessage = error?.fieldErrorId ? null : error?.message || null;
@@ -98,7 +134,7 @@ export default function RegistrationShell({
     <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInput={onInput} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -137,19 +173,29 @@ export default function RegistrationShell({
       <UnsavedChangesModal
         isOpen={exit.showUnsaved}
         isSaving={isSaving}
-        onSaveAndLeave={onSaveAndLeave ? () => { if (blockBadField()) { exit.cancelLeave(); return; } setLeaveTry(true); onSaveAndLeave(); } : undefined}
+        onSaveAndLeave={onSaveAndLeave ? () => {
+          if (travado() || leavingRef.current) return;
+          if (blockBadField()) { exit.cancelLeave(); return; }
+          leavingRef.current = true;
+          setLeaveTry(true);
+          onSaveAndLeave();
+        } : undefined}
         onDiscardAndLeave={exit.close}
+        onKeepDraftAndLeave={quota ? () => exit.close({ keepDraft: true }) : null}
         onCancel={exit.cancelLeave}
         /* Um campo por corrigir: gravar não ia dar, por isso nem «Guardar e sair» (16.ª crítica, P2); diz-se
            o que há para corrigir, com a frase da barra. */
-        missing={(exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
+        missing={quota ? null : (exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
+        message={quota ? quotaLeaveText(quota) : undefined}
       />
 
-      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
+      {confirmation && !semVisto && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
       <BarErrorContext.Provider value={!!(error?.message || error?.field || failure)}>
       <ActionBar className={actionBarClassName || undefined}>
-        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
+        {/* `data-bar-aside`: um botão da barra que não guarda (o «Usar 50:12» do tempo oficial, 20.ª crítica) não
+            passa pelo travão: é ele que corrige o campo. */}
+        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button:not([data-bar-aside])') && (travado() || blockBadField())) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
             <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} summary={error.summary} quiet={!!errorField} />
@@ -163,6 +209,7 @@ export default function RegistrationShell({
       </BarErrorContext.Provider>
 
       {overlays}
+      <SameRecordQuestion onDismiss={() => { setLeaveTry(false); leavingRef.current = false; if (exit.showUnsaved) exit.cancelLeave(); }} />
     </div>
     </RevealContext.Provider>
     </UnreadableContext.Provider>

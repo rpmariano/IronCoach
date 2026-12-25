@@ -40,10 +40,43 @@ beforeEach(() => {
 afterEach(() => act(() => setDesignV2(false)));
 
 describe('Calendário — Design v2', () => {
+  /* Bloco C da 20.ª: o plano, o registo e «Registar neste dia» ficavam colados (0 px): a margin: 0 das listas v2
+     anulava o space-y. A lista do dia separa-os com gap, que nenhuma margem anula. */
+  it('a lista do dia separa os cartões com gap (e não com space-y)', () => {
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const lista = screen.getByTestId('calendar-day-list');
+    expect(lista).toHaveClass('flex', 'flex-col', 'gap-3');
+    expect(lista.className).not.toMatch(/space-y/);
+  });
+
   it('desligado: o Calendário de sempre', () => {
     renderCalendario();
     expect(screen.queryByTestId('calendar-v2')).toBeNull();
     expect(screen.getByTestId('calendar-filter')).toBeInTheDocument();
+  });
+
+  // 20.ª crítica, bloco C: a 390×844 o detalhe do dia começava tapado pela faixa da Carol.
+  it('tocar num dia leva a lista à vista, só se o título dela está na metade de baixo', () => {
+    vi.useFakeTimers();
+    try {
+      act(() => setDesignV2(true));
+      renderCalendario();
+      const titulo = screen.getByTestId('calendar-list-title').parentElement;
+      const scroll = vi.fn();
+      titulo.scrollIntoView = scroll;
+      let topo = 700;
+      titulo.getBoundingClientRect = () => ({ top: topo, bottom: topo + 20, left: 0, right: 0, height: 20, width: 0 });
+      window.innerHeight = 844;
+      fireEvent.click(screen.getByTestId(`calendar-day-${PROVA.date}`));
+      act(() => { vi.runOnlyPendingTimers(); });
+      expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+      scroll.mockClear();
+      topo = 300;
+      fireEvent.click(screen.getByTestId(`calendar-day-${iso(HOJE)}`));
+      act(() => { vi.runOnlyPendingTimers(); });
+      expect(scroll).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   it('ligado: a grelha plana, hoje marcado, a prova a âmbar e os pontos dos registos', () => {
