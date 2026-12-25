@@ -47,10 +47,12 @@ export function findPromisedContinuation(modelMessages, plan) {
  *  2026-12-24 a parte 1 tinha sido recusada no servidor, a cadeia refez-se sem ela ao voltar ao Coach, e a
  *  Carol ouviu «Aceitei o plano.» sem a primeira semana.
  *
- *  As partes ligam-se pelas mensagens: a que trouxe uma parte promete o início da seguinte, e a app pede-a sem
- *  texto do atleta. A anterior tem de já estar aceite (ou fundida: a proposta apaga-se), porque se aceitam por
- *  ordem; nenhuma das seguintes pode ter sido recusada.
- *  `plans`: os de treino, com created_at; `messages`: as dele e as dela, com created_at e plan_continuation. */
+ *  - De cada semana conta só a proposta mais recente: uma parte refeita não é uma parte perdida.
+ *  - A anterior não pode estar por responder (aceitam-se por ordem), nem ter sido recusada depois de ele a aceitar.
+ *    Aceitou-a se a app pediu a semana que a mensagem dela prometia: há uma proposta dessa semana sem nada escrito
+ *    por ele no meio. O que ele escreva mais tarde não desfaz isso; «Aceitei o plano.» ou «Recusei o plano.» sim.
+ *  - Das seguintes, nenhuma recusada com outra por aceitar depois dela.
+ *  `plans`: os de treino; `messages`: as dele e as dela. Os dois com created_at. */
 export function planChainHasGap(planId, plans, messages) {
   const at = (x) => Date.parse(x?.created_at);
   const day = (d) => String(d || '').slice(0, 10);
@@ -60,28 +62,31 @@ export function planChainHasGap(planId, plans, messages) {
   const plan = all.find((p) => p.id === planId);
   if (!plan) return false;
   const lost = (p) => p.status === 'recusado' && !p.accepted_at;
-  // A mensagem que prometeu esta parte: nada escrito por ele entre as duas.
-  const promiseOf = (p) => {
-    for (let i = msgs.length - 1; i >= 0; i -= 1) {
-      if (at(msgs[i]) >= at(p)) continue;
-      if (msgs[i].role === 'user') return null;
-      if (validCont(msgs[i].plan_continuation)) return day(msgs[i].plan_continuation.from) === day(p.period_start) ? msgs[i] : null;
-    }
-    return null;
-  };
-  // A mensagem do turno que propôs p, e a última proposta do turno de m.
+  const newest = (from) => all.filter((p) => day(p.period_start) === from).at(-1);
+  // A mensagem do turno que propôs p, a última proposta do turno de m, e a semana que m prometeu.
   const replyOf = (p) => msgs.find((m) => m.role !== 'user' && at(m) >= at(p));
   const planOf = (m) => all.filter((p) => replyOf(p) === m).at(-1);
+  const promised = (m) => (validCont(m?.plan_continuation) ? day(m.plan_continuation.from) : null);
+  const wroteBetween = (a, b, re = /./s) => msgs.some((m) => m.role === 'user' && at(m) > at(a) && at(m) < at(b) && re.test(m.content || ' '));
 
-  const promise = promiseOf(plan);
-  const before = promise && planOf(promise);
-  if (before && (lost(before) || before.status === 'proposto')) return true;
+  const start = day(plan.period_start);
+  if (all.some((p) => p.status === 'proposto' && p.period_end && dayAfter(p.period_end) === start && (p.race_id ?? null) === (plan.race_id ?? null))) return true;
+  const promise = msgs.filter((m) => at(m) < at(plan) && promised(m) === start).at(-1);
+  const before = promise && !wroteBetween(promise, plan, /^\s*(?:aceitei|recusei) o plano/i) && planOf(promise);
+  if (before) {
+    const now = newest(day(before.period_start));
+    if (now.status === 'proposto') return true;
+    const asked = all.some((p) => day(p.period_start) === start && at(p) > at(promise) && !wroteBetween(promise, p));
+    if (asked && lost(now)) return true;
+  }
   let last = plan;
+  let missing = false;
   for (let n = 0; n < 15; n += 1) {
-    const reply = replyOf(last);
-    const next = reply && all.filter((p) => at(p) > at(reply) && promiseOf(p) === reply).at(-1);
-    if (!next) return false;
-    if (lost(next)) return true;
+    const from = promised(replyOf(last));
+    const next = from && newest(from);
+    if (!next || at(next) <= at(last)) return false;
+    if (missing && next.status === 'proposto') return true;
+    missing = missing || lost(next);
     last = next;
   }
   return false;

@@ -1376,9 +1376,9 @@ export const useAppStore = create((set, get) => ({
        grava nada, e a proposta fica por rever. Sem conseguir ler, também não se grava. */
     if (!run.started && isTrainingPlan(newPlan)) {
       const [plansRes, messagesRes] = await Promise.all([
-        supabase.from('coach_plans').select('id, status, accepted_at, period_start, created_at, coach_plan_items(kind)')
+        supabase.from('coach_plans').select('id, status, accepted_at, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
           .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
-        supabase.from('coach_messages').select('role, created_at, plan_continuation')
+        supabase.from('coach_messages').select('role, content, created_at, plan_continuation')
           .eq('user_id', userId).order('created_at', { ascending: false }).limit(80),
       ]);
       const chainErr = plansRes.error || messagesRes.error;

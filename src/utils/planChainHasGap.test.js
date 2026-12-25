@@ -7,8 +7,8 @@ function historia(...passos) {
   const plans = []; const messages = [];
   passos.forEach((p, i) => {
     const created_at = new Date(Date.UTC(2026, 11, 24, 20, i)).toISOString();
-    if (p.plano) plans.push({ id: p.plano, status: p.status || 'proposto', accepted_at: p.accepted_at || null, period_start: p.de, created_at });
-    else messages.push({ role: p.dele ? 'user' : 'model', created_at, plan_continuation: p.promete ? { from: p.promete, to: p.promete, part: 2, of: 7, until: '2027-02-06' } : null });
+    if (p.plano) plans.push({ id: p.plano, status: p.status || 'proposto', accepted_at: p.accepted_at || null, period_start: p.de, period_end: p.ate, race_id: 'r1', created_at });
+    else messages.push({ role: p.dele ? 'user' : 'model', content: typeof p.dele === 'string' ? p.dele : 'Texto', created_at, plan_continuation: p.promete ? { from: p.promete, to: p.promete, part: 2, of: 7, until: '2027-02-06' } : null });
   });
   return [plans, messages];
 }
@@ -50,6 +50,34 @@ describe('planChainHasGap', () => {
   it('um plano novo que ele pediu, a começar no dia que uma cadeia antiga prometia: não é parte dela', () => {
     const h = historia(dele, p('p1', S1, recusado), dela(S2), dele, dela(), dele, p('novo', S2), dela());
     expect(planChainHasGap('novo', ...h)).toBe(false);
+  });
+
+  it('a parte 1 aceite, saiu, escreveu, aceitou-a outra vez: a parte 2 antiga recusada não é uma semana perdida', () => {
+    const h = historia(dele, p('p1', S1), dela(S2), p('p2', S2, recusado), dela(), dele, dela(), p('p2b', S2), dela());
+    expect(planChainHasGap('p1', ...h)).toBe(false);
+    expect(planChainHasGap('p2b', ...h)).toBe(true);
+    expect(planChainHasGap('p2b', h[0].filter((x) => x.id !== 'p1'), h[1])).toBe(false);
+  });
+
+  it('escrever a meio não esconde a semana que ele aceitou e o servidor de antes recusou', () => {
+    const h = historia(dele, p('p1', S1, recusado), dela(S2), p('p2', S2, recusado), dela(), dele, p('p2b', S2), dela());
+    expect(planChainHasGap('p2b', ...h)).toBe(true);
+    // Com a semana 1 refeita e ainda por aceitar, aceita-se essa primeiro.
+    const refeita = historia(dele, p('p1', S1, recusado), dela(S2), p('p2', S2, recusado), dela(), dele, p('p1b', S1), dela(S2), p('p2b', S2), dela());
+    expect(planChainHasGap('p1b', ...refeita)).toBe(false);
+    expect(planChainHasGap('p2b', ...refeita)).toBe(true);
+  });
+
+  it.each(['Aceitei o plano.', 'Recusei o plano.'])('depois de «%s», a cadeia antiga acabou: a semana 2 pedida de novo aceita-se', (fim) => {
+    const h = historia(dele, p('p1', S1, recusado), dela(S2), p('p2', S2, recusado), dela(), { dele: fim }, dela(), dele, p('novo', S2), dela());
+    expect(planChainHasGap('novo', ...h)).toBe(false);
+  });
+
+  it('a semana anterior da mesma prova por responder aceita-se primeiro, também sem promessa', () => {
+    const h = historia(dele, p('p1', S1, { ate: '2026-12-31' }), dela(), dele, p('p2', S2, { ate: '2027-01-07' }), dela());
+    expect(planChainHasGap('p1', ...h)).toBe(false);
+    expect(planChainHasGap('p2', ...h)).toBe(true);
+    expect(planChainHasGap('p2', h[0].map((x) => (x.id === 'p1' ? { ...x, race_id: 'r2' } : x)), h[1])).toBe(false);
   });
 
   it('um bloco que já esteve aceite e foi substituído não é uma semana perdida', () => {
