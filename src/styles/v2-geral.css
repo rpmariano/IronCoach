@@ -55,8 +55,9 @@ button.v2-geral-ready-head:focus-visible { outline: 2px solid var(--v2-focus); o
 .v2-geral-insight { padding: 14px 16px; }
 .v2-geral-insight-t { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--v2-ink); }
 .v2-geral-insight-t > span { display: flex; flex: none; }
-/* O título longo corta com reticências (20.ª crítica, P1 6): saía 422 px, cortado a meio de uma palavra. */
-.v2-geral-insight-t > span:last-child { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* O título longo não sai da largura (20.ª crítica, P1 6: saía 422 px). Aberto também passa a duas linhas em vez de se
+   cortar com reticências a 320 px, como o recolhido (Geral, curtos, 3). */
+.v2-geral-insight-t > span:last-child { display: block; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .v2-geral-insight .v2-say { margin-top: 10px; }
 /* O aviso recolhido: o título é o botão que o abre (alvo de 44 px, sublinhado como as ações). */
 /* O título recolhido passa a duas linhas em vez de se cortar a 320 px (bloco C, revisão, 8); o alvo continua com 44 px. */
