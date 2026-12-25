@@ -9,6 +9,8 @@ import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -276,12 +278,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('meal', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...extras });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...(analysis ? { analysis: true, label } : {}), ...extras });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');

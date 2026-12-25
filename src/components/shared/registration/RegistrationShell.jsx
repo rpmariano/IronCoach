@@ -78,6 +78,17 @@ export default function RegistrationShell({
   /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
      se tentar gravar (com um erro já à vista, o X continua a abrir o aviso). */
   const [leaveTry, setLeaveTry] = useState(false);
+  /* A análise ao guardar (pedido do Rui, 2026-12-24): com a análise da Carol, a folha dela é a confirmação, sem o
+     visto de 3 s antes (uma confirmação por gravação). Os parabéns (prova, primeiro registo, recorde) e a ação
+     da corrida por print continuam primeiro, com «Continuar»; a folha vem a seguir. */
+  const semVisto = !!(confirmation?.analysis && !confirmation.first && !confirmation.achievement
+    && confirmation.tone !== 'race' && !confirmation.action);
+  const semVistoFeitoRef = useRef(null);
+  useEffect(() => {
+    if (!semVisto || semVistoFeitoRef.current === confirmation) return;
+    semVistoFeitoRef.current = confirmation;
+    confirmation.done();
+  }, [semVisto, confirmation]);
   // Um «Guardar e sair» a caminho: um segundo toque antes do primeiro render não envia outra vez.
   const leavingRef = useRef(false);
   const travado = () => !!savedLock?.isLocked();
@@ -178,7 +189,7 @@ export default function RegistrationShell({
         message={quota ? quotaLeaveText(quota) : undefined}
       />
 
-      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
+      {confirmation && !semVisto && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
       <BarErrorContext.Provider value={!!(error?.message || error?.field || failure)}>
       <ActionBar className={actionBarClassName || undefined}>

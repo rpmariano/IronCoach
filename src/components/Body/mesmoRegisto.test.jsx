@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi, onTestFinished } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import BodyRegistration from './BodyRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
@@ -135,5 +136,52 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» na avaliação', () =>
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('79');
     expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
+  });
+});
+
+/* A análise ao guardar (pedido do Rui, 2026-12-24), na avaliação: o ai_summary. Hora 00:01, para não ser
+   uma hora futura a qualquer hora do dia. */
+describe('avaliação: a análise ao guardar', () => {
+  let ToastProvider;
+  const montar = (props = {}) => render(<ToastProvider><BodyRegistration onClose={vi.fn()} {...props} /></ToastProvider>);
+  const ANTIGA = { id: 'a9', date: '2026-12-01', assessment_time: '07:00:00', weight_kg: 80, ai_summary: 'A análise antiga.' };
+  beforeEach(async () => {
+    ({ ToastProvider } = await import('../shared/ToastProvider'));
+    localStorage.clear();
+    act(() => setDesignV2(true));
+    mocks.invoke.mockReset();
+    mocks.updateAssessment.mockReset().mockResolvedValue({ error: null });
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [ANTIGA], activeTab: 'corpo', navGuard: null, newlyCreatedRecord: null, openCreationMode: 'assessment', loadInitialData: vi.fn().mockResolvedValue() });
+  });
+  afterEach(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, openCreationMode: null, bodyAssessments: [] }); });
+
+  it('com análise: sem o visto, a folha leva o ai_summary e «Avaliação registada»', async () => {
+    mocks.invoke.mockResolvedValue(gravado('a2', { ai_summary: 'Estás com 79 kg.' }));
+    montar();
+    abrirFormulario();
+    setHora('00:01');
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '79' } });
+    fireEvent.click(guardar());
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'body', analysis: true, label: 'Avaliação registada', record: { ai_summary: 'Estás com 79 kg.' } });
+  });
+
+  it('a editar com nova análise (o peso mudou): a folha leva «Avaliação reanalisada pela Carol»', async () => {
+    mocks.invoke.mockResolvedValue({ data: { assessment: { ...ANTIGA, weight_kg: 78, ai_summary: 'A análise nova.' } }, error: null });
+    montar({ assessmentIdToEdit: 'a9' });
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ analysis: true, label: 'Avaliação reanalisada pela Carol', record: { ai_summary: 'A análise nova.' } }));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+  });
+
+  it('a editar sem a Carol (só a hora): a confirmação de hoje, sem folha', async () => {
+    montar({ assessmentIdToEdit: 'a9' });
+    setHora('06:30');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
   });
 });

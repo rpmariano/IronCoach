@@ -1344,6 +1344,22 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     });
   });
 
+  /* A análise ao guardar (regra 2): a corrida da prova acaba no hub; a folha da análise abre lá, como no Calendário. */
+  it('com a folha da análise por mostrar, o hub abre-a por cima', async () => {
+    const { setDesignV2 } = await import('../../utils/designV2');
+    act(() => setDesignV2(true));
+    try {
+      useAppStore.setState({ newlyCreatedRecord: { type: 'run', record: { id: 'run-race-1', date: '2026-01-01', distance_km: 21.1, duration_seconds: 6822, details: {}, coach_notes: 'Uma prova bem gerida.' }, analysis: true, label: 'Corrida registada' } });
+      renderAgenda();
+      expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument();
+      const folha = await screen.findByRole('dialog', { name: 'Corrida registada' });
+      expect(within(folha).getByTestId('created-record-analysis')).toHaveTextContent('Uma prova bem gerida.');
+    } finally {
+      act(() => setDesignV2(false));
+      useAppStore.setState({ newlyCreatedRecord: null });
+    }
+  });
+
   it('prova gravada: cabeçalho "Voltar" + "Hub da prova", sem "Editar Prova" nem o X', () => {
     renderAgenda();
     expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument();

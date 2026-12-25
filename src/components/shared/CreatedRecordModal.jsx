@@ -10,8 +10,10 @@ import CarolInterventionActions from './CarolInterventionActions';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useToast } from './ToastProvider';
-import { CheckCircle2, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Trash2 } from 'lucide-react';
 import { useDesignV2 } from '../../utils/designV2';
+import CarolLineV2 from './CarolLineV2';
+import { savedAnalysisText, withoutAnalysis } from '../../utils/savedAnalysis';
 
 import RunCard from '../Run/RunCard';
 import GymSessionCard from '../Gym/GymSessionCard';
@@ -50,6 +52,15 @@ function hasSomethingToAsk(nr) {
   return Boolean(record.intervention_needed || record.coach_intervention_status === 'needed');
 }
 
+/* A análise ao guardar (pedido do Rui, 2026-12-24): o registo chega com `analysis` (o registo decidiu que há
+   análise da Carol para mostrar) e o `label` de sempre («Treino registado»…). A folha é então a confirmação:
+   o visto verde e o título, a análise inteira, o cartão fechado com «Ver tudo» sem a repetir, o que já se
+   mostrava (perguntas, despensa, respostas por aplicar, intervenção), e «Fechar». Não fecha sozinha. */
+function analysisOf(nr) {
+  if (!nr?.analysis || !nr.record) return '';
+  return savedAnalysisText(nr.type, nr.record);
+}
+
 export default function CreatedRecordModal() {
   const {
     newlyCreatedRecord,
@@ -74,7 +85,8 @@ export default function CreatedRecordModal() {
   // a Carol" deste modal (2026-10-05): uma intervenção no perfil pode ser de
   // outro registo ou da carga semanal, e aqui só aparece a que é deste
   // registo — a outra vive no aviso da Carol, com a sua confirmação.
-  const quiet = v2 && newlyCreatedRecord?.record && !hasSomethingToAsk(newlyCreatedRecord);
+  const analysisText = v2 ? analysisOf(newlyCreatedRecord) : '';
+  const quiet = v2 && newlyCreatedRecord?.record && !analysisText && !hasSomethingToAsk(newlyCreatedRecord);
   useEffect(() => {
     setQuestionsLater(false);
     if (!newlyCreatedRecord?.record) return;
@@ -109,9 +121,18 @@ export default function CreatedRecordModal() {
     [recordId],
   );
 
+  /* Regra 8: com a folha aberta, o registo conta como gravado: se o Android matar a app, nada reabre o registo. */
+  const sheetOpen = !!(newlyCreatedRecord && analysisText);
+  useEffect(() => {
+    if (!sheetOpen) return undefined;
+    useAppStore.getState().setRecordSaved?.(true);
+    return () => { useAppStore.getState().setRecordSaved?.(false); };
+  }, [sheetOpen]);
+
   if (!newlyCreatedRecord || quiet) return null;
 
   const { type, record } = newlyCreatedRecord;
+  const cardRecord = analysisText ? withoutAnalysis(record) : record;
   const unappliedIds = new Set(newlyCreatedRecord.unappliedQuestionIds || []);
   const unappliedOpen = type === 'meal' ? openCarolQuestions(record).filter((q) => unappliedIds.has(q.id)).length : 0;
   // O motivo do pedido ao chat: o da análise deste registo; o do perfil só
@@ -132,9 +153,16 @@ export default function CreatedRecordModal() {
   };
 
   return (
-    <PremiumModal isOpen={true} onClose={handleClose} title={v2 ? 'Sobre este registo' : 'Registo guardado'}>
+    <PremiumModal
+      isOpen={true}
+      onClose={handleClose}
+      title={analysisText
+        ? <span className="v2-crm-title" data-testid="created-record-analysis-title"><Check size={22} strokeWidth={3} aria-hidden="true" />{newlyCreatedRecord.label}</span>
+        : (v2 ? 'Sobre este registo' : 'Registo guardado')}
+    >
       <div className="space-y-5 px-1 pb-6 pt-2">
-        
+        {analysisText && <CarolLineV2 text={analysisText} id={`created-record-carol-${record?.id || type}`} pinned testId="created-record-analysis" />}
+
         {v2 ? null : (
         <div className="flex items-center gap-3 text-[var(--green)] bg-[var(--green)]/10 px-4 py-3 rounded-2xl">
           <CheckCircle2 size={24} className="shrink-0" />
@@ -183,11 +211,12 @@ export default function CreatedRecordModal() {
           />
         )}
 
-        <div className="pointer-events-none origin-top">
-          {type === 'run' && <RunCard run={record} defaultExpanded={true} hideActions />}
-          {type === 'gym' && <GymSessionCard session={record} defaultExpanded={true} hideActions />}
-          {type === 'meal' && <MealCard meal={record} defaultExpanded={true} hideActions />}
-          {type === 'body' && <BodyAssessmentCard assessment={record} defaultExpanded={true} hideActions />}
+        {/* Com a análise em cima, o cartão vem fechado, com «Ver tudo» a funcionar, e sem a repetir. */}
+        <div className={analysisText ? 'origin-top' : 'pointer-events-none origin-top'}>
+          {type === 'run' && <RunCard run={cardRecord} defaultExpanded={!analysisText} hideActions />}
+          {type === 'gym' && <GymSessionCard session={cardRecord} defaultExpanded={!analysisText} hideActions />}
+          {type === 'meal' && <MealCard meal={cardRecord} defaultExpanded={!analysisText} hideActions />}
+          {type === 'body' && <BodyAssessmentCard assessment={cardRecord} defaultExpanded={!analysisText} hideActions />}
         </div>
 
         {/* A intervenção da Carol, só quando é DESTE registo (2026-10-05):
@@ -204,10 +233,12 @@ export default function CreatedRecordModal() {
             (Decide o #55 de 2026-10-05, convenção dos botões: aí saiu o
             "Fechar" por haver dois caminhos; agora os botões do rodapé são
             "Fechar" e "Eliminar", cada um com o seu peso.) */}
-        {type === 'meal' && <SaveAsMealButton meal={record} />}
+        {/* Regra 6: no v2, «Guardar como refeição» e «Eliminar» discretos por baixo de «Fechar». */}
+        {type === 'meal' && !v2 && <SaveAsMealButton meal={record} />}
         {v2 ? (
           <div className="pt-1">
             <button type="button" onClick={handleClose} className="v2-btn" data-testid="created-record-close">Fechar</button>
+            {type === 'meal' && <SaveAsMealButton meal={record} quiet />}
             <button type="button" onClick={() => setShowDeleteConfirm(true)} className="v2-link v2-crm-delete">Eliminar</button>
           </div>
         ) : (

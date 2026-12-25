@@ -226,6 +226,8 @@ html.design-v2 [data-testid="bottom-nav"] > button[aria-expanded] {
 html.design-v2 [data-testid="bottom-nav"] > button.fab-open { background: var(--v2-rule) !important; color: var(--v2-ink) !important; }
 
 /* O CreatedRecordModal no v2 (montado em vários ecrãs, por isso aqui). Só existe com o v2 ligado. */
+.v2-crm-title { display: inline-flex; align-items: center; gap: 10px; }
+.v2-crm-title svg { flex: none; color: var(--ok); }
 .v2-crm-ok { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px var(--v2-font); color: var(--ok); }
 .v2-crm-note { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-carol); font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 .v2-crm-delete { color: var(--danger) !important; }

@@ -22,7 +22,8 @@ export default function SaveAsMealButton(props) {
   return on ? <SaveAsMealButtonInner {...props} /> : null;
 }
 
-function SaveAsMealButtonInner({ meal }) {
+/* `quiet`: um link discreto do v2 (a folha do registo, por baixo de «Fechar»: bug #78, regra 6 da análise). */
+function SaveAsMealButtonInner({ meal, quiet = false }) {
   const [open, setOpen] = useState(false);
   const { mealTemplates, pantryLoaded, loadPantry } = useAppStore();
   useEffect(() => { if (!pantryLoaded) loadPantry?.(); }, [pantryLoaded, loadPantry]);
@@ -39,6 +40,9 @@ function SaveAsMealButtonInner({ meal }) {
   }
   return (
     <>
+      {quiet ? (
+        <button type="button" className="v2-link" onClick={() => setOpen(true)}>Guardar como refeição</button>
+      ) : (
       <Button
         variant="module"
         moduleColor="var(--nutrition)"
@@ -48,6 +52,7 @@ function SaveAsMealButtonInner({ meal }) {
       >
         Guardar como refeição
       </Button>
+      )}
       {open && (
         <MealTemplateSheet
           initial={{

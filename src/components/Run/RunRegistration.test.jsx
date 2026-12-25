@@ -13,6 +13,7 @@ import { draftMediaStore } from '../../utils/draftMediaPersistence';
 import { fmtDayShort } from '../../utils/body';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 /* O aviso das métricas em falta, e a confirmação a seguir a ele. Com a máquina carregada (a suite
    completa) demoram mais de 1 s: a espera curta dava-os por ausentes, o teste seguia sem os fechar e
@@ -2265,6 +2266,42 @@ describe('RunRegistration — modo prova', () => {
     expect(confirmacao).toHaveAttribute('data-tone', 'race');
     // ...e, agora que o tempo oficial fica mesmo na corrida, com o tempo.
     expect(screen.getByText('Meia de Lisboa concluída · 1:53:42')).toBeInTheDocument();
+  });
+
+  /* A análise ao guardar (regras 2 e 4): na prova, os parabéns primeiro, com «Continuar»; a seguir, a folha da
+     análise abre no hub da prova (editingRaceId), com o título do registo. Sem análise, só os parabéns. */
+  it('v2, com análise: os parabéns primeiro; «Continuar» leva ao hub com a folha da análise', async () => {
+    act(() => setDesignV2(true));
+    onTestFinished(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, editingRaceId: null }); });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-race-1', coach_notes: 'Uma prova bem gerida.' } }, error: null });
+    entrarPeloPrefill();
+    useAppStore.setState({ newlyCreatedRecord: null, navGuard: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual')); // no v2, o manual abre por «Preencher à mão»
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    const confirmacao = await screen.findByTestId('record-confirmation', {}, { timeout: 4000 });
+    expect(confirmacao).toHaveAttribute('data-tone', 'race');
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'Uma prova bem gerida.' } });
+  });
+
+  it('v2, sem análise: só os parabéns, e o hub sem folha', async () => {
+    act(() => setDesignV2(true));
+    onTestFinished(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, editingRaceId: null }); });
+    entrarPeloPrefill();
+    useAppStore.setState({ newlyCreatedRecord: null, navGuard: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual')); // no v2, o manual abre por «Preencher à mão»
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation', {}, { timeout: 4000 })).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
   });
 
   /* specs/plano-de-prova.md, "O plano tem de saber da prova": o dia da prova

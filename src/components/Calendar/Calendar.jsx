@@ -134,7 +134,8 @@ export default function Calendar({ header = null }) {
       t = setTimeout(() => {
         const card = document.querySelector(`[data-record-key="${savedKey}"]`)?.firstElementChild;
         if (!card) { setSavedKey(null); return; }
-        if (document.querySelector('[role="dialog"]')) { if (vezes > 0) tentar(vezes - 1); else setSavedKey(null); return; }
+        /* A folha da análise ao guardar não fecha sozinha: enquanto está aberta, espera-se por ela sem limite. */
+        if (document.querySelector('[role="dialog"]')) { if (vezes > 0 || useAppStore.getState().newlyCreatedRecord) tentar(Math.max(vezes - 1, 0)); else setSavedKey(null); return; }
         setSavedKey(null);
         card.scrollIntoView?.({ block: 'center', behavior: 'instant' });
         if (document.activeElement?.matches?.('input, select, textarea')) return;

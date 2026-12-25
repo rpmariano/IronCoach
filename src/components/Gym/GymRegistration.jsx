@@ -3,6 +3,8 @@ import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
 import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -250,12 +252,15 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       const uid = st.session?.user?.id || st.profile?.id;
       if (!(await isFirstInHistory('gym', uid, createdRecord?.id))) first = null;
     }
-    setConfirmation({ label, first, done: () => {
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('gym', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'gym', record: createdRecord });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'gym', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');

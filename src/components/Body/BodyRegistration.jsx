@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -302,12 +304,15 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       || bodyGoalMoment(createdRecord, st.bodyAssessments, st.profile));
     // Gravado: o rascunho apaga-se JÁ (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('body', createdRecord, { editing: isEditing, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !isEditing) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord });
+        if (createdRecord && (!isEditing || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(date);
         useAppStore.getState().setActiveTab('calendario');

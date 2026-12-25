@@ -50,6 +50,7 @@ import { getRecommendedPrepWeeks, computeEffectivePrepStartDate } from '../../ut
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
 import { useCarouselHaptics } from '../../utils/haptics';
 import RecordConfirmation from '../shared/RecordConfirmation';
+import CreatedRecordModal from '../shared/CreatedRecordModal';
 import DurationInput from '../shared/DurationInput';
 import { todayISO } from '../../lib/utils';
 import { BAD_NUMBER_TEXT, FieldInput, FieldSelect, FieldTextarea, focusMissingField } from '../shared/registration/Field';
@@ -1422,6 +1423,8 @@ function RunAgenda({ onClose, onRestart = null }) {
     >
       {leaveModal}
       {confirmation && <RecordConfirmation label={confirmation.label} onDone={confirmation.done} />}
+      {/* A folha da análise ao guardar (regra 2): a corrida da prova acaba aqui, no hub, como no Calendário. */}
+      {isHubScreen && <CreatedRecordModal />}
       <RaceRemoveDialog
         isOpen={showDeleteConfirm && !!editingRace}
         race={editingRace}

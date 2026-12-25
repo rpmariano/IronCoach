@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
 import { todayISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
@@ -2055,5 +2056,36 @@ describe('GymRegistration — o print trocado', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(nomes()).toEqual(['Remada']);
     expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('9');
+  });
+});
+
+/* A análise ao guardar, numa edição (regra 3): com nova análise da Carol, a folha mostra-a; uma edição que não
+   passa pela Carol fica com a confirmação de hoje. */
+describe('GymRegistration — a análise ao guardar, a editar', () => {
+  const SESS = { id: 'sess-a', date: '2026-01-05', kind: 'forca', name: 'Pernas', categories: ['Pernas'], notes: 'nota', duration_seconds: 3000, coach_notes: 'A análise antiga.', workout_session_sets: [] };
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => setDesignV2(true));
+    mocks.invoke.mockReset().mockResolvedValue({ data: { session: { ...SESS, notes: 'nota nova', coach_notes: 'A análise nova.' }, sets: [] }, error: null });
+    mocks.updateSession.mockReset().mockResolvedValue({ error: null });
+    useAppStore.setState({ profile: PROFILE, gymSessions: [SESS], loadInitialData: vi.fn().mockResolvedValue(), newlyCreatedRecord: null, activeTab: 'ginasio', navGuard: null });
+  });
+  afterEach(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null }); });
+
+  it('com nova análise (mudaram as observações): sem o visto, a folha leva a análise nova e «Treino reanalisado pela Carol»', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('nota'), { target: { value: 'nota nova' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ analysis: true, label: 'Treino reanalisado pela Carol', record: { coach_notes: 'A análise nova.' } }));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+  });
+
+  it('sem passar pela Carol (só o nome): a confirmação de hoje, sem folha', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('Pernas'), { target: { value: 'Pernas A' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
   });
 });

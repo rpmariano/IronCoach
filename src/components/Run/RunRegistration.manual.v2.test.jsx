@@ -849,3 +849,35 @@ describe('O registo à mão · «Guardar e sair» grava uma vez só', () => {
     expect(gravacoes()).toBe(1);
   });
 });
+
+/* A análise ao guardar (pedido do Rui, 2026-12-24), na corrida: a folha leva a análise ao Calendário. Com «Juntar
+   mais dados» a confirmação ainda vem primeiro, com «Continuar»; a folha a seguir. */
+describe('O registo à mão · a análise ao guardar', () => {
+  beforeEach(() => { act(() => setDesignV2(true)); useAppStore.setState({ newlyCreatedRecord: null, activeTab: 'corrida', navGuard: null, openCreationMode: 'run' }); });
+  afterEach(() => useAppStore.setState({ newlyCreatedRecord: null, openCreationMode: null }));
+  const gravada = (extra) => ({
+    id: 'run-a', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [], ...extra,
+  });
+  const guardar = (run) => {
+    mocks.invoke.mockResolvedValueOnce({ data: { run }, error: null });
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+  };
+
+  it('com análise: depois de «Continuar», a folha leva a análise e «Corrida registada» ao Calendário', async () => {
+    guardar(gravada({ coach_notes: 'No ritmo certo.' }));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' } });
+  });
+
+  it('sem análise: a folha não leva análise', async () => {
+    guardar(gravada({ coach_notes: null }));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState().newlyCreatedRecord?.analysis).toBeUndefined();
+  });
+});

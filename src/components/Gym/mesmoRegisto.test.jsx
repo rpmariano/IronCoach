@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
 import { todayISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
@@ -325,5 +326,66 @@ describe('ginásio: «Guardar e sair» grava uma vez só', () => {
     await dispensarConfirmacao({ timeout: 3000 });
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
     expect(gravacoes()).toBe(1);
+  });
+});
+
+/* A análise ao guardar (pedido do Rui, 2026-12-24): com a análise da Carol, a folha dela é a confirmação (sem o
+   visto de 3 s) e abre no Calendário; sem análise, ou a caminho de outro separador, a confirmação de hoje. */
+describe('ginásio: a análise ao guardar', () => {
+  const comAnalise = (session) => ({ data: { session: { id: 's1', date: '2026-12-24', ...session }, sets: [{ id: 2 }] }, error: null });
+  const preencher = () => {
+    __montar();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => setDesignV2(true));
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, gymSessions: [], exerciseLocker: [], planItemPrefill: null, activeTab: 'ginasio', navGuard: null, newlyCreatedRecord: null, openCreationMode: 'workout' });
+  });
+  afterEach(() => { act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, openCreationMode: null }); });
+
+  it('com análise: sem o visto, e a folha leva a análise e o título de sempre ao Calendário', async () => {
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: 'Boa série na prensa.' }));
+    preencher();
+    await __clicarGuardar();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'gym', analysis: true, label: 'Treino registado', record: { id: 's1', coach_notes: 'Boa série na prensa.' } });
+  });
+
+  it('sem análise (falhou): a confirmação de hoje, e a folha não leva análise', async () => {
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: null }));
+    preencher();
+    await __clicarGuardar();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState().newlyCreatedRecord?.analysis).toBeUndefined();
+  });
+
+  it('«Guardar e sair» a caminho de outro separador: respeita o destino, com a confirmação de hoje e sem a folha', async () => {
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: 'Boa série na prensa.' }));
+    preencher();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    gravarAssimSeHouver();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+  });
+
+  it('«É o mesmo registo?» → «Corrigir esse»: a análise mostrada é a do registo que ficou gravado', async () => {
+    const { antes } = await __reabrirComTentativaGravada();
+    mocks.invoke.mockResolvedValueOnce({ ...__replayed, data: { ...__replayed.data, session: { ...__replayed.data.session, coach_notes: 'A análise antiga.' } } })
+      .mockResolvedValueOnce(comAnalise({ coach_notes: 'A análise do corrigido.' }));
+    await __clicarGuardar();
+    fireEvent.click(within(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).getByRole('button', { name: 'Corrigir esse' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(antes + 2));
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord?.record?.coach_notes).toBe('A análise do corrigido.'));
+    expect(useAppStore.getState().newlyCreatedRecord.analysis).toBe(true);
   });
 });

@@ -4,10 +4,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import MealRegistration from './MealRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
+import { setDesignV2 } from '../../utils/designV2';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+// `momento.v`: o primeiro registo, para os parabéns antes da folha da análise (no fim deste ficheiro).
+const momento = vi.hoisted(() => ({ v: null }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => momento.v }));
 
 // analyze-meal é a única coisa que estes testes exercitam de facto —
 // "Adicionar alimento" no manual é puramente local (sem chamadas ao
@@ -145,5 +148,51 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» (refeição)', () => {
     expect(screen.queryByTestId('analysis-failure')).toBeNull();
     expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/)).toHaveValue('sopa de legumes e pão');
     expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
+  });
+});
+
+/* A análise ao guardar (pedido do Rui, 2026-12-24), na refeição: sem o visto, a folha leva a análise ao
+   Calendário; o primeiro registo mostra os parabéns primeiro, com «Continuar», e a folha a seguir (regra 4). */
+describe('refeição: a análise ao guardar', () => {
+  const comAnalise = (meal) => ({ data: { meal: { id: 'm1', date: '2026-12-24', meal_items: [], ...meal } }, error: null });
+  const preencher = () => {
+    __montar();
+    fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: '2 ovos mexidos e um café' } });
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => setDesignV2(true));
+    mocks.invoke.mockReset();
+    momento.v = null;
+    useAppStore.setState({ profile: PROFILE, meals: [], activeTab: 'nutricao', navGuard: null, newlyCreatedRecord: null, openCreationMode: 'meal' });
+  });
+  afterEach(() => { momento.v = null; act(() => setDesignV2(false)); useAppStore.setState({ newlyCreatedRecord: null, openCreationMode: null }); });
+
+  it('com análise: sem o visto, a folha leva a análise e «Refeição registada»', async () => {
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: 'Bom pequeno-almoço.' }));
+    preencher();
+    await __clicarGuardar();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'meal', analysis: true, label: 'Refeição registada' });
+  });
+
+  it('o primeiro registo: os parabéns primeiro, com «Continuar»; a folha da análise só a seguir', async () => {
+    momento.v = { title: 'A primeira refeição.', sub: 'Já sei por onde começar.' };
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: 'Bom pequeno-almoço.' }));
+    preencher();
+    await __clicarGuardar();
+    const continuar = await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(screen.getByText('A primeira refeição.')).toBeInTheDocument();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+    fireEvent.click(continuar);
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ analysis: true, label: 'Refeição registada' }));
+  });
+
+  it('sem análise: a confirmação de hoje', async () => {
+    mocks.invoke.mockResolvedValue(comAnalise({ coach_notes: null }));
+    preencher();
+    await __clicarGuardar();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
   });
 });

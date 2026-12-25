@@ -4,6 +4,7 @@ import { focusAfterRemove, focusFirstField, focusUseful } from '../../utils/usef
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
+import { opensSavedAnalysis } from '../../utils/savedAnalysis';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -599,6 +600,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [memoriesFailed, setMemoriesFailed] = useState(false);
   const [savingMemories, setSavingMemories] = useState(false);
   const savedRaceRunRef = useRef(null);
+  const savedRaceLabelRef = useRef(null); // o rótulo do registo da prova, para o título da folha da análise
 
   // Photos
   const [runPhotos, setRunPhotos] = useState([]); // [{ base64?, dataUrl, url?, path? }] — path só nos já guardados
@@ -905,12 +907,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const offerMore = missing.length > 0 && !offeredMoreRef.current && !hadPendingNav && createdRecord?.id && runKind === 'treino';
     if (offerMore) offeredMoreRef.current = true;
     const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
-    setConfirmation({ label, first, action, done: () => {
+    /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
+       visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
+    const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('run', createdRecord, { editing: !!runIdToEdit, reanalyzed: /reanalisad/.test(label) });
+    setConfirmation({ label, first, analysis, action, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord && !runIdToEdit) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord });
+        if (createdRecord && (!runIdToEdit || analysis)) {
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(runDate);
         useAppStore.getState().setActiveTab('calendario');
@@ -2098,6 +2103,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
+    /* A análise ao guardar: na prova, os parabéns primeiro, com «Continuar», e a folha da análise a seguir, no
+       ecrã da prova (regras 2 e 4). O título da folha é o do registo («Corrida registada»). */
+    const raceRun = savedRaceRunRef.current;
+    const raceLabel = savedRaceLabelRef.current || `${NomeReg} registada`;
+    const analysis = !hadPendingNav && v2 && opensSavedAnalysis('run', raceRun, { editing: !!runIdToEdit, reanalyzed: /reanalisad/.test(raceLabel) });
     // Design v2: a confirmação diz também o que acontece a seguir.
     setConfirmation({
       label: `${raceEvent?.name || 'Prova'} concluída${finalSeconds ? ` · ${formatDuration(finalSeconds)}` : ''}${v2 ? `. ${RACE_NEXT_STEP_V2}` : ''}`,
@@ -2108,6 +2118,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         if (!hadPendingNav) {
           setNavGuard(null);
           useAppStore.getState().setEditingRaceId(raceId);
+          if (analysis) useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: raceRun, analysis: true, label: raceLabel });
         }
       },
     });
@@ -2171,6 +2182,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       return;
     }
     savedRaceRunRef.current = run;
+    savedRaceLabelRef.current = label;
     try {
       await persistRaceLinkAndMemories();
     } catch (err) {
