@@ -210,10 +210,13 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
   };
   const PLAN2 = { id: 'p2', status: 'proposto', race_id: 'race-meia', period_start: '2026-11-02', period_end: '2026-11-08', summary: 'Semana 2' };
   const ITENS2 = Array.from({ length: 7 }, (_, n) => ({ id: 'j' + n, plan_id: 'p2', kind: 'corrida', planned_date: '2026-11-0' + (2 + n) }));
+  let sairDaCarol = null;
   const tocarDurante = async (n = 1) => {
     const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true } /* sem mensagem à Carol: nada fica para o teste seguinte */);
     useAppStore.setState({ answerPlan });
-    render(<ToastProvider><Coach /></ToastProvider>);
+    const r = render(<ToastProvider><Coach /></ToastProvider>);
+    // Sair da Carol: o Coach desmonta, os avisos ficam.
+    sairDaCarol = () => act(async () => { r.rerender(<ToastProvider><div /></ToastProvider>); });
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Proposta de plano por rever [(]${n}[)]`) })); });
     const aceitar = await screen.findByRole('button', { name: 'Aceitar plano' });
     // Livre à partida, com a procura a correr.
@@ -264,29 +267,44 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     expect(screen.queryByRole('button', { name: 'Recusar plano' })).toBeNull();
   });
 
-  /* Revisão de bc039036, 3: fechar a folha com um toque à espera não acaba a procura; vai até ao prazo. Uma só parte:
-     responde. Mais partes: não responde, e a folha volta a abrir na 1.ª parte. */
-  it('fechar a folha a meio da procura: a procura vai até ao prazo, e com uma parte a decisão segue', async () => {
-    procuraPendente();
-    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const answerPlan = await tocarDurante();
-    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
-    await espera(1500);
-    expect(answerPlan).not.toHaveBeenCalled();
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 3000 });
-    aviso.mockRestore();
-  }, 15000);
-  it('fechar a folha a meio da procura que acha duas partes: não responde, e a folha volta a abrir na 1.ª', async () => {
-    const f = procuraPendente();
-    useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2] });
-    const answerPlan = await tocarDurante(2);
+  /* Revisão de e0525e9c, 2 (substitui a de bc039036, 3): fechar a folha ou sair da Carol com um toque à espera não
+     acaba a procura; vai até ao prazo. Só responde se ela souber que é uma só parte. Com mais partes, sem resposta da
+     rede ou com erro, não responde nem escreve nada, a folha não reabre e, sendo aceitar, sai o aviso. */
+  const AMEIO = 'O plano ficou a meio. Aceita outra vez para o acabar.';
+  const fechar = async () => {
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
-    expect(await screen.findByRole('button', { name: 'Recusar todas as partes' })).toBeInTheDocument();
-    expect(screen.getByText(/Parte 1 de/)).toBeInTheDocument();
-    expect(answerPlan).not.toHaveBeenCalled();
+  };
+  it.each([
+    ['fechar a folha', 'folha'],
+    ['sair da Carol', 'sair'],
+  ])('%s a meio da procura que acha uma só parte: a decisão segue', async (_n, como) => {
+    const f = procuraPendente();
+    const answerPlan = await tocarDurante();
+    if (como === 'folha') await fechar(); else await sairDaCarol();
+    await act(async () => { f.res({ data: [], error: null }); });
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 2000 });
   });
+  it.each([
+    ['fechar a folha, a procura acha duas partes', 'folha', 'partes'],
+    ['fechar a folha, a procura dá erro', 'folha', 'erro'],
+    ['fechar a folha, a rede não responde', 'folha', 'nada'],
+    ['sair da Carol, a procura acha duas partes', 'sair', 'partes'],
+    ['sair da Carol, a rede não responde', 'sair', 'nada'],
+  ])('%s: não responde, a folha não reabre, e diz que o plano ficou a meio', async (_n, como, fim) => {
+    const f = procuraPendente();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    if (fim === 'partes') useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2] });
+    const answerPlan = await tocarDurante(fim === 'partes' ? 2 : 1);
+    if (como === 'folha') await fechar(); else await sairDaCarol();
+    if (fim === 'partes') await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
+    if (fim === 'erro') await act(async () => { f.rej(new Error('rede')); });
+    await espera(fim === 'nada' ? 3300 : 80);
+    expect(answerPlan).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText(AMEIO)).toBeInTheDocument();
+    aviso.mockRestore();
+  }, 15000);
   /* Revisão de bc039036, 2: a procura acha mais partes; a folha abre na 1.ª com o fluxo normal («Aceitar e ver
      próximos N dias», «Recusar todas as partes»); «É a última» só na última. Aceitar a 1.ª abre a seguinte. */
   it('com a 2.ª parte já proposta, a 1.ª não é a última: «Aceitar e ver próximos 7 dias», e aceitar abre a 2.ª', async () => {
@@ -300,6 +318,23 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     await act(async () => { fireEvent.click(ver); });
     expect(await screen.findByText(/Parte 2 de/)).toBeInTheDocument();
     expect(useAppStore.getState().answerPlan).not.toHaveBeenCalled();
+  });
+  /* Revisão de e0525e9c, 1: ao trocar de parte, «Aceitar plano» aparece onde estava «Aceitar e ver próximos 7 dias». Um
+     toque duplo aceitava também a parte seguinte; os botões ignoram toques 700 ms. */
+  it.each([[120, false], [300, false], [800, true]])('toque duplo: o 2.º toque a %s ms da troca de parte responde? %s', async (ms, responde) => {
+    const f = procuraPendente();
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true });
+    useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2], answerPlan });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]2[)]/ })); });
+    await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar e ver próximos 7 dias' })); });
+    const aceitar = await screen.findByRole('button', { name: 'Aceitar plano' });
+    await espera(ms);
+    await act(async () => { fireEvent.click(aceitar); });
+    await espera(80);
+    if (responde) await waitFor(() => expect(answerPlan).toHaveBeenCalled());
+    else { expect(answerPlan).not.toHaveBeenCalled(); expect(screen.getByText(/Parte 2 de/)).toBeInTheDocument(); }
   });
   /* Revisão de bc039036, 1: a comparação das partes corre sempre. A cadeia chega e o toque vem antes de o ecrã se
      redesenhar: o botão de uma proposta não responde às duas partes. */

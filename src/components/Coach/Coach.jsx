@@ -1199,22 +1199,21 @@ export default function Coach() {
     const busca = chainLookupRef.current;
     if (busca && busca.planId === planId) {
       toqueEsperaRef.current = planId;
+      let achou;
       // Não passa para outra conta (revisão de bc039036, 4): com a conta trocada, nunca acaba.
-      try { await sameAccount(busca.promise); } finally { if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null; }
+      try { achou = await sameAccount(busca.promise); } finally { if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null; }
+      /* Folha fechada ou Carol fechada a meio (revisão de e0525e9c, 2): a folha já não reabre sozinha (tapava o «+», o
+         «Reportar» e a caixa de mensagem). Só responde se a procura soube que é uma só parte; com mais partes, sem
+         resposta da rede ou com erro, não responde nem escreve nada, e a proposta fica por rever. Se era aceitar, diz-se. */
+      if (!sheetPlanRef.current || !mountedRef.current) {
+        if (achou !== 'uma') { if (accept) showToast(PLAN_A_MEIO_TEXT); return; }
+      }
     }
     /* A comparação corre sempre (revisão de bc039036, 1): a cadeia pode ter chegado entre o redesenho e o toque, e o
        botão de uma proposta não responde a duas partes. */
     const parts = planChainRef.current?.parts || [];
     const partesAgora = parts.some((p) => p.planId === planId) ? parts.length : 1;
-    if (partesAgora !== partesVistas) {
-      // Com a folha fechada a meio, volta a abrir na 1.ª parte, para ele ver as partes e tocar outra vez.
-      if (!sheetPlanRef.current && mountedRef.current) {
-        const primeira = [...parts].sort((a, b) => a.part - b.part)[0];
-        const plano = primeira && (useAppStore.getState().coachPlans || []).find((p) => p.id === primeira.planId);
-        if (plano) setActiveProposalSheetPlan(plano);
-      }
-      return;
-    }
+    if (partesAgora !== partesVistas) return;
     await handleRespond(planId, accept);
   };
 
@@ -1588,10 +1587,11 @@ export default function Coach() {
     const ctrl = new AbortController();
     let acabar;
     const fim = new Promise((res) => { acabar = res; });
-    const prazo = setTimeout(() => { ctrl.abort(); acabar(); }, CHAIN_LOOKUP_MS);
+    // Diz como acabou (revisão de e0525e9c, 2): 'uma' (sem cadeia), 'partes' ou 'falhou' (erro, prazo ou cancelada).
+    const prazo = setTimeout(() => { ctrl.abort(); acabar('falhou'); }, CHAIN_LOOKUP_MS);
     const busca = { planId: plan.id, promise: fim };
     chainLookupRef.current = busca;
-    busca.cancel = () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar(); if (chainLookupRef.current === busca) chainLookupRef.current = null; };
+    busca.cancel = () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar('falhou'); if (chainLookupRef.current === busca) chainLookupRef.current = null; };
     (async () => {
       try {
         let q = supabase
@@ -1606,29 +1606,35 @@ export default function Coach() {
         if (typeof q.abortSignal === 'function') q = q.abortSignal(ctrl.signal);
         const tempo = new Promise((res) => { ctrl.signal.addEventListener('abort', () => res({ data: null, error: 'prazo' })); });
         const { data, error: lookupError } = await sameAccount(Promise.race([q, tempo]));
-        if (lookupError) console.warn('[Coach] a procura da continuação da proposta falhou', lookupError);
-        if (cancelled || planChainRef.current) return;
+        if (lookupError) { console.warn('[Coach] a procura da continuação da proposta falhou', lookupError); acabar('falhou'); }
+        if (cancelled) return;
+        if (planChainRef.current) { acabar(planChainRef.current.parts.some((p) => p.planId === plan.id) ? 'partes' : 'uma'); return; }
         const st = useAppStore.getState();
         const messages = [...(data || []), ...(st.coachMessages || []).filter((m) => m.role !== 'user')];
         const rebuilt = rebuildPlanChain(st.coachPlans, messages, st.coachPlanItems);
-        if (!rebuilt || !rebuilt.parts.some((p) => p.planId === plan.id)) return;
+        if (!rebuilt || !rebuilt.parts.some((p) => p.planId === plan.id)) { acabar('uma'); return; }
         setPlanChain({ of: rebuilt.of, parts: rebuilt.parts });
         if (rebuilt.continuation) setPendingContinuation((c) => c || rebuilt.continuation);
+        acabar('partes');
       } catch (err) {
         console.warn('[Coach] a procura da continuação da proposta falhou', err);
+        acabar('falhou');
       } finally {
         // Acaba sempre: também com erro ou no fim do prazo.
         clearTimeout(prazo);
-        acabar();
+        acabar('falhou');
         if (chainLookupRef.current === busca) chainLookupRef.current = null;
       }
     })();
-    /* Fechar a folha com um toque à espera não acaba a procura (revisão de bc039036, 3): vai até ao prazo e o toque
-       responde com o que ficou. Sair da Carol acaba-a (o efeito abaixo), como antes. */
-    return () => { if (toqueEsperaRef.current !== busca.planId || !mountedRef.current) busca.cancel(); };
+    /* Fechar a folha ou sair da Carol com um toque à espera não acaba a procura (revisão de e0525e9c, 2): vai até ao
+       prazo, e o toque só responde se ela souber que é uma só parte. */
+    return () => { if (toqueEsperaRef.current !== busca.planId) busca.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
-  useEffect(() => () => { chainLookupRef.current?.cancel?.(); }, []);
+  useEffect(() => () => {
+    const b = chainLookupRef.current;
+    if (b && toqueEsperaRef.current !== b.planId) b.cancel?.();
+  }, []);
 
   const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false } = {}) => {
     const waitingId = `waiting-${Date.now()}`;

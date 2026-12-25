@@ -32,6 +32,8 @@ const GOAL_LABELS = {
    inteira (X, arrastar, backdrop); responder a uma secção não fecha a
    outra — ver Coach.jsx, que só desmonta a persiana quando ambas ficarem
    resolvidas. */
+export const PART_SWITCH_PAUSE_MS = 700;
+
 export function PlanProposalBottomSheet({
   plan,
   items = [],
@@ -111,7 +113,23 @@ export function PlanProposalBottomSheet({
     [planItems, plan?.period_start, plan?.period_end],
   );
 
+  /* Ao trocar de parte (revisão de e0525e9c, 1): «Aceitar plano» aparecia onde estava «Aceitar e ver próximos 7 dias»,
+     e um toque duplo aceitava também a parte seguinte. A folha vai ao topo e os botões ignoram toques 700 ms. */
+  const rootRef = useRef(null);
+  const pausaRef = useRef(false);
+  const planoAntesRef = useRef(plan?.id ?? null);
+  useEffect(() => {
+    const antes = planoAntesRef.current;
+    planoAntesRef.current = plan?.id ?? null;
+    if (!antes || !plan?.id || antes === plan.id) return undefined;
+    const rola = rootRef.current?.closest('.data-form') || rootRef.current?.parentElement;
+    if (rola) rola.scrollTop = 0;
+    pausaRef.current = true;
+    const t = setTimeout(() => { pausaRef.current = false; }, PART_SWITCH_PAUSE_MS);
+    return () => { clearTimeout(t); pausaRef.current = false; };
+  }, [plan?.id]);
   const handleRespondPlanAction = (accept) => {
+    if (pausaRef.current) return;
     if (plan && onRespondPlan) respond('plan', accept, () => onRespondPlan(plan.id, accept));
   };
   const handleRespondGoalAction = (accept) => {
@@ -168,7 +186,7 @@ export function PlanProposalBottomSheet({
       variant="bottom-sheet"
       maxWidth="max-w-md"
     >
-      <div className="v2-fol">
+      <div className="v2-fol" ref={rootRef}>
         {/* Secção 1: Proposta de Objetivos — mostra-se primeiro porque o
             plano costuma depender destes valores serem aceites. */}
         {goalProposal && (
