@@ -213,7 +213,13 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
   useEffect(() => {
     const el = panelRef.current;
     if (!el) return;
-    const start = (e) => { dragRef.current = { startY: e.touches[0].clientY, y: 0, active: true }; };
+    /* Só arrasta o toque que começa com o corpo no topo, ou fora dele (a pega e o cabeçalho): o que começa a meio do
+       texto e passa o topo não fecha a folha (revisão da análise ao guardar, bloqueava). */
+    const start = (e) => {
+      const b = bodyRef.current;
+      const aMeio = !!b && b.contains(e.target) && b.scrollTop > 0;
+      dragRef.current = { startY: e.touches[0].clientY, y: 0, active: !aMeio };
+    };
     const move = (e) => {
       if (!dragRef.current.active) return;
       const atTop = !bodyRef.current || bodyRef.current.scrollTop <= 0;

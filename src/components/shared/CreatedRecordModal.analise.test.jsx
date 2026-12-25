@@ -144,6 +144,35 @@ describe('a folha da análise: o arrasto, o «Fechar» fixo, as margens', () => 
     expect(useAppStore.getState().newlyCreatedRecord).not.toBeNull();
   });
 
+  /* Revisão da análise ao guardar (bloqueava): um só gesto que começa a meio do texto e passa o topo mais de 60 px
+     fechava a folha. Esse toque nunca arrasta. */
+  it('um só gesto que começa a meio do texto e passa o topo 200 px não fecha a folha', async () => {
+    abrir('gym');
+    const folha = screen.getByRole('dialog', { name: REGISTO.gym.label });
+    const corpo = folha.querySelector('.data-form');
+    let topo = 300;
+    Object.defineProperty(corpo, 'scrollTop', { configurable: true, get: () => topo });
+    const alvo = corpo.firstElementChild || corpo;
+    toque(alvo, 'touchStart', 100);
+    toque(alvo, 'touchMove', 150); topo = 0;
+    toque(alvo, 'touchMove', 250);
+    toque(alvo, 'touchMove', 450);
+    toque(alvo, 'touchEnd', 450);
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    expect(useAppStore.getState().newlyCreatedRecord).not.toBeNull();
+  });
+
+  it('o caminho contrário: com o texto já no topo, o toque dentro dele arrasta e fecha', async () => {
+    abrir('gym');
+    const folha = screen.getByRole('dialog', { name: REGISTO.gym.label });
+    const corpo = folha.querySelector('.data-form');
+    const alvo = corpo.firstElementChild || corpo;
+    toque(alvo, 'touchStart', 100);
+    toque(alvo, 'touchMove', 200);
+    toque(alvo, 'touchEnd', 200);
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toBeNull());
+  });
+
   it('o caminho contrário: com o texto no topo, puxar 100 px fecha', async () => {
     abrir('gym');
     const folha = screen.getByRole('dialog', { name: REGISTO.gym.label });

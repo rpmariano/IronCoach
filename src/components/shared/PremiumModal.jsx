@@ -120,7 +120,12 @@ export default function PremiumModal({
     const el = dragAreaRef.current;
     if (!el) return;
 
+    /* Um toque que começa a meio do texto nunca arrasta a folha (revisão da análise ao guardar, bloqueava): o dedo
+       que desce para reler passava o topo e, 60 px depois, a folha ia-se. Só arrasta o toque que começa com o texto
+       já no topo, ou fora dele (a pega e o cabeçalho arrastam sempre). */
     const handleTouchStart = (e) => {
+      const s = scrollRef.current;
+      if (s && s.contains(e.target) && s.scrollTop > 0) { isDraggingRef.current = false; return; }
       touchStartY.current = e.touches[0].clientY;
       isDraggingRef.current = true;
       setIsDragging(true);

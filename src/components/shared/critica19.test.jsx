@@ -164,6 +164,41 @@ describe('A6-5 · voltar ao topo do conteúdo não fecha a folha', () => {
   });
 });
 
+/* Revisão da análise ao guardar (bloqueava): no Sheet, o toque que começa a meio do texto nunca arrasta, mesmo que um
+   só gesto passe o topo 200 px. A pega e o cabeçalho continuam a arrastar. */
+describe('Sheet · o toque que começa a meio do texto', () => {
+  const montaFolha = async (onClose) => {
+    const { Sheet } = await import('./Sheet');
+    monta(<Sheet title="Calculadora" onClose={onClose} testId="folha"><div data-testid="dentro" style={{ height: 2000 }}>conteúdo</div></Sheet>);
+    const painel = screen.getByTestId('folha');
+    return { painel, corpo: painel.querySelector('.v2-sh-body'), dentro: screen.getByTestId('dentro') };
+  };
+  it('um só gesto que passa o topo 200 px não fecha', async () => {
+    const onClose = vi.fn();
+    const { corpo, dentro } = await montaFolha(onClose);
+    const toque = (type, y) => fireEvent[type](dentro, { touches: [{ clientY: y }] });
+    corpo.scrollTop = 300;
+    toque('touchStart', 100);
+    toque('touchMove', 150);
+    corpo.scrollTop = 0;
+    toque('touchMove', 250);
+    toque('touchMove', 450);
+    toque('touchEnd', 450);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+  it('o contrário: com o texto no topo, o toque dentro dele arrasta e fecha', async () => {
+    const onClose = vi.fn();
+    const { corpo, dentro } = await montaFolha(onClose);
+    corpo.scrollTop = 0;
+    const toque = (type, y) => fireEvent[type](dentro, { touches: [{ clientY: y }] });
+    toque('touchStart', 100);
+    toque('touchMove', 200);
+    toque('touchEnd', 200);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 1500 });
+  });
+});
+
 describe('A2-7 · A3-5 · o cabeçalho do PremiumModal', () => {
   it('o título quebra em linhas e o grupo dele encolhe; o ✕ fica', async () => {
     const { default: PremiumModal } = await import('./PremiumModal');
