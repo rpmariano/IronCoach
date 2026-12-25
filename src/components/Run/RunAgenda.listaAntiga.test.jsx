@@ -149,3 +149,42 @@ describe('RunAgenda — a resposta atrasada não repõe a lista antiga', () => {
     expect(ids()).toEqual(['race-1', 'race-2']);
   });
 });
+
+/* 21.ª crítica, n.º 3: uma lista nova (outra sessão, uma releitura) repunha o canónico inteiro da prova aberta, e as
+   edições por guardar dos Detalhes perdiam-se sem aviso. */
+describe('RunAgenda — uma lista nova não apaga as edições por guardar', () => {
+  beforeEach(() => {
+    invokeEdgeFunctionWithTimeout.mockReset();
+    localStorage.clear();
+    useAppStore.setState({
+      raceEvents: [EXISTING_RACE], profile: { id: 'user-1' }, runs: [], editingRaceId: 'race-1', activeTab: 'holistica', pendingCalendarDate: null,
+      setRaceEvents: (events) => useAppStore.setState({ raceEvents: events }), setNavGuard: () => {}, setEditingRaceId: (id) => useAppStore.setState({ editingRaceId: id }),
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+  const notas = () => screen.getByPlaceholderText('Logística, nutrição planeada...');
+  const listaNova = (patch) => act(() => { useAppStore.setState({ raceEvents: [{ ...EXISTING_RACE, ...patch }] }); });
+
+  it('com o formulário sujo: os campos do formulário não mudam, «Guardar prova» continua ativo, e a informação do site entra', async () => {
+    renderAgenda();
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+    fireEvent.change(notas(), { target: { value: 'Levar géis.' } });
+    listaNova({ name: 'Corrida do Tejo 2027', web_info: WEB });
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(notas()).toHaveValue('Levar géis.');
+    expect(screen.getAllByRole('button', { name: /Guardar prova/i })[0]).toBeEnabled();
+    expect(screen.getByDisplayValue('Corrida do Tejo')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e evolução$/i }));
+    const toggle = screen.getByTestId('race-hub-site').querySelector(':scope > h2 > button');
+    if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getByText('Cartão de cidadão.')).toBeInTheDocument());
+  });
+
+  it('o contrário: sem edições por guardar, a lista nova repõe os campos', async () => {
+    renderAgenda();
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+    listaNova({ notes: 'Nota de outra sessão.' });
+    await waitFor(() => expect(notas()).toHaveValue('Nota de outra sessão.'));
+  });
+});
+

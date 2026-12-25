@@ -109,6 +109,11 @@ function normalizeTargetTimeValue(val) {
 }
 
 // A data começa vazia (9.ª crítica, P2): com a de hoje, uma prova guardava-se no dia errado sem aviso.
+/* O que está no rascunho de uma prova gravada mas não se edita nos Detalhes: grava-se por outros caminhos (o estado,
+   o balanço da Carol, as memórias, a informação do site, o percurso). Uma lista nova atualiza-os mesmo com edições
+   por guardar (21.ª crítica, n.º 3). */
+const CAMPOS_FORA_DO_FORMULARIO = ['status', 'created_at', 'coach_balance', 'coach_balance_at', 'diploma_path', 'medal_path', 'photo_paths', 'web_info', 'course_profile', 'cup_round_id'];
+
 const EMPTY_DRAFT = {
   date: '',
   // Hora de partida ('HH:MM', hora local) — opcional, mas é ela que deixa a
@@ -266,6 +271,11 @@ function RunAgenda({ onClose, onRestart = null }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [isDirty, setIsDirty] = useState(false);
+  // Lidos no efeito de carregamento sem o fazer correr outra vez (21.ª crítica, n.º 3).
+  const isDirtyRef = useRef(false);
+  isDirtyRef.current = isDirty;
+  const draftIdRef = useRef(null);
+  draftIdRef.current = draft?.id ?? null;
   // Identifica este rascunho de forma única para o sobreviver a um
   // recarregamento (ver formDraftPersistence.js) — nunca partilhado entre
   // provas diferentes nem entre uma edição e uma criação nova a seguir.
@@ -642,6 +652,14 @@ function RunAgenda({ onClose, onRestart = null }) {
         // vez de ficar invisível a marcar a prova como "suja" para sempre
         // (revisão pré-deploy 2026-09-13).
         const locked = ev.status === 'concluida';
+        /* Uma lista nova com edições por guardar desta mesma prova (21.ª crítica, n.º 3): repunha o canónico inteiro
+           e as edições perdiam-se sem aviso. Muda só o que não se edita aqui; os campos do formulário e o isDirty
+           ficam. Concluída, os detalhes trancam-se e o caminho é o de sempre. */
+        if (alreadyRestored && isDirtyRef.current && !locked && draftIdRef.current === ev.id) {
+          const naoEditaveis = Object.fromEntries(CAMPOS_FORA_DO_FORMULARIO.map((k) => [k, canonical[k]]));
+          setDraft(prev => (prev?.id === ev.id ? { ...prev, ...naoEditaveis } : prev));
+          return;
+        }
         if (locked && persisted) clearPersistedFormDraft(draftStorageKey);
         setDraft(persisted && !locked ? { ...canonical, ...persisted } : canonical);
         // A prova já gravada tem o nível "respondido" para a categoria com
