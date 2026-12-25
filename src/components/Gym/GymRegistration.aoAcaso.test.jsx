@@ -63,6 +63,14 @@ describe('registo de ginásio: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Achado pela prova ao acaso (semente 5085): «Seguir sem os prints», juntar outro print e «Anular» perdia o print
+     juntado entretanto. Os dois ficam. */
+  it('«Seguir sem os prints», juntar outro print e «Anular»: ficam os dois', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: {}, ex: [] }, { t: 'ler', ja: true, vazia: true }, { t: 'segue' }, { t: 'junta', c: {}, ex: [] }, { t: 'anula' },
+    ]);
+    expect(f).toBeNull();
+  });
   it('«Seguir sem os prints» e «Anular», com um bloco mudado', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { cal: 300, nome: 'Peito' }, ex: [10, 5] }, { t: 'ler', ja: true }, { t: 'bloco', i: 0, v: 11 }, { t: 'segue' }, { t: 'anula' },

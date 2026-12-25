@@ -1112,7 +1112,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 const levados = largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
                 showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-                  setPhotos(antes.photos); setReviewedPhotos(antes.reviewedPhotos);
+                  // Os prints juntados entretanto ficam, a seguir aos que voltam (como na corrida; a prova ao acaso).
+                  setPhotos((agoraFotos) => [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))]); setReviewedPhotos(antes.reviewedPhotos);
                   const a = antes.form;
                   const agora = formRef.current;
                   const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
