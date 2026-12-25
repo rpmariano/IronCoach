@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { FieldInput } from './registration/Field';
 import { parseDurationInput, formatDurationInput } from '../../utils/gymSets';
-import { describeDuration } from '../../utils/run';
+import { describeDuration, parsePaceToSeconds } from '../../utils/run';
 
 /* Campo de tempo h:mm:ss com máscara (pedido 2026-09-13): no telemóvel o
    teclado numérico não tem ":" — o atleta só conseguia escrever "51,28" ou
@@ -38,6 +38,7 @@ const hasLetters = (s) => /[a-z]/i.test(String(s ?? ''));
    escreveram («90», 1 h 30 min; a máscara fazia «0:90», que não é um tempo); de quatro em diante, a máscara
    do cronómetro («4500» → 45:00). «51,28» continua a ser 51:28: o teclado do telemóvel não tem «:». */
 const MINUTES_RE = /^\s*\d{1,3}\s*$/;
+export const PACE_UNREAD = 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
 export const DURATION_UNREAD = (text) => `Não percebi «${String(text).trim()}». Escreve, por exemplo, 45:30, 1:05:10 ou 1h05.`;
 export function durationText(raw, { clock = false } = {}) {
   const s = String(raw ?? '');
@@ -65,9 +66,13 @@ const shown = (value, clock) => (hasLetters(value) || (!clock && MINUTES_RE.test
 export default function DurationInput({ value, onChange, onBlur, className = '', reading = true, clock = false, problem = null, ...rest }) {
   const uid = useId();
   const text = shown(value, clock);
-  const secs = text.trim() ? parseDurationInput(text) : null;
+  /* `clock` é um ritmo: lê-se como os outros campos de ritmo («4m15», «4:15 /km»), e o exemplo da frase é um
+     ritmo, a frase do ritmo máximo da corrida (bloco C, formatos). O das durações («45:30, 1:05:10») passava o
+     limite da calculadora, 30:00 por km. */
+  const secs = text.trim() ? (clock ? parsePaceToSeconds(text) : parseDurationInput(text)) : null;
   // Quem já diz o erro do campo (aria-invalid, a calculadora) fica com a frase dele.
-  const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid'] ? DURATION_UNREAD(text) : null;
+  const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid']
+    ? (clock ? PACE_UNREAD : DURATION_UNREAD(text)) : null;
   const handleChange = (e) => {
     const next = e.target.value;
     /* Ao apagar, a mesma regra (revisão da 17.ª): de «12:34» para três algarismos são minutos («123»), como

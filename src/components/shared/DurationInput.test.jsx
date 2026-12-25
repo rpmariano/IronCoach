@@ -165,3 +165,32 @@ describe('DurationInput: apagar mantém a regra (revisão da 17.ª)', () => {
     expect(screen.getByTestId('duration-reading')).toHaveTextContent('2 h 3 min');
   });
 });
+
+/* Bloco C, formatos: um campo de ritmo (`clock`, a calculadora) lê-se como os outros campos de ritmo, e o exemplo
+   da frase é um ritmo: o das durações («45:30, 1:05:10») passava o limite de 30:00 por km. */
+describe('DurationInput — um ritmo (clock)', () => {
+  function Ritmo() {
+    const [v, setV] = useState('');
+    return <DurationInput aria-label="Ritmo" clock value={v} onChange={setV} />;
+  }
+  it.each(['4m15', '4:15 /km'])('«%s» lê-se, sem erro; ao sair fica 4:15', (escrito) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: escrito } });
+    expect(input).not.toHaveAttribute('data-problem');
+    fireEvent.blur(input);
+    expect(input.value).toBe('4:15');
+  });
+  it('o que não se lê diz como se escreve um ritmo', () => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: 'rápido' } });
+    expect(input).toHaveAttribute('data-problem', 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.');
+  });
+  it('o caminho contrário: um tempo continua com o exemplo dos tempos', () => {
+    render(<Campo />);
+    const input = screen.getByLabelText('Tempo');
+    fireEvent.change(input, { target: { value: 'rápido' } });
+    expect(input.getAttribute('data-problem')).toMatch(/45:30, 1:05:10 ou 1h05/);
+  });
+});
