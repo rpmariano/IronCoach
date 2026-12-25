@@ -103,4 +103,10 @@ describe('findPromisedContinuation', () => {
     expect(findPromisedContinuation([], { period_end: '2026-11-01' })).toBeNull();
     expect(findPromisedContinuation([{ plan_continuation: C }], null)).toBeNull();
   });
+
+  it('uma parte 3 de uma cadeia antiga não esconde a promessa da parte 2, venham por que ordem vierem', () => {
+    const msgs = [{ plan_continuation: C }, { plan_continuation: { ...C, part: 3 } }];
+    for (const m of [msgs, [...msgs].reverse()]) expect(findPromisedContinuation(m, { period_end: '2026-11-01' })).toMatchObject({ part: 2, from: C.from });
+    expect(findPromisedContinuation([msgs[1]], { period_end: '2026-11-01' })).toBeNull();
+  });
 });

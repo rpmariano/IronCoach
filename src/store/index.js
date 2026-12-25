@@ -1282,13 +1282,13 @@ export const useAppStore = create((set, get) => ({
         supabase.from('coach_plans').select('id, status, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
           .eq('user_id', userId).eq('status', 'proposto'),
         supabase.from('coach_messages').select('plan_continuation')
-          .eq('user_id', userId).eq('role', 'model').not('plan_continuation', 'is', null).order('created_at', { ascending: false }).limit(100),
+          .eq('user_id', userId).eq('role', 'model').not('plan_continuation', 'is', null).order('created_at', { ascending: false }).limit(30),
       ]);
       const readErr = plansRes.error || messagesRes.error;
       if (readErr) { console.error('Error reading the parts of the plan:', readErr); return null; }
       const plans = plansRes.data || [];
       const items = plans.flatMap((p) => (p.coach_plan_items || []).map((i) => ({ plan_id: p.id, kind: i.kind })));
-      // Da mais antiga para a mais recente, como no ecrã.
+      // As mesmas 30 que o ecrã lê, da mais antiga para a mais recente.
       const messages = [...(messagesRes.data || [])].reverse();
       return { pending: plans.map((p) => p.id), ...planPartsOf(planId, plans, messages, items) };
     };

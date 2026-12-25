@@ -35,11 +35,12 @@ export const dayAfter = (iso) => addDaysISO(String(iso).slice(0, 10), 1);
 
 /** A continuação que uma mensagem do modelo prometeu para a semana a seguir a
  *  este plano (o `from` dela é o dia a seguir ao period_end), ou null. A mais
- *  recente ganha. Fora do teto de duas partes, null: esta parte é a última. */
+ *  recente ganha. As que passam do teto de duas partes não contam: só com essas, esta parte é a última. */
 export function findPromisedContinuation(modelMessages, plan) {
   if (!plan?.period_end) return null;
   const from = dayAfter(plan.period_end);
-  const m = [...(modelMessages || [])].reverse().find((x) => validCont(x?.plan_continuation) && x.plan_continuation.from === from);
+  const m = [...(modelMessages || [])].reverse().find((x) => validCont(x?.plan_continuation) && x.plan_continuation.from === from
+    && Number(x.plan_continuation.part) <= MAX_PLAN_PARTS);
   return m ? capPlanContinuation({ ...m.plan_continuation, part: Number(m.plan_continuation.part) }) : null;
 }
 
