@@ -141,4 +141,14 @@ describe('Coach — a primeira semana nunca se perde sem se dizer', () => {
     expect(planos().filter((p) => p.id !== 'bloco').map((p) => [p.id, p.status])).toEqual([['p1', 'recusado'], ...Array.from({ length: PARTES - 1 }, (_, i) => [`p${i + 2}`, 'proposto'])]);
     expect(ditas()).not.toContain('Aceitei o plano.');
   }, 30000);
+
+  it('aceitar a semana da prova, de amanhã à véspera, junta-a ao bloco e o dia da prova fica', async () => {
+    base.tabelas.coach_plan_items.push({ id: 'prova', user_id: 'u1', plan_id: 'bloco', planned_date: PROVA, kind: 'corrida', training_type: 'prova', status: 'pendente' });
+    planos().push({ id: 'sp', user_id: 'u1', status: 'proposto', race_id: 'r1', supersedes_plan_id: null, accepted_at: null, summary: 'Semana da prova', period_start: '2027-02-05', period_end: '2027-02-06', created_at: agora() });
+    base.tabelas.coach_plan_items.push({ id: 'sp-1', user_id: 'u1', plan_id: 'sp', planned_date: '2027-02-06', kind: 'corrida', training_type: 'ativacao', status: 'pendente' });
+    carregar();
+    await act(async () => { await useAppStore.getState().respondToPlan('sp', true); });
+    expect(treinosAceites()).toEqual(['2026-12-20', '2027-02-06', PROVA]);
+    expect(planos().filter((p) => p.status === 'aceite').map((p) => [p.id, p.period_end])).toEqual([['bloco', PROVA]]);
+  });
 });

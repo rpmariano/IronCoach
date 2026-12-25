@@ -90,7 +90,7 @@ import { GEMINI_BUSY_FALLBACK_MODEL, GEMINI_FALLBACK_MODEL, GEMINI_MODEL as SHAR
 import {
   capPlanContinuation, isPlanRequest, MAX_PLAN_PARTS, PLAN_PART_DAYS, type PlanContinuationData, PLAN_RESUME_LATER, PLAN_RESUME_LATER_REPLY, PLAN_RESUME_SEND, type PlanGap, planGapFacts, type PlanResumeCandidate, planResumeFacts,
 } from "../_shared/formulas/planResume.ts";
-import { planGapKey } from "../_shared/formulas/planGap.ts";
+import { isRaceWeekGap, PLAN_GAP_CHIP_MIN_RACE_DAYS, planGapKey } from "../_shared/formulas/planGap.ts";
 import { currentPlanGap, currentPlanResume } from "../_shared/planResumeData.ts";
 import { checkGeminiQuota, geminiQuotaBody } from "../_shared/geminiQuota.ts";
 import { accountDeletionPendingBody, isAccountDeletionPending } from "../_shared/accountDeletion.ts";
@@ -1850,13 +1850,21 @@ export const PLAN_GAP_INSTRUCTION =
 /** O turno do chip «Manda a próxima semana» numa falha de plano: propõe UMA
  *  semana (fica proposta; ao aceitar, junta-se ao plano da prova). */
 export function buildPlanGapTurn(g: PlanGap): string {
+  // Na semana da prova: as regras que o servidor impõe (raceSoon, sessionSizeError,
+  // pernas pesadas), ditas antes, para a proposta não ser recusada por elas.
+  const raceWeek = isRaceWeekGap(g);
+  const easyFrom = addDaysISO(g.raceDate, -PRE_RACE_EASY_DAYS);
+  const raceWeekRules = raceWeek
+    ? ` É a semana da prova: de ${easyFrom > g.from ? easyFrom : g.from} a ${g.to} só ativação curta (training_type=ativacao, ${ACTIVATION_KM_RANGE[0]} a ` +
+      `${ACTIVATION_KM_RANGE[1]} km) ou descanso com nota, sem ginásio; antes disso, nada de pernas pesadas. O dia da prova já está marcado: não o ponhas.`
+    : "";
   return `Falta plano até à prova: o plano aceite ${g.lastTraining ? `tem treinos até ${g.lastTraining}` : "não tem treinos marcados"}, ` +
     `e a prova (${g.raceName}) é a ${g.raceDate}. O atleta pediu-te agora a semana seguinte. ` +
     `Propõe JÁ, com propose_training_plan, só os treinos de ${g.from} a ${g.to}, com period_start=${g.from}, period_end=${g.to} e ` +
     `race_id=${g.raceId} — uma semana só, sem plan_until; ${weekDaysText(g.from, g.to)}. Segue o perfil de carga que ele escolheu para a prova, o estado de dor ` +
     `ou lesão, as regras de carga e o que ele fez do que lhe prescreveste nos últimos 14 dias (estão no contexto): adapta a semana ` +
-    `a isso. No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
-    `semana de … a …») e que a seguinte vem quando esta estiver a acabar. Não cumprimentes nem repitas o que já disseste.`;
+    `a isso.${raceWeekRules} No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
+    `semana de … a …»)${raceWeek ? "; não prometas outra semana, que a seguir é a prova" : " e que a seguinte vem quando esta estiver a acabar"}. Não cumprimentes nem repitas o que já disseste.`;
 }
 
 // ── Balanço da prova (race_after com a corrida registada) ─────────────────
@@ -8833,7 +8841,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // A falha de plano antes da prova (planGap.ts): o chip propõe UMA semana, sem cadeia de partes.
     let planGapAsked: PlanGap | null = null;
     if (chipText === PLAN_RESUME_SEND.toLowerCase()) {
-      const cand = await currentPlanResume(sb, userId, Date.now(), lisbonTodayISO());
+      const cand = await currentPlanResume(sb, userId, Date.now(), lisbonTodayISO(), PLAN_GAP_CHIP_MIN_RACE_DAYS);
       if (cand && await wasProactiveDelivered(sb, userId, cand.key)) {
         if (cand.resume.gap) planGapAsked = cand.resume.gap;
         else {

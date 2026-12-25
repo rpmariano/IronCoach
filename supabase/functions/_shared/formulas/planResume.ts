@@ -194,6 +194,7 @@ const ddmm = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5,
 
 /** Duas datas como a Carol as diz: «26/10 a 1/11», «2 a 8/11». */
 export function weekText(from: string, to: string): string {
+  if (from === to) return ddmm(to);
   return from.slice(5, 7) === to.slice(5, 7) ? `${Number(from.slice(8, 10))} a ${ddmm(to)}` : `${ddmm(from)} a ${ddmm(to)}`;
 }
 

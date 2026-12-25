@@ -64,6 +64,18 @@ describe('a falha de plano, a partir do store', () => {
     expect(planGapCandidate({ ...RUI, coachPlans: [PLANO, antiga] }, HOJE)).not.toBeNull();
   });
 
+  it('na semana da prova oferece até 3 dias antes, de amanhã à véspera; a 2 dias, na véspera, no dia e depois não', () => {
+    const com = (date, extra = []) => planGapCandidate({
+      ...RUI, coachPlanItems: ITENS.filter((i) => i.id !== 'r'), raceEvents: [{ ...MEIA, date }, ...extra],
+    }, HOJE);
+    for (const [date, to] of [['2026-12-15', '2026-12-14'], ['2026-12-14', '2026-12-13'], ['2026-12-12', '2026-12-11'], ['2026-12-10', '2026-12-09']]) {
+      expect(com(date)).toMatchObject({ key: KEY, gap: { from: '2026-12-08', to } });
+    }
+    for (const date of ['2026-12-09', '2026-12-08', '2026-12-07', '2026-12-06']) expect(com(date)).toBeNull();
+    // Outra prova amanhã: a conversa é a véspera dela.
+    expect(com('2027-02-07', [{ id: 'r2', name: 'Troféu', date: '2026-12-08', status: 'agendada', race_priority: 'c' }])).toBeNull();
+  });
+
   it('com treinos para lá de depois de amanhã não há falha', () => {
     const mais = [...ITENS, { id: 'i4', plan_id: 'p1', planned_date: '2026-12-10', kind: 'corrida', status: 'pendente' }];
     expect(planGapCandidate({ ...RUI, coachPlanItems: mais }, HOJE)).toBeNull();

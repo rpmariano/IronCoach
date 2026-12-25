@@ -194,10 +194,10 @@ de treino, uma de cada vez»). A regra está em `_shared/formulas/planResume.ts`
 - As semanas seguintes vêm da falha de plano (`planGap.ts`): no dia do último
   treino aceite a Carol oferece a semana a seguir ao fim do plano, uma de cada
   vez, adaptada ao que ele fez (o cruzamento de 14 dias, a carga, a dor).
-
-⚠️ **Por decidir:** a falha de plano não oferece nada com a prova a menos de 8
-dias. Com a prova entre o 15.º e o 21.º dia da cadeia, os dias entre o fim da
-segunda semana e a prova podem ficar sem plano e sem oferta.
+- Na semana da prova também: a oferta vale com ela a 3 dias ou mais
+  (`PLAN_GAP_MIN_RACE_DAYS`), de amanhã à véspera, com as regras dos dias antes
+  da prova (ativação curta ou descanso, sem ginásio). A 2 dias só responde ao
+  chip de uma oferta já feita. Na véspera e no dia de qualquer prova não há oferta.
 
 Casos: `_shared/formulas/planChain.golden.json`.
 

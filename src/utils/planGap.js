@@ -7,7 +7,7 @@ import { accountGuard } from './accountId';
 
 /* A falha de plano antes da prova, do lado da app (pedido do Rui, 2026-12-07: «com prova planeada,
    a carol deve de propor a continuação de plano»). A régua é a do servidor (@formulas/planGap.ts,
-   detectPlanGap): há prova a mais de uma semana, os treinos aceites acabam até depois de amanhã e
+   detectPlanGap): há prova a 3 dias ou mais, os treinos aceites acabam até depois de amanhã e
    não há proposta pendente nem recusada há pouco. A oferta (plan_resume) só chegava por
    notificação, e sem push_subscriptions nunca chegava: agora a app pede-a ao abrir, uma vez por
    chave (plan_resume:gap:<prova>:<fim do plano>, os descansos contam: tem de ser a do servidor, que salta
@@ -32,7 +32,7 @@ export function planGapInputFromStore({ raceEvents = [], coachPlans = [], coachP
   return {
     races: (raceEvents || [])
       .filter((r) => r?.id && (r.status ?? 'agendada') === 'agendada' && typeof r.date === 'string')
-      .map((r) => ({ id: r.id, name: r.name ?? null, date: r.date.slice(0, 10), status: r.status ?? 'agendada' })),
+      .map((r) => ({ id: r.id, name: r.name ?? null, date: r.date.slice(0, 10), status: r.status ?? 'agendada', race_priority: r.race_priority ?? null })),
     acceptedPlans: plans.filter((p) => p?.status === 'aceite')
       .map((p) => ({ race_id: p.race_id ?? null, period_end: p.period_end ? String(p.period_end).slice(0, 10) : null, items: itemsOf.get(p.id) || [] })),
     pendingTrainingPlans: plans.filter((p) => p?.status === 'proposto' && (itemsOf.get(p.id) || []).some(isTraining)).length,
