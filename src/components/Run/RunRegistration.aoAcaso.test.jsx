@@ -49,6 +49,27 @@ describe('registo de corrida ao acaso: sementes fixas', () => {
 });
 
 describe('registo de corrida: sequências escritas à mão', () => {
+  /* Revisão do print trocado, 4: o «Anular» do «Seguir sem os prints» não apaga o que se escreveu entretanto. */
+  it('«Seguir sem os prints», escrever a distância e «Anular»: a distância escrita fica', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 12.3, fc: 150, dur: 4000 } }, { t: 'ler', ja: true }, { t: 'segue' }, { t: 'escreve', f: 'dist', v: '11' },
+      { t: 'anula' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
+  it('as parciais lidas saem com o print de onde vieram', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 12.3, parc: 3 } }, { t: 'junta', c: { dur: 4000 } }, { t: 'ler', ja: true }, { t: 'tira', i: 0 },
+      { t: 'escreve', f: 'dist', v: '12' }, { t: 'ler', ja: true }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
+  it('do Início, «Prova», escolher a prova e recarregar: o treino do plano não se conclui', async () => {
+    const f = await corre(mocks, 'inicio', [
+      { t: 'prova', q: 'B' }, { t: 'escreve', f: 'of', v: '48:00' }, { t: 'recarrega' }, { t: 'escreve', f: 'pos', v: '120' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   it('ler dois prints, recarregar, tirar um, a releitura vem vazia e depois com erro: o valor que saiu não volta', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { dist: 12.3, fc: 150 } }, { t: 'junta', c: { dur: 4000, dplus: 80 } }, { t: 'ler', ja: true }, { t: 'recarrega' },

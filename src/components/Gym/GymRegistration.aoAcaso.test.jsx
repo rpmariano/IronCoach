@@ -54,6 +54,15 @@ describe('registo de ginásio: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Revisão do print trocado, 4: o print saído (readGone) sobrevive a recarregar. Um bloco lido e mudado guarda o
+     lugar quando o print dele sai; depois de recarregar, a releitura do que ficou não o ocupa: entra como bloco novo. */
+  it('bloco lido e mudado, tirar o print dele, recarregar e reler o outro: o lugar não se ocupa', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: {}, ex: [10] }, { t: 'ler', ja: true }, { t: 'bloco', i: 0, v: 11 }, { t: 'junta', c: { fcm: 130 }, ex: [5] },
+      { t: 'tira', i: 0 }, { t: 'recarrega' }, { t: 'ler', ja: true }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   it('«Seguir sem os prints» e «Anular», com um bloco mudado', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { cal: 300, nome: 'Peito' }, ex: [10, 5] }, { t: 'ler', ja: true }, { t: 'bloco', i: 0, v: 11 }, { t: 'segue' }, { t: 'anula' },
