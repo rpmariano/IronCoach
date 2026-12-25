@@ -92,6 +92,30 @@ export function planChainHasGap(planId, plans, messages) {
   return false;
 }
 
+/** O ecrã mostrou a cadeia inteira de `planId`? `partes`: os ids que ele mostrou, por ordem. Ao responder à
+ *  primeira, as propostas pendentes seguidas da mesma prova, à volta dela, têm de ser exatamente essas. Nas
+ *  outras já só se confere a ordem: as anteriores estão respondidas. A aceitar, também não pode haver uma parte
+ *  prometida pelo turno da última e ainda por pedir (dentro do teto). A recusar pode: recusar logo a primeira
+ *  parte é uma resposta normal, e a seguinte deixa de se pedir.
+ *  `plans`: os de treino; `messages`: as dele e as dela. */
+export function planPartsMatch(planId, partes, plans, messages, accept) {
+  const day = (d) => String(d || '').slice(0, 10);
+  const pending = (plans || []).filter((p) => p.status === 'proposto' && p.period_start && p.period_end);
+  const linked = (a, b) => dayAfter(a.period_end) === day(b.period_start) && (a.race_id ?? null) === (b.race_id ?? null);
+  const at = partes.indexOf(planId);
+  if (at !== 0) return at > 0 && !pending.some((p) => partes.slice(0, at).includes(p.id));
+  const chain = pending.filter((p) => p.id === planId);
+  if (!chain.length) return false;
+  const add = (p, put) => { if (p && !chain.includes(p)) { chain[put](p); return true; } return false; };
+  while (add(pending.find((p) => linked(p, chain[0])), 'unshift'));
+  while (add(pending.find((p) => linked(chain.at(-1), p)), 'push'));
+  if (chain.length !== partes.length || chain.some((p, i) => p.id !== partes[i])) return false;
+  if (!accept || chain.length >= MAX_PLAN_PARTS) return true;
+  const last = chain.at(-1);
+  const since = (messages || []).filter((m) => m.role !== 'user' && Date.parse(m.created_at) >= Date.parse(last.created_at));
+  return !findPromisedContinuation(since, last);
+}
+
 const hasTraining = (planId, items) => (items || []).some((i) => i?.plan_id === planId && (i.kind === 'corrida' || i.kind === 'ginasio'));
 
 /**

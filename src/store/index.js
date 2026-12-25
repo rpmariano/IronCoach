@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
-import { planChainHasGap } from '../utils/planContinuation';
+import { planChainHasGap, planPartsMatch } from '../utils/planContinuation';
 import { isRacePlanItem } from '../utils/homeModels';
 import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
@@ -40,6 +40,7 @@ const PLAN_ANSWER = Object.freeze({
   RECUSADA: 'recusada', // recusada, ou já não está ativa
   FALHOU: 'falhou', // nada mudou no plano: a proposta continua à espera
   A_MEIO: 'a_meio', // o aceite começou e não acabou: só aceitar outra vez o acaba
+  PARTES: 'partes', // nada mudou: o plano tem outras partes, que o ecrã ainda não mostrou
 });
 /* Outro aparelho mudou a proposta entre ler e escrever: lê-se tudo outra vez. */
 const PLAN_CHANGED = Object.freeze({ again: true });
@@ -1145,8 +1146,11 @@ export const useAppStore = create((set, get) => ({
      como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. Com
      `already: true`, a proposta já estava aceite, ou recusada: não foi este pedido que o fez,
      nem outro igual deste aparelho cuja resposta se perdeu. Com `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
-     traz a marca, a diz à Carol. */
-  answerPlan: (planId, accept) => {
+     traz a marca, a diz à Carol.
+     `partes`: os ids das partes que o ecrã mostrou, por ordem, a mesma lista em todas as chamadas da
+     mesma resposta. Se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e mostra-as.
+     Confere-se ao responder à primeira; a meio, parar é que deixava o plano por metade. */
+  answerPlan: (planId, accept, { partes = null } = {}) => {
     // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
     [...planAnswers.values()].filter((e) => Date.now() - e.at >= PLAN_ANSWER_MAX_MS).forEach((e) => e.expire());
     const running = planAnswers.get(planId);
@@ -1156,7 +1160,7 @@ export const useAppStore = create((set, get) => ({
       return running.promise.catch(() => null).then((answer) => {
         if (!still()) return { ok: false, reason: PLAN_ANSWER.FALHOU };
         if (answer?.ok) return { ok: false, reason: answer.reason, already: true, shared: true };
-        return get().answerPlan(planId, accept);
+        return get().answerPlan(planId, accept, { partes });
       });
     }
     /* Outra proposta a ser respondida (treino e refeições, uma a seguir à outra): espera-se por
@@ -1194,7 +1198,7 @@ export const useAppStore = create((set, get) => ({
       }
       startClock();
       let answer = PLAN_CHANGED;
-      for (let turn = 0; turn < 3 && answer.again; turn += 1) answer = await get().applyPlanAnswer(planId, accept, run);
+      for (let turn = 0; turn < 3 && answer.again; turn += 1) answer = await get().applyPlanAnswer(planId, accept, run, partes);
       return answer.again ? { ok: false, reason: PLAN_ANSWER.A_MEIO } : answer;
     };
     /** O que se diz: uma resposta igual que se perdeu aqui, e que afinal ficou gravada, é deste aparelho. */
@@ -1202,7 +1206,7 @@ export const useAppStore = create((set, get) => ({
     const told = (answer) => {
       if (!mine()) return answer;
       const key = answerKey(user, planId, accept);
-      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO].includes(answer.reason)) { if (run.sent) lostAnswers.add(key); return answer; }
+      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO, PLAN_ANSWER.PARTES].includes(answer.reason)) { if (run.sent) lostAnswers.add(key); return answer; }
       const lost = lostAnswers.delete(key);
       if (!answer.ok) return answer;
       lostAnswers.delete(answerKey(user, planId, !accept));
@@ -1219,7 +1223,7 @@ export const useAppStore = create((set, get) => ({
 
   /* A resposta em si. Só a answerPlan a chama, com a trava posta. A trava não
      chega a outro aparelho nem a outra aba: aí conta o que está na base. */
-  applyPlanAnswer: async (planId, accept, run) => {
+  applyPlanAnswer: async (planId, accept, run, partes = null) => {
     // Se a conta mudar a meio, acaba sem recarregar nada nem pedir um resumo (pago) na de quem entrou.
     const sameAccount = accountGuard(get);
     const still = () => sameAccount() && !run.expired;
@@ -1271,13 +1275,41 @@ export const useAppStore = create((set, get) => ({
       return still() ? null : failed();
     };
 
+    const userId = get().session?.user?.id || get().profile?.id;
+    /* Um plano em partes só se responde inteiro: com uma semana em falta, ou com partes que o ecrã não
+       mostrou, não se grava nada e a proposta fica por rever. Sem conseguir ler, também não. Devolve null
+       se se pode seguir. Só para propostas de treino. */
+    const stopIfIncomplete = async () => {
+      if (!accept && !partes) return null;
+      const [plansRes, messagesRes] = await Promise.all([
+        supabase.from('coach_plans').select('id, status, accepted_at, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
+          .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
+        supabase.from('coach_messages').select('role, content, created_at, plan_continuation')
+          .eq('user_id', userId).order('created_at', { ascending: false }).limit(80),
+      ]);
+      const chainErr = plansRes.error || messagesRes.error;
+      if (chainErr) { console.error('Error reading the parts of the plan:', chainErr); return failed(); }
+      if (!still()) return failed();
+      const plans = (plansRes.data || []).filter(isTrainingPlan);
+      // As mensagens vêm da mais recente para a mais antiga; a promessa que conta é a última.
+      const messages = [...(messagesRes.data || [])].reverse();
+      if (partes && !planPartsMatch(planId, partes, plans, messages, accept)) return { ok: false, reason: PLAN_ANSWER.PARTES };
+      if (accept && planChainHasGap(planId, plans, messages)) {
+        console.error('The plan has a missing week: nothing was accepted.');
+        return failed();
+      }
+      return null;
+    };
+
     if (!accept) {
-      const { data: proposal, error: readErr } = await supabase.from('coach_plans').select('status, supersedes_plan_id, accepted_at').eq('id', planId).maybeSingle();
+      const { data: proposal, error: readErr } = await supabase.from('coach_plans').select('status, supersedes_plan_id, accepted_at, coach_plan_items(kind)').eq('id', planId).maybeSingle();
       if (readErr) { console.error('Error reading proposal to reject:', readErr); return failed(); }
       // Já aceite noutro aparelho, por exemplo: recusar agora tirava ao atleta o plano que ele tem.
       if (proposal?.status !== 'proposto') return answeredElsewhere();
       if (proposal.accepted_at) return { ok: false, reason: PLAN_ANSWER.A_MEIO };
       if (!still()) return failed();
+      const incomplete = isTrainingPlan(proposal) ? await stopIfIncomplete() : null;
+      if (incomplete) return incomplete;
       /* Se um aceite anterior falhou a meio, os treinos já FEITOS do bloco
          antigo podem já estar nesta proposta (a mudança vem antes do fecho —
          ver mais abaixo). Recusá-la levava-os com ela, e o plano deixava de
@@ -1303,7 +1335,6 @@ export const useAppStore = create((set, get) => ({
       return run.answer;
     }
 
-    const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return failed();
 
     // Obter dados da proposta a aceitar
@@ -1372,21 +1403,9 @@ export const useAppStore = create((set, get) => ({
       }
     }
 
-    /* Uma parte de um plano em partes só se aceita com a cadeia inteira: com uma semana em falta não se
-       grava nada, e a proposta fica por rever. Sem conseguir ler, também não se grava. */
     if (!run.started && isTrainingPlan(newPlan)) {
-      const [plansRes, messagesRes] = await Promise.all([
-        supabase.from('coach_plans').select('id, status, accepted_at, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
-          .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
-        supabase.from('coach_messages').select('role, content, created_at, plan_continuation')
-          .eq('user_id', userId).order('created_at', { ascending: false }).limit(80),
-      ]);
-      const chainErr = plansRes.error || messagesRes.error;
-      if (chainErr) { console.error('Error reading the parts of the plan:', chainErr); return failed(); }
-      if (planChainHasGap(planId, (plansRes.data || []).filter(isTrainingPlan), messagesRes.data)) {
-        console.error('The plan has a missing week: nothing was accepted.');
-        return failed();
-      }
+      const incomplete = await stopIfIncomplete();
+      if (incomplete) return incomplete;
     }
 
     // Identificar se esta proposta adapta um plano ativo existente
