@@ -37,6 +37,20 @@ describe('milhares com espaço', () => {
     expect(screen.getAllByText(/8 400 passos/).length).toBeGreaterThan(0);
   });
 
+  /* Revisão da ligação ao plano, 6: kcal, ml e metros com o mesmo espaço que os passos. */
+  it('o cartão da corrida: «1 250 kcal», «1 800 ml» e «1 200 m de subida»', () => {
+    render(<RunCard run={{ id: 'r2', date: '2026-12-24', kind: 'treino', distance_km: 30, duration_seconds: 10800, details: { calories_kcal: 1250, sweat_loss_ml: 1800, elevation_gain_m: 1200 } }} defaultExpanded hideActions />);
+    expect(screen.getAllByText(/1 250 kcal/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 800 ml transpiração/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 200 m de subida/).length).toBeGreaterThan(0);
+  });
+  it('o contrário: três algarismos ficam como estão («650 kcal», «400 ml», «85 m»)', () => {
+    render(<RunCard run={{ id: 'r3', date: '2026-12-24', kind: 'treino', distance_km: 8, duration_seconds: 2700, details: { calories_kcal: 650, sweat_loss_ml: 400, elevation_gain_m: 85 } }} defaultExpanded hideActions />);
+    expect(screen.getAllByText(/^650 kcal$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^400 ml transpiração$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^85 m de subida$/).length).toBeGreaterThan(0);
+  });
+
   it('o alvo dos anéis do Início: «/ 2 400 kcal»', () => {
     render(<StatusCard gauges={{ macros: [{ key: 'kcal', label: 'Calorias', value: 900, target: 2400, unit: 'kcal', color: 'red' }], water: { label: 'Água', value: 0.8, target: 2, unit: 'L', display: '0,8', targetDisplay: '2,0', color: 'blue' } }} />);
     expect(screen.getByTestId('ring-kcal').textContent).toContain('/ 2\u00a0400 kcal');

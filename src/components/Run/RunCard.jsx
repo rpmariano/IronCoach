@@ -143,13 +143,14 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
   const totalSteps = details.total_steps;
 
   // As pílulas das métricas do relógio (a distância e o ritmo já estão no cabeçalho do cartão).
+  // Kcal, ml e metros com o mesmo espaço nos milhares que os passos (revisão da ligação ao plano, 6).
   const chips = [
-    sweatLoss ? { key: 'sweat', label: `${sweatLoss} ml transpiração` } : null,
+    sweatLoss ? { key: 'sweat', label: `${fmtNumber(sweatLoss, 0)} ml transpiração` } : null,
     totalSteps ? { key: 'steps', label: `${fmtNumber(totalSteps, 0)} passos` } : null,
-    elevation ? { key: 'elev', label: `${elevation} m de subida` } : null,
+    elevation ? { key: 'elev', label: `${fmtNumber(elevation, 0)} m de subida` } : null,
     cadence ? { key: 'cad', label: `${cadence} spm méd` } : null,
     maxCadence ? { key: 'maxcad', label: `${maxCadence} spm máx` } : null,
-    calories ? { key: 'cal', label: `${calories} kcal` } : null,
+    calories ? { key: 'cal', label: `${fmtNumber(calories, 0)} kcal` } : null,
     vo2max ? { key: 'vo2', label: `VO2 máx ${vo2max}` } : null,
     avgHr ? { key: 'avghr', label: `${avgHr} bpm méd` } : null,
     maxHr ? { key: 'maxhr', label: `${maxHr} bpm máx` } : null,
