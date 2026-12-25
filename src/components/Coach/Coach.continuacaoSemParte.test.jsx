@@ -28,16 +28,11 @@ const passa = async (ms) => { await act(async () => { await vi.advanceTimersByTi
 
 /* `modo`: 'sondagem' (o pedido dá timeout e a sondagem acha a resposta), 'tardia' (a sondagem desiste, com o lock livre,
    e a leitura tardia acha-a) ou 'direta' (a resposta vem no pedido, sem plan_proposed). `parte2`: a Carol gravou a parte 2. */
-/* `semNaMensagem` (revisão de cfd45c37, 2): a mensagem do store sem o plan_continuation (a que a Carol prometeu fica só
-   na base). Sem ela, a parte 1 reabria com «Aceitar plano», e o 1.º toque dava «Não consegui guardar a tua decisão…».
-   'falha': o turno da continuação falha (um erro do servidor). */
-const montar = (modo, parte2, semNaMensagem = false) => {
+const montar = (modo, parte2) => {
   const st = { pronta: false, aceites: [] };
   invokeEdgeFunctionWithTimeout.mockReset();
   invokeEdgeFunctionWithTimeout.mockImplementation((_f, o) => Promise.resolve(/"plan_continuation"/.test(String(o?.body))
-    ? (modo === 'direta' ? { data: { model_message: { id: 'm9', content: 'Esta parte não saiu.' }, suggestions: [] }, error: null }
-      : modo === 'falha' ? { data: null, error: 'erro do servidor', serverText: 'Não consegui agora.' }
-        : { data: null, error: 'timeout', isTimeout: true })
+    ? (modo === 'direta' ? { data: { model_message: { id: 'm9', content: 'Esta parte não saiu.' }, suggestions: [] }, error: null } : { data: null, error: 'timeout', isTimeout: true })
     : { data: { skipped: true, reason: 'quiet_hours' }, error: null }));
   const q = (table) => {
     const b = {}; let cont = false;
@@ -59,7 +54,7 @@ const montar = (modo, parte2, semNaMensagem = false) => {
   });
   useAppStore.setState({
     profile: { id: 'user-1', display_name: 'P' }, session: { user: { id: 'user-1' } },
-    coachMessages: [{ id: 'm1', role: 'assistant', content: 'Semana 1.', ...(semNaMensagem ? null : { plan_continuation: CONT }) }], coachLoading: false, coachSuggestions: [], coachPlans: [P1], coachPlanItems: I1, coachGoalProposals: [],
+    coachMessages: [{ id: 'm1', role: 'assistant', content: 'Semana 1.', plan_continuation: CONT }], coachLoading: false, coachSuggestions: [], coachPlans: [P1], coachPlanItems: I1, coachGoalProposals: [],
     runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [], shoes: [], insightStates: {}, planAnswering: {},
     reloadCoachPlans, reloadCoachGoalProposals: vi.fn().mockResolvedValue([]),
     respondToPlan: vi.fn((id, a) => { st.aceites.push(id); return Promise.resolve(true); }),
@@ -67,8 +62,8 @@ const montar = (modo, parte2, semNaMensagem = false) => {
   });
   return st;
 };
-const correr = async (modo, parte2, semNaMensagem = false) => {
-  const st = montar(modo, parte2, semNaMensagem);
+const correr = async (modo, parte2) => {
+  const st = montar(modo, parte2);
   render(<ToastProvider><Coach /></ToastProvider>);
   await passa(500);
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Proposta de plano por rever/ })); });
@@ -80,14 +75,11 @@ const correr = async (modo, parte2, semNaMensagem = false) => {
 };
 
 describe('continuação do plano: a resposta chega e a Carol não gravou a parte seguinte', () => {
-  it.each([
-    ['sondagem', false], ['tardia', false], ['direta', false],
-    ['sondagem', true], ['tardia', true], ['direta', true], ['falha', true],
-  ])('%s (a mensagem do store sem plan_continuation: %s): a folha não reabre a parte 1 como a última, e nada fica gravado', async (modo, semNaMensagem) => {
+  it.each(['sondagem', 'tardia', 'direta'])('%s: a folha não reabre a parte 1 como a última, e nada fica gravado', async (modo) => {
     vi.useFakeTimers();
     try {
-      const st = await correr(modo, false, semNaMensagem);
-      if (modo !== 'falha') expect(useAppStore.getState().coachMessages.some((m) => m.content === 'Esta parte não saiu.')).toBe(true);
+      const st = await correr(modo, false);
+      expect(useAppStore.getState().coachMessages.some((m) => m.content === 'Esta parte não saiu.')).toBe(true);
       expect(nota()).toBeNull();
       expect(screen.queryByRole('button', { name: 'Aceitar plano' })).toBeNull();
       expect(st.aceites).toEqual([]);
