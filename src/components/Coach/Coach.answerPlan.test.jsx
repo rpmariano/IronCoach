@@ -450,10 +450,14 @@ describe('Coach: a regra única de responder, em tabela', () => {
     if (folha === 'fora da Carol') await act(async () => { r.rerender(<ToastProvider><div /></ToastProvider>); });
     const resposta = { data: P.linhas, error: null };
     if (como === 'rápida') await act(async () => { f.res(resposta); });
-    if (como === 'lenta') setTimeout(() => f.res(resposta), 800);
+    /* A lenta chega aos 800 ms, depois do prazo do toque. Espera-se que chegue (waitFor), em vez de 1000 ms fixos com
+       200 ms de margem: com a máquina carregada, falhava no CI de master (revisão de cfd45c37, 4). */
+    let chegou = false;
+    if (como === 'lenta') setTimeout(() => { chegou = true; f.res(resposta); }, 800);
     if (como === '500') await act(async () => { f.res({ data: null, error: { message: 'erro do servidor', code: '500' } }); });
     if (como === 'sem rede') await act(async () => { f.rej(new TypeError('Failed to fetch')); });
-    await espera(como === 'pendurada' ? 3400 : como === 'lenta' ? 1000 : 120);
+    if (como === 'lenta') await waitFor(() => expect(chegou).toBe(true), { timeout: 5000 });
+    await espera(como === 'pendurada' ? 3400 : 120);
 
     const sabe = como === 'rápida' || como === 'lenta';
     const responde = sabe && partes === 'uma';
@@ -472,7 +476,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
     // A folha aberta fica aberta; com as partes achadas, mostra-as.
     if (folha === 'aberta' && !responde) {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      if (sabe) expect(screen.getByRole('button', { name: 'Recusar todas as partes' })).toBeInTheDocument();
+      if (sabe) expect(await screen.findByRole('button', { name: 'Recusar todas as partes' })).toBeInTheDocument();
     }
     aviso.mockRestore();
   }, 15000);
