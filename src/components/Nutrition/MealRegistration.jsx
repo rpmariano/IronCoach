@@ -197,7 +197,32 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (typeof tirar === 'function') avisosDasFotos.current.add(tirar);
     return tirar;
   };
+  // Os dos alimentos tirados («… saiu da lista.»), à parte (ver tirarDosAlimentos).
+  const avisosDosAlimentos = useRef(new Set());
+  const avisoDeAlimento = (...args) => {
+    const tirar = avisoComAnular(...args);
+    if (typeof tirar === 'function') avisosDosAlimentos.current.add(tirar);
+    return tirar;
+  };
   const relerAvisoRef = useRef(null);
+  /* Um «Anular» só vive enquanto o que ele repõe ainda assenta no que está no ecrã (revisão de 4f6a946d, 15; uma regra
+     em vez de três remendos). Dois «Anular» de tipos diferentes à vista mandavam um pedido errado: o Sumo a dobrar
+     (anular a releitura e depois o Sumo), o Arroz 100 e o Arroz 150 (anular a foto depois de corrigir o Arroz), ou a
+     leitura da foto antiga a valer para a nova (anular o Sumo depois de trocar a foto).
+     - Mexer nas fotos (tirar, juntar, trocar, reler, ou anular uma dessas) tira os dos alimentos (tirarDosAlimentos).
+     - Tirar ou corrigir um alimento (nome ou gramas) tira os das fotos e o «Li as fotos outra vez.» (tirarDasFotos).
+     - Dois alimentos tirados seguidos: os dois ficam. Juntar um alimento novo não tira nada. Reler não tira o da foto
+       (ver tirarAvisos). */
+  const tirarDe = (conjunto) => {
+    conjunto.forEach((tirar) => { tirar?.(); avisosDoRegisto.current.delete(tirar); });
+    conjunto.clear();
+  };
+  const tirarDosAlimentos = () => tirarDe(avisosDosAlimentos.current);
+  const tirarDasFotos = () => {
+    tirarDe(avisosDasFotos.current);
+    if (typeof relerAvisoRef.current === 'function') { relerAvisoRef.current(); avisosDoRegisto.current.delete(relerAvisoRef.current); }
+    relerAvisoRef.current = null;
+  };
   /* Os «Anular» que saem de uma vez (revisão final do lote, 12, a regra de b6fe3542). Enquanto se analisava, «Anular»
      dizia «Anulado.» e o pedido já tinha ido sem o alimento.
      - Quando o guardar começa mesmo (um guardar travado pelo formulário não tira nada): saem TODOS, fotos incluídas
@@ -211,6 +236,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const tirarAvisos = ({ fotos = false } = {}) => {
     avisosDoRegisto.current.forEach((tirar) => { if (fotos || !avisosDasFotos.current.has(tirar)) { tirar?.(); avisosDoRegisto.current.delete(tirar); } });
     if (fotos) avisosDasFotos.current.clear();
+    avisosDosAlimentos.current.clear();
     relerAvisoRef.current = null;
   };
   useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
@@ -470,6 +496,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     && !(contentUnchanged && manualItems.length === 0);
 
   const updateManualItem = (key, patch) => {
+    // Corrigir um alimento: os «Anular» das fotos e da releitura já não assentam no ecrã (15).
+    tirarDasFotos();
     setManualItems(prev => prev.map(i => (i.key === key ? { ...i, ...patch } : i)));
     setIsFormDirty(true);
   };
@@ -507,10 +535,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     // Uma foto que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
+    // Mexer nas fotos: os «Anular» dos alimentos já não assentam no ecrã (15).
+    if (juntadas.length) tirarDosAlimentos();
     if (antes && juntadas.length) {
       const seqDepois = readGenRef.current;
       // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
       avisoDeFoto(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
+        tirarDosAlimentos();
         setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
         /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
            sem a foto, pede-se nova leitura. */
@@ -531,11 +562,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const antes = { photo: photos[idx], readState, readNote, readAttempt, readQs, readAnswers };
     setPhotos(prev => prev.filter((_, i) => i !== idx));
     forgetRead();
+    tirarDosAlimentos();
     // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
     const seqDepois = readGenRef.current;
     avisoDeFoto('Foto removida.', () => {
+      tirarDosAlimentos();
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
       // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
@@ -553,9 +586,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const antes = { photos, readState, readNote, readAttempt, readQs, readAnswers };
     setPhotos([]);
     forgetRead();
+    tirarDosAlimentos();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
     const seqDepois = readGenRef.current;
     avisoDeFoto(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
+      tirarDosAlimentos();
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
       // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
@@ -638,6 +673,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           // As fotos mudaram depois de reler (a regra do ponto 7 da 20.ª): o aviso sai (forgetRead), porque a
           // leitura de antes já não é destas fotos.
           relerAvisoRef.current = avisoComAnular('Li as fotos outra vez.', () => {
+            tirarDosAlimentos();
             cancelarLeitura();
             setReadState(antes.readState);
             setReadQs(antes.readQs);
@@ -667,6 +703,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const updateReadItem = (key, patch) => {
+    tirarDasFotos();
     setReadState(prev => (prev ? { ...prev, items: prev.items.map(i => (i.key === key ? { ...i, ...patch } : i)) } : prev));
     setIsFormDirty(true);
   };
@@ -679,6 +716,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const item = readState.items[idx];
     if (!item) return;
     const antes = { readState, readQs, readAnswers };
+    tirarDasFotos();
     const nome = String(item.name || '').trim().toLowerCase();
     const sobreEle = (q) => String(q?.item_name || '').trim().toLowerCase() === nome;
     const ficam = readQs.filter(q => !sobreEle(q));
@@ -696,7 +734,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
        repunha a leitura inteira e perdia as gramas corrigidas entretanto. */
     const perguntasDele = readQs.filter(sobreEle);
     const respostasDele = Object.fromEntries(Object.entries(readAnswers || {}).filter(([id]) => perguntasDele.some(q => q.id === id)));
-    avisoComAnular(`${item.name} saiu da lista.`, () => {
+    avisoDeAlimento(`${item.name} saiu da lista.`, () => {
       setReadState(prev => {
         if (!prev) return antes.readState;
         if (prev.items.some(i => i.key === key)) return prev;
@@ -1004,11 +1042,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setManualItems(prev => prev.filter(i => i.key !== key));
     setIsFormDirty(true);
     if (!item) return;
+    tirarDasFotos();
     // A lista vê-se do mais recente para o mais antigo: o vizinho conta-se nessa ordem.
     const vistos = [...document.querySelectorAll('[data-testid="meal-items"] [id^="mr-item-"]')].map((el) => el.id);
     const naLista = Math.max(0, vistos.indexOf(`mr-item-${key}`));
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-items"]'), prefix: 'Remover ', index: naLista, fallback: () => document.querySelector('[data-testid="meal-add-title"]') || itemNameRef.current });
-    avisoComAnular(`${item.name} saiu da lista.`, () => {
+    avisoDeAlimento(`${item.name} saiu da lista.`, () => {
       setManualItems(prev => {
         if (prev.some(i => i.key === key)) return prev;
         const next = [...prev];
