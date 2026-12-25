@@ -194,3 +194,26 @@ describe('DurationInput — um ritmo (clock)', () => {
     expect(input.getAttribute('data-problem')).toMatch(/45:30, 1:05:10 ou 1h05/);
   });
 });
+
+/* Revisão de b183ccb5: no ritmo (`clock`), «1230» escrito tecla a tecla ficava «1:230», com erro (antes dava 12:30).
+   O teclado de muitos telemóveis não tem «:». Tecla a tecla, e não colado. */
+describe('DurationInput — o ritmo escrito tecla a tecla', () => {
+  function Ritmo() {
+    const [v, setV] = useState('');
+    return <DurationInput aria-label="Ritmo" clock value={v} onChange={setV} />;
+  }
+  const teclar = (input, texto) => { for (const c of texto) fireEvent.change(input, { target: { value: input.value + c } }); };
+  it.each([['415', '4:15'], ['1030', '10:30'], ['1230', '12:30'], ['1500', '15:00'], ['4:15 /km', '4:15 /km']])('«%s» tecla a tecla fica «%s», sem erro', (escrito, fica) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    teclar(input, escrito);
+    expect(input.value).toBe(fica);
+    expect(input).not.toHaveAttribute('data-problem');
+  });
+  it('o contrário: «4:5» não vira 0:45', () => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    teclar(input, '4:5');
+    expect(input.value).toBe('4:5');
+  });
+});

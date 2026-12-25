@@ -47,7 +47,9 @@ export const DURATION_UNREAD = (text) => `Não percebi «${String(text).trim()}�
 function clockText(s) {
   if (hasLetters(s)) return null;
   if (/^\d{1,2}$/.test(s)) return s.replace(/^0(?=\d)/, '');
-  if (/^\d+$/.test(s) || /^\d+:\d\d$/.test(s)) return formatDurationDigits(s);
+  /* «1:23» e mais um algarismo («1:230», tecla a tecla) continua a máscara: 12:30 (revisão do coordenador, bloqueava). O teclado
+     de muitos telemóveis não tem «:»; ficava «1:230», com erro. */
+  if (/^\d+$/.test(s) || /^\d+:\d\d$/.test(s) || /^\d+:\d{3}$/.test(s)) return formatDurationDigits(s);
   return s;
 }
 export function durationText(raw, { clock = false } = {}) {
