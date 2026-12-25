@@ -46,7 +46,8 @@ export default function RaceInfoPanel({ ev }) {
         return;
       }
       if (data?.race_event) {
-        setRaceEvents(raceEvents.map((r) => (r.id === ev.id ? data.race_event : r)));
+        /* A lista de agora, não a do desenho (21.ª crítica, n.º 4): a resposta chega depois e repunha a antiga. */
+        setRaceEvents((useAppStore.getState().raceEvents || []).map((r) => (r.id === ev.id ? data.race_event : r)));
         showToast('Informação da prova atualizada.', 'success', { haptic: 'success' });
       } else if (data?.message) {
         showToast(data.message, 'error');

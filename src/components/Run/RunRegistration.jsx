@@ -2925,7 +2925,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               console.warn('Prints não removidos da corrida', err);
             }
           }
-          setRuns(runs.map(r => (r.id === runIdToEdit ? updatedRun : r)));
+          /* A lista de agora, não a do desenho (21.ª crítica, n.º 4): a resposta chega depois e repunha a antiga. */
+          setRuns((useAppStore.getState().runs || []).map(r => (r.id === runIdToEdit ? updatedRun : r)));
           useAppStore.getState().clearDismissedIntervention(runIdToEdit);
           // A Carol falhou e veio a análise de antes: não houve reanálise (revisão da análise ao guardar, 5).
           await finishSavedRun(updatedRun, reanalisou('run', runs.find(r => r.id === runIdToEdit), updatedRun) ? `${NomeReg} reanalisada pela Carol` : `${NomeReg} atualizada`);
@@ -2935,7 +2936,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           if (error) throw error;
           const currentRun = runs.find(r => r.id === runIdToEdit);
           const updatedRun = currentRun ? { ...currentRun, ...payload } : payload;
-          setRuns(runs.map(r => r.id === runIdToEdit ? { ...r, ...payload } : r));
+          setRuns((useAppStore.getState().runs || []).map(r => r.id === runIdToEdit ? { ...r, ...payload } : r));
           await finishSavedRun(updatedRun, `${NomeReg} atualizada`);
         }
         return;

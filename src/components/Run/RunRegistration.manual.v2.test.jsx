@@ -99,6 +99,24 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.getByRole('button', { name: 'Guardar alterações' })).toBeEnabled();
   });
 
+  /* 21.ª crítica, n.º 4: guardar a edição escrevia a lista do desenho, e uma corrida gravada entretanto desaparecia. */
+  it('a editar, a resposta não repõe a lista antiga: a corrida gravada entretanto fica', async () => {
+    const antiga = { id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
+    useAppStore.setState({ runs: [antiga] });
+    let chega;
+    mocks.invoke.mockReturnValue(new Promise((r) => { chega = r; }));
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-old" />);
+    await screen.findByTestId('v2-reg-step5');
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+    const nova = { ...antiga, id: 'r-nova', name: 'Rodagem' };
+    act(() => { useAppStore.setState({ runs: [...useAppStore.getState().runs, nova] }); });
+    await act(async () => { chega({ data: { run: { ...antiga, distance_km: 9 } }, error: null }); });
+    await waitFor(() => expect(useAppStore.getState().runs.find((r) => r.id === 'r-old').distance_km).toBe(9));
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['r-old', 'r-nova']);
+  });
+
   // 19.ª crítica, P2: apagar a distância e o tempo de uma corrida gravada e guardar levava null aos dois.
   it('a editar, apagar a distância e o tempo que a corrida tinha não deixa guardar e diz o que falta', async () => {
     const antiga = { id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };

@@ -759,6 +759,9 @@ function RunAgenda({ onClose, onRestart = null }) {
     localRaceEventsWriteRef.current = next;
     setRaceEvents(next);
   };
+  /* A lista de agora, não a do desenho (21.ª crítica, n.º 4): uma resposta que chegava depois de outra escrita
+     repunha a lista antiga por cima, e a prova acabada de mudar voltava atrás. */
+  const provasAgora = () => useAppStore.getState().raceEvents || [];
 
   // Memórias guardadas na persiana do Hub embutido (e o balanço da Carol,
   // pelo mesmo caminho): a mesma escrita local do
@@ -770,8 +773,9 @@ function RunAgenda({ onClose, onRestart = null }) {
   const handleMemoriesSaved = (patch) => {
     const id = editingEventId;
     if (!id || !patch) return;
-    writeRaceEventsLocally(raceEvents.map(e => (e.id === id ? { ...e, ...patch } : e)));
-    setDraft(prev => ({ ...prev, ...patch }));
+    writeRaceEventsLocally(provasAgora().map(e => (e.id === id ? { ...e, ...patch } : e)));
+    // Só no rascunho da mesma prova: entretanto pode ter-se aberto outra.
+    setDraft(prev => (prev?.id === id ? { ...prev, ...patch } : prev));
   };
 
   // "Marcar como concluída" a partir do Hub embutido (RaceHubView) — a mesma
@@ -782,12 +786,12 @@ function RunAgenda({ onClose, onRestart = null }) {
   const handleMarkCompleted = async (ev) => {
     const id = ev?.id || editingEventId;
     if (!id) return;
-    const previous = raceEvents;
-    writeRaceEventsLocally(raceEvents.map(e => e.id === id ? { ...e, status: 'concluida' } : e));
+    const previous = provasAgora();
+    writeRaceEventsLocally(previous.map(e => e.id === id ? { ...e, status: 'concluida' } : e));
     // Só o campo que mudou: o efeito de carregamento não repõe o canónico
     // nesta escrita, por isso é este setDraft que mantém o Hub coerente —
     // e é por isso também que o resto do rascunho (e o isDirty) sobrevive.
-    setDraft(prev => ({ ...prev, status: 'concluida' }));
+    setDraft(prev => (prev?.id === id ? { ...prev, status: 'concluida' } : prev));
     try {
       const { error } = await sameAccount(supabase.from('race_events').update({ status: 'concluida' }).eq('id', id));
       if (error) throw error;
@@ -805,8 +809,10 @@ function RunAgenda({ onClose, onRestart = null }) {
       }, { haptic: 'success' });
     } catch (err) {
       console.error(err);
-      writeRaceEventsLocally(previous);
-      setDraft(prev => ({ ...prev, status: previous.find(e => e.id === id)?.status || 'agendada' }));
+      // Só o estado desta prova volta atrás: o resto da lista pode ter mudado entretanto.
+      const antes = previous.find(e => e.id === id)?.status || 'agendada';
+      writeRaceEventsLocally(provasAgora().map(e => (e.id === id ? { ...e, status: antes } : e)));
+      setDraft(prev => (prev?.id === id ? { ...prev, status: antes } : prev));
       showToast('Não consegui marcar a prova como concluída.', 'error');
     }
   };
@@ -829,12 +835,13 @@ function RunAgenda({ onClose, onRestart = null }) {
       updateDraft('course_profile', nextProfile);
       return true;
     }
-    const res = await sameAccount(saveCourseProfile({ raceId: editingEventId, userId: profile?.id, profile: nextProfile }));
+    const id = editingEventId;
+    const res = await sameAccount(saveCourseProfile({ raceId: id, userId: profile?.id, profile: nextProfile }));
     if (!res.ok) { setCourseError(res.message); return false; }
     // A lista de agora, não a do render (revisão 2 da 19.ª, médio 3): o «Anular» 8 s depois repunha a de
     // quando se tocou em «Remover», e uma prova concluída entretanto perdia o estado no ecrã.
-    writeRaceEventsLocally((useAppStore.getState().raceEvents || []).map(e => (e.id === editingEventId ? { ...e, ...res.patch } : e)));
-    setDraft(prev => ({ ...prev, course_profile: nextProfile }));
+    writeRaceEventsLocally(provasAgora().map(e => (e.id === id ? { ...e, ...res.patch } : e)));
+    setDraft(prev => (prev?.id === id ? { ...prev, course_profile: nextProfile } : prev));
     return true;
   };
   const handleCourseFile = async (file) => {
@@ -935,6 +942,7 @@ function RunAgenda({ onClose, onRestart = null }) {
   const handleFetchWebInfo = async () => {
     if (!draft.website?.trim()) return;
     setFetchingWebInfo(true);
+    const id = editingEventId;
     try {
       const body = editingEventId
         ? { race_event_id: editingEventId }
@@ -958,12 +966,12 @@ function RunAgenda({ onClose, onRestart = null }) {
         return;
       }
       if (data?.race_event) {
-        writeRaceEventsLocally(raceEvents.map(e => e.id === editingEventId ? data.race_event : e));
+        writeRaceEventsLocally(provasAgora().map(e => e.id === id ? data.race_event : e));
         // Direto, não updateDraft: já está gravado no servidor, não é uma
         // alteração pendente que "Guardar" precise de submeter. E só este
         // campo: o efeito de carregamento ignora esta escrita (é nossa), por
         // isso o que estiver por gravar em "Detalhes" fica intacto.
-        setDraft(prev => ({ ...prev, web_info: data.race_event.web_info }));
+        setDraft(prev => (prev?.id === id ? { ...prev, web_info: data.race_event.web_info } : prev));
         showToast('Informação da prova atualizada.', 'success', { haptic: 'success' });
       } else if (data?.web_info) {
         updateDraft('web_info', data.web_info);
@@ -1166,7 +1174,7 @@ function RunAgenda({ onClose, onRestart = null }) {
           .update(payload)
           .eq('id', editingEventId));
         if (error) throw error;
-        setRaceEvents(raceEvents.map(e => e.id === editingEventId ? { ...e, ...payload } : e));
+        setRaceEvents(provasAgora().map(e => e.id === editingEventId ? { ...e, ...payload } : e));
       } else {
         // O mesmo id em todas as tentativas deste formulário (vai no rascunho): repetir não duplica.
         const newId = draft.new_id || newClientRequestId();
@@ -1195,7 +1203,7 @@ function RunAgenda({ onClose, onRestart = null }) {
         if (error) throw error;
         if (data) {
           createdRaceId = data.id;
-          setRaceEvents([...raceEvents, data]);
+          setRaceEvents([...provasAgora().filter(e => e.id !== data.id), data]);
           // Site preenchido, mas o atleta não pediu "Obter informação" antes
           // de gravar (web_info continua null) — pede-o agora, em segundo
           // plano, em vez de obrigar a voltar a esta prova só para lembrar
