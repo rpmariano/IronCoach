@@ -713,6 +713,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A linha «O plano» vai com a janela do plano aceite (computeAcceptedWindow), que conta também o de refeições:
      só com ele, o ecrã mostra as refeições de cada dia e a linha saía do Início (revisão da navegação, 2). */
   const temJanela = !!computeAcceptedWindow(coachPlans, coachPlanItems, today);
+  /* Só com planos de refeições em curso, a linha diz «Refeições sugeridas» (o título dessa parte n'O plano): «Os
+     próximos treinos, um a um» prometia treinos que não há (revisão da navegação). */
+  const planosEmCurso = (coachPlans || []).filter((p) => p?.status === 'aceite' && String(p.period_end || '') >= today);
+  const soRefeicoes = !temPlano && planosEmCurso.length > 0 && planosEmCurso.every((p) => isMealsOnlyPlan(p, coachPlanItems));
   // A prova do plano (race_id) quando a há e ainda vem aí; senão, a próxima (a do herói).
   const provaDoPlano = planRaceAhead(coachPlans, raceEvents, today, race && raceDateISO > today ? race : null);
   const provaDoPlanoISO = provaDoPlano?.date?.slice(0, 10) || null;
@@ -1058,7 +1062,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">
             <span className="v2-row-t">O plano</span>
-            <span className="v2-row-s">Os próximos treinos, um a um</span>
+            <span className="v2-row-s">{soRefeicoes ? 'Refeições sugeridas' : 'Os próximos treinos, um a um'}</span>
           </span>
           <ChevronRight aria-hidden="true" />
         </button>

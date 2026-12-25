@@ -170,6 +170,8 @@ describe('Início v2 — um plano só de refeições (revisão do bloco B, Weekl
     await screen.findByTestId('home-v2', {}, { timeout: 15000 });
     expect(screen.queryByText('O último plano acabou')).toBeNull();
     expect(screen.getByTestId('home-v2-plano')).toHaveTextContent('O plano');
+    // Sem treinos, o subtítulo não os promete: «Refeições sugeridas», como n'O plano.
+    expect(screen.getByTestId('home-v2-plano').querySelector('.v2-row-s')).toHaveTextContent('Refeições sugeridas');
   });
 
   it('o caminho contrário: com um plano de treino que acabou, diz «O último plano acabou»', async () => {
