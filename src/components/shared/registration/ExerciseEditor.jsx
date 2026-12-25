@@ -123,7 +123,7 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
   );
 }
 
-function StrengthSets({ ex, last, onExercise, setProblem }) {
+function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null }) {
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
@@ -185,6 +185,7 @@ function StrengthSets({ ex, last, onExercise, setProblem }) {
                   onClick={(e) => {
                     const grupo = e.currentTarget.closest('.v2-exed-sets');
                     onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+                    onSetRemoved?.(idx, s);
                     // 19.ª crítica: o «Remover» da série vizinha, ou «Série» sem nenhuma.
                     focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('[data-testid="exed-add-set"]') });
                   }}
@@ -282,7 +283,7 @@ function V2Block({ className = '', children, ...rest }) {
 
 const CARDIO_LABEL = { duration: 'Tempo (min)', laps: 'Voltas' };
 
-function CardioRow({ ex, onExercise, setProblem = null }) {
+function CardioRow({ ex, onExercise, setProblem = null, onSetRemoved = null }) {
   const fields = cardioFieldsOf(ex);
   const unit = distanceUnitOf(ex);
   const keyOf = { duration: 'durationMin', distance: 'distance', laps: 'laps' };
@@ -328,6 +329,7 @@ function CardioRow({ ex, onExercise, setProblem = null }) {
           onClick={(e) => {
             const grupo = e.currentTarget.closest('.v2-exed-cardio');
             onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+            onSetRemoved?.(idx, s);
             focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('input') });
           }}
           aria-label={`Remover série ${idx + 1} de ${name}`}
@@ -361,7 +363,7 @@ function CardioRow({ ex, onExercise, setProblem = null }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
@@ -426,6 +428,20 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     if (openRequest?.key) setOpenKey(openRequest.key);
   }, [openRequest]);
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
+  /* O «Anular» de uma série tirada (textos do bloco C, aprovados a 2026-12-25), com o aviso de quem usa o editor
+     (`anularLinha`, useUndoToastChain): repõe a série no lugar dela, com os valores que tinha. Tirar outra substitui o
+     aviso; eliminar o exercício também o tira (o exercício tem o «Anular» dele). */
+  const serieTirada = (exKey) => (anularLinha ? (idx, serie) => {
+    anularLinha.tirarTodos();
+    anularLinha('Série removida.', () => {
+      const cur = latestRef.current;
+      const alvo = cur.find((e) => e.key === exKey);
+      if (alvo && !alvo.sets.some((x) => x.key === serie.key)) {
+        onChange(cur.map((e) => (e.key === exKey ? { ...e, sets: [...e.sets.slice(0, idx), serie, ...e.sets.slice(idx)] } : e)));
+      }
+      return true;
+    }, { encadear: false });
+  } : null);
   /* Eliminar um exercício leva as séries dele: com «Anular» (17.ª crítica, P2). O foco vai a «Adicionar
      exercício» (menuItem); o «Anular» repõe-no no mesmo sítio, sobre a lista desse momento, aberto. */
   const { showToast } = useToast();
@@ -439,6 +455,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     const i = exercises.findIndex(e => e.key === key);
     const ex = exercises[i];
     onChange(exercises.filter(e => e.key !== key));
+    anularLinha?.tirarTodos();
     /* O foco vai ao exercício vizinho (o que subiu, ou o anterior) e só sem nenhum a «Adicionar exercício»
        (19.ª crítica, igual às séries, parciais, prints e zonas). */
     setTimeout(() => {
@@ -660,8 +677,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     <p className="text-[12px] text-[var(--text-3)] break-words">da última vez: {lastText}</p>
                   )}
                   {type === 'cardio'
-                    ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />
-                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
+                    ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />
+                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />}
                   {/* #124 (v2): a afinação da máquina depois das séries; vazia, num «Detalhes». O objetivo e o
                       «Cumpriste?» vivem no «Como se faz» (2026-12-23). No cardio não há afinação: sem «Detalhes». */}
                   {type !== 'forca' ? null : showDetails ? (

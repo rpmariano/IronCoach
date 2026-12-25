@@ -83,6 +83,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
   const { showToast } = useToast();
   const mostrarAnular = useUndoToastChain(showToast);
+  // O «Anular» de uma série tirada (ExerciseEditor): à parte do dos prints; sai ao fechar ou ao começar uma leitura.
+  const anularLinha = useUndoToastChain(showToast);
 
   
   const isEditing = !!sessionIdToEdit;
@@ -672,8 +674,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const fromPhotos = photos.length > 0;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...photos];
-    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
-    mostrarAnular.tirarTodos();
+    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8), e o de uma série tirada também.
+    mostrarAnular.tirarTodos(); anularLinha.tirarTodos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
     const haviaLeitura = reviewedPhotos !== null;
     setReading(true);
@@ -1427,6 +1429,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           openRequest={openRequest}
           setProblem={setProblem}
           nameProblem={nameProblem}
+          anularLinha={anularLinha}
         />
       </RegistrationSection>
 

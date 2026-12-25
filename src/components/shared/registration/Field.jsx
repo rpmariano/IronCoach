@@ -212,6 +212,21 @@ export function useRowKeys() {
 
 /** O texto por ler das linhas a seguir à removida sobe uma linha com elas, porque o id é pelo índice
  *  (`prefixes`: os ids sem o índice, ex. 'rr-parcial-km-'); a última fica sem texto. */
+/** Os textos escritos de uma linha (`at`), para o «Anular» de a tirar. */
+export function rowDraftTexts(draftTexts, prefixes, at) {
+  return Object.fromEntries(prefixes.map((p) => [p, draftTexts?.texts?.[`${p}${at}`] ?? null]));
+}
+/** O contrário do shiftDraftTexts (o «Anular» de uma linha tirada): abre o lugar `at` numa lista de `length` linhas e
+    põe lá os textos que ela tinha. */
+export function insertDraftTexts(draftTexts, prefixes, at, length, textos) {
+  const set = draftTexts?.value?.set;
+  if (!set) return;
+  for (const p of prefixes) {
+    for (let j = length; j > at; j -= 1) set(`${p}${j}`, draftTexts.texts?.[`${p}${j - 1}`] ?? null);
+    set(`${p}${at}`, textos?.[p] ?? null);
+  }
+}
+
 export function shiftDraftTexts(draftTexts, prefixes, removed, length) {
   const set = draftTexts?.value?.set;
   if (!set) return;

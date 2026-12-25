@@ -65,7 +65,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts, useRowKeys, shiftDraftTexts, badFieldIn } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts, useRowKeys, shiftDraftTexts, rowDraftTexts, insertDraftTexts, badFieldIn } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -824,6 +824,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // O aviso «Corrida eliminada», como no cartão e no Calendário (fora do ToastProvider, nada).
   const toast = useToast();
   const mostrarAnular = useUndoToastChain(toast?.showToast);
+  /* O «Anular» de uma parcial ou de uma zona tirada (textos do bloco C, aprovados a 2026-12-25): repõe a linha no lugar
+     dela, com os valores que tinha (uma linha lida continua lida, uma escrita continua escrita). Tirar outra substitui o
+     aviso; sai ao fechar o formulário ou ao começar uma leitura dos prints. Um aviso à parte do dos prints. */
+  const anularLinha = useUndoToastChain(toast?.showToast);
+  const draftTextsRef = useRef(null);
+  draftTextsRef.current = draftTexts;
+  const linhaTirada = (mensagem, repor) => { anularLinha.tirarTodos(); anularLinha(mensagem, () => { repor(); return true; }, { encadear: false }); };
   /* A mesma regra do missingCoreV2: o tempo oficial (details.official_time_seconds) conta como
      tempo. Uma prova só com o tempo oficial não é uma corrida vazia. */
   const emptyCreatedRunV2 = () => {
@@ -3092,8 +3099,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!runPhotos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...runPhotos];
-    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
-    mostrarAnular.tirarTodos();
+    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8), e o de uma linha tirada também.
+    mostrarAnular.tirarTodos(); anularLinha.tirarTodos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a leitura, as correções, a pergunta e a resposta ficam.
     const haviaLeitura = !!readState;
     setReading(true);
@@ -4975,8 +4982,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                     <button 
                       onClick={(e) => {
                         const grupo = e.currentTarget.closest('[role="group"]');
+                        const tirada = hrZones[idx]; const textos = rowDraftTexts(draftTexts, ['rr-zona-min-'], idx);
                         setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true);
                         shiftDraftTexts(draftTexts, ['rr-zona-min-'], idx, hrZones.length);
+                        linhaTirada('Zona removida.', () => {
+                          const agora = liveForm.current.hrZones || [];
+                          insertDraftTexts(draftTextsRef.current, ['rr-zona-min-'], idx, agora.length, textos);
+                          setHrZones([...agora.slice(0, idx), tirada, ...agora.slice(idx)]); setIsFormDirty(true);
+                        });
                         focusAfterRemove({ scope: grupo, prefix: 'Remover zona ', index: idx, fallback: () => grupo?.querySelector('button') });
                       }} 
                       type="button" 
@@ -5057,8 +5070,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }) || (i === ultimaParcialComTempo && !parciaisLidas ? parciaisSomaProblema : null))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={(e) => {
                   const grupo = e.currentTarget.closest('[role="group"]');
+                  const tirada = splits[i]; const textos = rowDraftTexts(draftTexts, ['rr-parcial-km-', 'rr-parcial-tempo-'], i);
                   setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true);
                   shiftDraftTexts(draftTexts, ['rr-parcial-km-', 'rr-parcial-tempo-'], i, splits.length);
+                  linhaTirada('Parcial removida.', () => {
+                    const agora = liveForm.current.splits || [];
+                    insertDraftTexts(draftTextsRef.current, ['rr-parcial-km-', 'rr-parcial-tempo-'], i, agora.length, textos);
+                    setSplits([...agora.slice(0, i), tirada, ...agora.slice(i)]); setIsFormDirty(true);
+                  });
                   focusAfterRemove({ scope: grupo, prefix: 'Remover parcial ', index: i, fallback: () => grupo?.querySelector('button') });
                 }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
