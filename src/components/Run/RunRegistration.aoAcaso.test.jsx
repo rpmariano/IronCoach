@@ -57,6 +57,11 @@ describe('registo de corrida: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Achado pela prova ao acaso (semente 5197): uma prova fora da agenda concluía o treino do dia com 'auto'. */
+  it('«Prova» sem escolher prova, ler e guardar: nenhum treino do plano se conclui', async () => {
+    const f = await corre(mocks, 'provas', [{ t: 'junta', c: { dist: 12.6, of: 4960 } }, { t: 'prova', q: null }, { t: 'ler', ja: true }, { t: 'guarda' }]);
+    expect(f).toBeNull();
+  });
   it('as parciais lidas saem com o print de onde vieram', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { dist: 12.3, parc: 3 } }, { t: 'junta', c: { dur: 4000 } }, { t: 'ler', ja: true }, { t: 'tira', i: 0 },

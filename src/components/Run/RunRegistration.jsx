@@ -2029,7 +2029,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         return;
       }
     }
-    if (isRaceMode) return;
+    /* Uma prova fora da agenda (sem prova escolhida) também não risca o treino do dia (achado pela prova ao acaso,
+       semente 5197): concluía o longo com 'auto', como antes do 3e725994 com a prova escolhida. */
+    if (isRaceMode || runKind === 'competicao') return;
     const acceptedIds = new Set((store.coachPlans || []).filter(p => p.status === 'aceite').map(p => p.id));
     /* Caminhada só risca a caminhada do plano, corrida só a corrida
        (runMatchesPlanItem, runKinds.ts — 2026-10-05): andar 5 km não é ter

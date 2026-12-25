@@ -2754,6 +2754,27 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.objectContaining({ runId: 'run-auto-5' })));
   });
 
+  /* Achado pela prova ao acaso (semente 5197): uma prova fora da agenda não risca o treino do dia; um treino, sim
+     ('auto', decisão 3). */
+  it.each([['competicao', false], ['treino', true]])('uma corrida %s sem plano escolhido, no dia de um treino do plano: risca-o? %s', async (kind, risca) => {
+    const dia = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const treinoDia = { id: 'item-longo-dia', plan_id: 'plano-1', status: 'pendente', planned_date: dia, kind: 'corrida', training_type: 'longo' };
+    const completePlanItem = vi.fn().mockResolvedValue(undefined);
+    const originalComplete = useAppStore.getState().completePlanItem;
+    onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete }));
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: [treinoDia], completePlanItem });
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-dia', kind, training_type: kind === 'treino' ? 'longo' : null, name: 'Corrida', date: dia, distance_km: 12, duration_seconds: 4000 } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    if (kind === 'competicao') fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    if (risca) expect(completePlanItem).toHaveBeenCalledWith('item-longo-dia', expect.objectContaining({ source: 'auto' }));
+    else expect(completePlanItem).not.toHaveBeenCalledWith('item-longo-dia', expect.anything());
+  });
+
   /* Revisão do print trocado, 3.ª ronda, 5: um treino do plano escolhido e depois uma prova. Os alvos da prova
      substituem todos os do treino (a duração fica vazia), e o treino só se conclui com a prova se for o item dela
      (specs/plano-de-treino.md §5.4: um treino nunca passa para a corrida de uma prova). */
