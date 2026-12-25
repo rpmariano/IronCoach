@@ -23,7 +23,7 @@ import '../../styles/v2-mealreg.css';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { leaveQuota } from '../../utils/useQuotaHit';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, useClearDraftWhenEmpty, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { suggestedMealTime } from '../../utils/dayOrder';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
@@ -401,11 +401,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation });
   /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
      deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
-  const teveFotosRef = useRef(false);
-  useEffect(() => {
-    if (photos.length) { teveFotosRef.current = true; return; }
-    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey, { keepRequest: true }); }
-  }, [photos.length, isFormDirty, draftStorageKey]);
+  /* Também depois de recarregar (revisão da ligação ao plano, 2): o rascunho reposto marcava o formulário como
+     alterado, e tirar a foto já não o apagava. Conta o que ele pôs, não a data, a hora e o tipo. */
+  const temConteudo = photos.length > 0 || notes.trim() !== '' || manualItems.length > 0 || String(itemName).trim() !== '' || String(itemGrams).trim() !== '' || !!readState;
+  useClearDraftWhenEmpty(mealIdToEdit ? null : draftStorageKey, temConteudo, () => { setIsFormDirty(false); setResumed(null); requestId.emptied(); });
 
   /* Desde 2026-09-28 a hora vai no próprio pedido à analyze-meal, que a
      grava com a refeição — para a Carol a ler na análise (antes gravava-se

@@ -210,3 +210,21 @@ export function clearPersistedFormDraft(key, { keepRequest = false } = {}) {
     // Indisponível — nada a limpar.
   }
 }
+
+/** Um rascunho que fica sem nada apaga-se, a mesma regra nos quatro registos (revisão da ligação ao plano, 2): juntar
+ *  uma foto e tirá-la, também depois de recarregar, deixava um rascunho vazio, que no dia seguinte abria com «Retomei
+ *  o que tinhas escrito» e a data da véspera. Só na passagem de «com alguma coisa» para «sem nada»; o pedido fica
+ *  (keepRequest), e `onEsvaziou` deixa o formulário sem alterações, para o rascunho não se gravar outra vez. */
+export function useClearDraftWhenEmpty(key, temConteudo, onEsvaziou) {
+  const teveRef = useRef(false);
+  const cbRef = useRef(onEsvaziou);
+  cbRef.current = onEsvaziou;
+  useEffect(() => {
+    if (!key) return;
+    if (temConteudo) { teveRef.current = true; return; }
+    if (!teveRef.current) return;
+    teveRef.current = false;
+    clearPersistedFormDraft(key, { keepRequest: true });
+    cbRef.current?.();
+  }, [key, temConteudo]);
+}

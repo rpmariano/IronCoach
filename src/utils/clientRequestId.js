@@ -102,12 +102,19 @@ export function useClientRequestId(draftKey = null) {
     }
     return ref.current;
   }, []);
+  /* O formulário ficou vazio a meio (revisão de 013845cc): com envios já feitos, o que se escrever a seguir pode ser
+     outro registo. O reenvio pergunta «É o mesmo registo?», como depois de recarregar. Sem envios, nada muda. */
+  const emptied = useCallback(() => {
+    const st = readRequestState(keyRef.current);
+    const id = ref.current || st?.id;
+    if (id && st?.id === id && Array.isArray(st.sums) && st.sums.length > 0) { reabertos.add(id); respondidos.delete(id); }
+  }, []);
   const renew = useCallback(() => {
     if (ref.current) { draftOfId.delete(ref.current); reabertos.delete(ref.current); }
     clearRequestState(keyRef.current);
     ref.current = null;
   }, []);
-  return { get, renew };
+  return { get, renew, emptied };
 }
 
 /** O registo na lista do store, pelo id: um `replayed` (ou uma segunda resposta) substitui o que lá

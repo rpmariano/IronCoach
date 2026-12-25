@@ -196,3 +196,60 @@ describe('refeição: a análise ao guardar', () => {
     await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
   });
 });
+
+/* Revisão de 013845cc: o formulário que fica vazio a meio, depois de uma tentativa sem resposta certa, pergunta
+   «É o mesmo registo?» no reenvio, também sem recarregar, como depois de recarregar. Só quando ficou mesmo vazio. */
+describe('refeição: esvaziar a meio depois de uma tentativa sem resposta', () => {
+  const notas = () => screen.getByPlaceholderText(/Detalhes que mudam os valores/);
+  const escrever = (v) => fireEvent.change(notas(), { target: { value: v } });
+  const espera = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const guardarDeNovo = () => fireEvent.click(screen.getAllByRole('button', { name: /Guardar refeição|Tentar de novo/ }).at(-1));
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, meals: [] }); });
+
+  it.each([['sem recarregar', false], ['a recarregar depois de esvaziar', true]])('%s: guardar, resposta perdida, esvaziar, preencher outra vez e guardar pergunta', async (_n, recarregar) => {
+    mocks.invoke.mockResolvedValueOnce(__rede);
+    const r1 = __montar();
+    escrever('2 ovos mexidos e um café');
+    await __clicarGuardar();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    await espera(750);
+    escrever('');
+    await espera(50);
+    // Vazio: o rascunho apaga-se; o pedido fica.
+    expect(Object.keys(localStorage).some((k) => /refeicao-rascunho/.test(k) && !k.endsWith(':pedido'))).toBe(false);
+    expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
+    if (recarregar) { r1.unmount(); __montar(); }
+    escrever('sopa de legumes e pão');
+    await espera(750);
+    mocks.invoke.mockResolvedValueOnce(__replayed);
+    guardarDeNovo();
+    expect(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).toHaveTextContent('A primeira tentativa ficou guardada');
+  });
+
+  it('o contrário: corrigir sem esvaziar reenvia sem perguntar', async () => {
+    mocks.invoke.mockResolvedValueOnce(__rede);
+    __montar();
+    escrever('2 ovos mexidos e um café');
+    await __clicarGuardar();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    escrever('2 ovos mexidos, um café e pão');
+    await espera(750);
+    mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce(__gravado);
+    guardarDeNovo();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3), { timeout: 4000 });
+    expect(screen.queryByTestId('same-record-question')).toBeNull();
+    expect(mocks.invoke.mock.calls[2][1].body).toMatchObject({ resend: true, meal_id: 'm1' });
+  });
+
+  it('um rascunho reposto depois de recarregar, esvaziado, apaga-se', async () => {
+    const r1 = __montar();
+    escrever('2 ovos mexidos e um café');
+    await espera(750);
+    r1.unmount();
+    __montar();
+    await waitFor(() => expect(notas()).toHaveValue('2 ovos mexidos e um café'));
+    escrever('');
+    await espera(750);
+    expect(Object.keys(localStorage).some((k) => /refeicao-rascunho/.test(k) && !k.endsWith(':pedido'))).toBe(false);
+  });
+});

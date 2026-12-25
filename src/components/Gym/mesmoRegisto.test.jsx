@@ -389,3 +389,59 @@ describe('ginásio: a análise ao guardar', () => {
     expect(useAppStore.getState().newlyCreatedRecord.analysis).toBe(true);
   });
 });
+
+/* Revisão de 013845cc: o formulário que fica vazio a meio, depois de uma tentativa sem resposta certa, pergunta
+   «É o mesmo registo?» no reenvio, também sem recarregar. Só quando ficou mesmo vazio. */
+describe('ginásio: esvaziar a meio depois de uma tentativa sem resposta', () => {
+  const espera = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const guardarDeNovo = () => { fireEvent.click(screen.getAllByRole('button', { name: /Guardar treino|Tentar de novo/i }).at(-1)); gravarAssimSeHouver(); };
+  const rascunho = () => Object.keys(localStorage).some((k) => /treino-rascunho/.test(k) && !k.endsWith(':pedido'));
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, gymSessions: [] }); });
+
+  it.each([['sem recarregar', false], ['a recarregar depois de esvaziar', true]])('%s: guardar, resposta perdida, esvaziar, preencher outra vez e guardar pergunta', async (_n, recarregar) => {
+    mocks.invoke.mockResolvedValueOnce(__rede);
+    const r1 = __montar();
+    escreverDuracao('45');
+    await __clicarGuardar();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    await espera(750);
+    escreverDuracao('');
+    await espera(50);
+    expect(rascunho()).toBe(false);
+    expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
+    if (recarregar) { r1.unmount(); __montar(); }
+    escreverDuracao('50');
+    await espera(750);
+    mocks.invoke.mockResolvedValueOnce(__replayed);
+    guardarDeNovo();
+    expect(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).toHaveTextContent('A primeira tentativa ficou guardada');
+  });
+
+  it('o contrário: corrigir sem esvaziar reenvia sem perguntar', async () => {
+    mocks.invoke.mockResolvedValueOnce(__rede);
+    __montar();
+    escreverDuracao('45');
+    await __clicarGuardar();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    escreverDuracao('50');
+    await espera(750);
+    mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce(__gravado);
+    guardarDeNovo();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3), { timeout: 4000 });
+    expect(screen.queryByTestId('same-record-question')).toBeNull();
+    expect(mocks.invoke.mock.calls[2][1].body).toMatchObject({ resend: true });
+  });
+
+  it('um rascunho reposto depois de recarregar, esvaziado, apaga-se', async () => {
+    const r1 = __montar();
+    escreverDuracao('45');
+    await espera(750);
+    expect(rascunho()).toBe(true);
+    r1.unmount();
+    __montar();
+    await waitFor(() => expect(document.getElementById('gr-duracao-ex-43m')).toHaveValue('45'));
+    escreverDuracao('');
+    await espera(750);
+    expect(rascunho()).toBe(false);
+  });
+});

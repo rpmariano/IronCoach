@@ -203,3 +203,24 @@ describe('avaliação: a análise ao guardar', () => {
     expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
   });
 });
+
+/* Revisão da ligação ao plano, 2: juntar e tirar um print deixava um rascunho vazio. A mesma regra dos outros
+   registos: o rascunho que fica sem nada apaga-se; com alguma coisa escrita, fica. */
+describe('avaliação: o rascunho que fica vazio', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
+  const espera = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const rascunho = () => Object.keys(localStorage).some((k) => /avaliacao-rascunho/.test(k) && !k.endsWith(':pedido'));
+  it.each([['sem mais nada: apaga-se', false], ['o contrário, com o peso escrito: fica', true]])('juntar e tirar um print, %s', async (_n, escrito) => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    if (escrito) {
+      abrirFormulario();
+      fireEvent.change(document.getElementById('br-weight_kg'), { target: { value: '72' } });
+    }
+    await selectPhoto({ ler: false });
+    await espera(750);
+    expect(rascunho()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await espera(750);
+    expect(rascunho()).toBe(escrito);
+  });
+});
