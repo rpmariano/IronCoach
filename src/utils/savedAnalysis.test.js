@@ -12,4 +12,13 @@ describe('reanalisou', () => {
     expect(reanalisou(type, { [campo]: 'A antiga.' }, { [campo]: 'A nova.' })).toBe(true);
     expect(reanalisou(type, null, { [campo]: 'A nova.' })).toBe(true);
   });
+
+  /* Revisão da análise ao guardar, 4: com a Carol a falhar o servidor grava null; sem texto novo não é reanálise. */
+  it.each([
+    ['run', 'coach_notes'], ['gym', 'coach_notes'], ['meal', 'coach_notes'], ['body', 'ai_summary'],
+  ])('%s: o texto novo vazio ou null não é reanálise', (type, campo) => {
+    expect(reanalisou(type, { [campo]: 'A antiga.' }, { [campo]: null })).toBe(false);
+    expect(reanalisou(type, { [campo]: 'A antiga.' }, { [campo]: '  ' })).toBe(false);
+    expect(reanalisou(type, { [campo]: 'A antiga.' }, {})).toBe(false);
+  });
 });

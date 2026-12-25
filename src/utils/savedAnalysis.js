@@ -17,8 +17,11 @@ export function withoutAnalysis(record) {
 
 /* Uma edição que passou pela Carol trouxe análise nova? Com a Carol a falhar, o servidor devolve a análise de antes:
    o mesmo texto não é uma reanálise (revisão da análise ao guardar, 5), e a confirmação é a de «… atualizado/a». */
+/* Exige também texto novo não vazio (revisão da análise ao guardar, 4): com a Carol a falhar, o servidor grava null, e
+   «texto diferente» dava «reanalisada pela Carol» sem análise nenhuma. */
 export function reanalisou(type, antes, depois) {
-  return savedAnalysisText(type, depois) !== savedAnalysisText(type, antes);
+  const novo = savedAnalysisText(type, depois);
+  return novo !== '' && novo !== savedAnalysisText(type, antes);
 }
 
 /* Abre a folha da análise? Com análise no registo e, numa edição, só se passou pela Carol: uma edição
