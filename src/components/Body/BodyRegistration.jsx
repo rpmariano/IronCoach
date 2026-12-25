@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
-import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
 import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -515,7 +515,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
       savedAssessment = await persistAssessmentTime(savedAssessment);
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedAssessment, needsReanalysis ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
+      const reanalisada = needsReanalysis && reanalisou('body', (bodyAssessments || []).find(a => a.id === assessmentIdToEdit), savedAssessment);
+      finishCreateAndGoToCalendar(savedAssessment, reanalisada ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
     } catch (err) {
       savedLock.unlock(); // a editar, a nova tentativa atualiza a mesma avaliação
       console.error(err);

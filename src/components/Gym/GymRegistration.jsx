@@ -3,7 +3,7 @@ import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
 import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
-import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
 import { isDesignV2 } from '../../utils/designV2';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -986,7 +986,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       savedSession = await persistSessionStartTime(savedSession);
 
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      await finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
+      const reanalisado = needsReanalysis && reanalisou('gym', (gymSessions || []).find(s => s.id === sessionIdToEdit), savedSession);
+      await finishCreateAndGoToCalendar(savedSession, reanalisado ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
     } catch (err) {
       savedLock.unlock(); // a editar, a nova tentativa atualiza o mesmo treino
       console.error(err);

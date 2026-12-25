@@ -9,7 +9,7 @@ import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAppStore } from '../../store';
-import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
 import { isDesignV2 } from '../../utils/designV2';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -1127,7 +1127,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
       savedMeal = await persistMealTime(savedMeal);
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedMeal, needsReanalysis ? 'Refeição reanalisada pela Carol' : 'Refeição atualizada');
+      const reanalisada = needsReanalysis && reanalisou('meal', (meals || []).find(m => m.id === mealIdToEdit), savedMeal);
+      finishCreateAndGoToCalendar(savedMeal, reanalisada ? 'Refeição reanalisada pela Carol' : 'Refeição atualizada');
     }
   };
 

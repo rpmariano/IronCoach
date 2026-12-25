@@ -2091,6 +2091,19 @@ describe('GymRegistration — a análise ao guardar, a editar', () => {
     expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
   });
 
+  /* Revisão da análise ao guardar, 5: a Carol falhou e o servidor devolve a análise antiga. Não houve reanálise. */
+  it('com a Carol a falhar (veio a análise de antes): «Treino atualizado», a confirmação de hoje, sem folha', async () => {
+    mocks.invoke.mockReset().mockResolvedValue({ data: { session: { ...SESS, notes: 'nota nova' }, sets: [] }, error: null });
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
+    fireEvent.change(screen.getByDisplayValue('nota'), { target: { value: 'nota nova' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(document.body.textContent).toContain('Treino atualizado');
+    expect(document.body.textContent).not.toContain('reanalisado');
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+  });
+
   it('sem passar pela Carol (só o nome): a confirmação de hoje, sem folha', async () => {
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="sess-a" />);
     fireEvent.change(screen.getByDisplayValue('Pernas'), { target: { value: 'Pernas A' } });

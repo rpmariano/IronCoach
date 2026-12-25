@@ -180,6 +180,20 @@ describe('avaliação: a análise ao guardar', () => {
     expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
   });
 
+  /* Revisão da análise ao guardar, 5: a Carol falhou e o servidor devolve a análise antiga. Não houve reanálise. */
+  it('a editar com a Carol a falhar (veio a análise de antes): «Avaliação atualizada», a confirmação de hoje', async () => {
+    mocks.invoke.mockResolvedValue({ data: { assessment: { ...ANTIGA, weight_kg: 78 } }, error: null });
+    montar({ assessmentIdToEdit: 'a9' });
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+    const fechar = await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(fechar).toBeInTheDocument();
+    expect(document.body.textContent).toContain('Avaliação atualizada');
+    expect(document.body.textContent).not.toContain('reanalisada');
+    await dispensarConfirmacao();
+    expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+  });
+
   it('a editar sem a Carol (só a hora): a confirmação de hoje, sem folha', async () => {
     montar({ assessmentIdToEdit: 'a9' });
     setHora('06:30');

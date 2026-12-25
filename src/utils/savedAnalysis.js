@@ -15,6 +15,12 @@ export function withoutAnalysis(record) {
   return { ...record, coach_notes: null, ai_analysis: null, coach_analysis: null, ai_summary: null };
 }
 
+/* Uma edição que passou pela Carol trouxe análise nova? Com a Carol a falhar, o servidor devolve a análise de antes:
+   o mesmo texto não é uma reanálise (revisão da análise ao guardar, 5), e a confirmação é a de «… atualizado/a». */
+export function reanalisou(type, antes, depois) {
+  return savedAnalysisText(type, depois) !== savedAnalysisText(type, antes);
+}
+
 /* Abre a folha da análise? Com análise no registo e, numa edição, só se passou pela Carol: uma edição
    direta guarda a análise antiga, que já se tinha lido (regra 3). */
 export function opensSavedAnalysis(type, record, { editing = false, reanalyzed = false } = {}) {

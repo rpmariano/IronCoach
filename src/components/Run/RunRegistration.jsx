@@ -4,7 +4,7 @@ import { focusAfterRemove, focusFirstField, focusUseful } from '../../utils/usef
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
-import { opensSavedAnalysis } from '../../utils/savedAnalysis';
+import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -2787,7 +2787,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           }
           setRuns(runs.map(r => (r.id === runIdToEdit ? updatedRun : r)));
           useAppStore.getState().clearDismissedIntervention(runIdToEdit);
-          await finishSavedRun(updatedRun, `${NomeReg} reanalisada pela Carol`);
+          // A Carol falhou e veio a análise de antes: não houve reanálise (revisão da análise ao guardar, 5).
+          await finishSavedRun(updatedRun, reanalisou('run', runs.find(r => r.id === runIdToEdit), updatedRun) ? `${NomeReg} reanalisada pela Carol` : `${NomeReg} atualizada`);
         } else {
           const payload = plainFieldsPayload(runs.find(r => r.id === runIdToEdit));
           const { error } = await sameAccount(supabase.from('runs').update(payload).eq('id', runIdToEdit));
