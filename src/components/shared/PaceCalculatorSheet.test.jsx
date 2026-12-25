@@ -157,3 +157,22 @@ describe('a calculadora, 19.ª crítica', () => {
     expect(screen.getByText('escrito por ti')).toBeInTheDocument();
   });
 });
+
+/* Bloco C, formatos: o ritmo lê-se como nos outros campos de ritmo (parsePaceToSeconds). «4m15» e «4:15 /km»
+   não se liam (o leitor de durações), e «415» eram 415 minutos. */
+describe('PaceCalculatorSheet — o ritmo lê-se como nos outros campos', () => {
+  it.each(['4m15', '4:15 /km', "4'15\""])('«%s» em 10 km são 42:30', (escrito) => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: escrito } });
+    fireEvent.blur(ritmo());
+    expect(tempo()).toHaveValue('42:30');
+    expect(screen.queryByTestId('pace-problema')).toBeNull();
+  });
+
+  it('o caminho contrário: «5:99» continua a não ser um ritmo', () => {
+    abrir();
+    fireEvent.change(ritmo(), { target: { value: '5:99' } });
+    fireEvent.blur(ritmo());
+    expect(screen.getByTestId('pace-problema')).toHaveTextContent('5:99 não é um tempo');
+  });
+});

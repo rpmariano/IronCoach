@@ -1,5 +1,5 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
-import { formatDuration, formatPaceKm, parseDurationToSeconds } from './run';
+import { formatDuration, formatPaceKm, parseDurationToSeconds, parsePaceToSeconds } from './run';
 import { todayISO } from '../lib/utils';
 import { distanceUnitOf, formatDurationInput, parseDurationInput, repUnitOf } from './gymSets';
 
@@ -549,11 +549,13 @@ export function heartRateOrderProblem(avg, max) {
   return a !== null && m !== null && m < a ? `A FC máxima (${fmt(m)} bpm) não pode ser menor do que a média (${fmt(a)} bpm).` : null;
 }
 
-/** O ritmo máximo de uma corrida: «4:15», entre 1:00 e 30:00 por quilómetro. «banana» virava vazio em silêncio. */
+/** O ritmo máximo de uma corrida: «4:15», entre 1:00 e 30:00 por quilómetro. «banana» virava vazio em silêncio.
+ *  Lê-se como os outros campos de ritmo (bloco C, formatos): «4.15», «4'15"», «4m15» e «4:15 /km» também, como
+ *  o parsePaceToSeconds que o grava. Só «m:ss» passava, e o resto dizia-se errado. */
 export function paceProblem(text, savedSeconds = null) {
   const clean = String(text ?? '').trim();
   if (!clean) return null;
-  const secs = /^\d{1,2}:[0-5]\d$/.test(clean) ? parseClock(clean) : null;
+  const secs = parsePaceToSeconds(clean);
   if (secs && savedSeconds && secs === Math.round(savedSeconds)) return null;
   return secs && secs >= 60 && secs <= 1800 ? null : 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
 }
