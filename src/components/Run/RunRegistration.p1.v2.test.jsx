@@ -86,6 +86,33 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(screen.getByRole('heading', { name: 'Do diploma (opcional)' })).toBeInTheDocument();
   });
 
+  /* 20.ª crítica (área 3, P3 10): o modo prova era o único registo sem número nem ✓ nas secções. */
+  it('as secções são passos numerados, e o resultado ganha o ✓ com o tempo oficial', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const passo = (titulo) => screen.getByRole('heading', { level: 2, name: titulo }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo('O resultado')).toHaveTextContent('1');
+    expect(passo('Como correu')).toHaveTextContent('2');
+    expect(passo('Memórias')).toHaveTextContent('3');
+    // «Como correu» e «Memórias» dizem «opcional» na secção; o esforço não o repete.
+    expect(screen.getByRole('heading', { level: 2, name: 'Como correu' }).closest('section')).toHaveTextContent('opcional');
+    expect(screen.getByText('Esforço (1 a 10)')).toBeInTheDocument();
+    expect(passo('O resultado')).not.toHaveAttribute('aria-label');
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    expect(passo('O resultado')).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+  });
+
+  it('o contrário: com um tempo oficial impossível, o resultado fica sem ✓', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '0:10:00' } });
+    const passo = screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo).not.toHaveAttribute('aria-label');
+    expect(passo).toHaveTextContent('1');
+  });
+
   it('o resultado não tem caixas dentro: os grupos do relógio só com o título', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);

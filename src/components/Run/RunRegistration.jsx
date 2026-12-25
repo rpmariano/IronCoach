@@ -3873,6 +3873,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const sectionTitle = (text) => (v2
       ? <h2 className="v2-label v2-runreg-t">{text}</h2>
       : <SectionLabel tone="race">{text}</SectionLabel>);
+    /* No v2, cada secção é um passo numerado com o ✓, como na corrida, no ginásio e na avaliação (20.ª crítica,
+       área 3, P3 10: o modo prova era o único sem número nem ✓). Fora do v2, o título e a secção de sempre. */
+    const secao = (step, title, { done = false, optional = false, ...rest } = {}, children) => (v2
+      ? <RegistrationSection step={step} title={title} done={done} optional={optional} {...rest}>{children}</RegistrationSection>
+      : <>{sectionTitle(title)}<section className="reg-section" {...rest}>{children}</section></>);
 
     const raceStartTimeField = (
       <>
@@ -4012,8 +4017,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         )}
 
         {/* ── 2. O RESULTADO ─────────────────────────────────────────────── */}
-        {sectionTitle('O resultado')}
-        <section className="reg-section">
+        {secao(1, 'O resultado', { done: parseDurationToSeconds(officialTime) > 0 && !officialTimeProblem() }, <>
           {renderAnalysisStates()}
           <div
             aria-busy={showAnalysis || undefined}
@@ -4076,17 +4080,17 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             {renderManualDetails()}
             </>)}
           </div>
-        </section>
+        </>)}
 
         {/* Design v2 (P2a): antes da leitura do print, o «Como correu» e as memórias esperam. */}
         {v2Stage !== 'shot' && (<>
         {/* ── 3. COMO CORREU ─────────────────────────────────────────────── */}
-        {sectionTitle('Como correu')}
-        <section className="reg-section">
-          {renderEffortField()}
-          {renderNotesField()}
-          {renderShoesField()}
-        </section>
+        {/* No v2 a secção já diz «opcional»: os campos não o repetem (como em «Como te sentiste»). */}
+        {secao(2, 'Como correu', { optional: true }, <>
+          {renderEffortField(!v2)}
+          {renderNotesField(!v2)}
+          {renderShoesField(!v2)}
+        </>)}
 
         {/* ── 4. MEMÓRIAS — vivem na prova, não na corrida (spec §2). São uma
             oferta, não uma condição: a prova conclui-se com a corrida, e o
@@ -4095,8 +4099,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         {/* As memórias têm interruptor (v1 lite): desligadas, a secção passa a «Diploma» — só o
             diploma e a leitura da Carol, que é resultado (preenche «O resultado», lá em cima); a
             medalha e as fotos saem. */}
-        {sectionTitle(memoriesOn ? 'Memórias' : 'Diploma')}
-        <section className="reg-section" data-testid={memoriesOn ? 'race-memories' : 'race-diploma'}>
+        {secao(3, memoriesOn ? 'Memórias' : 'Diploma', { optional: true, done: !!diploma || !!medal || racePhotos.length > 0, 'data-testid': memoriesOn ? 'race-memories' : 'race-diploma' }, <>
           <p className="text-[12px] leading-[1.5] mb-4" style={{ color: 'var(--text-3)' }}>
             {memoriesOn
               ? 'Opcional. Se o diploma ou as fotografias ainda não chegaram, regista a prova na mesma: juntas tudo depois, no hub da prova.'
@@ -4141,7 +4144,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             </Warning>
             </div>
           )}
-        </section>
+        </>)}
         </>)}
 
         {runIdToEdit && (
