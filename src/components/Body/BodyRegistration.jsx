@@ -32,7 +32,7 @@ import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { useToast } from '../shared/ToastProvider';
-import { showUndoToast } from '../shared/undoToast';
+import { showUndoToast, useUndoToastChain } from '../shared/undoToast';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
@@ -184,6 +184,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
 function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   const { showToast } = useToast();
+  const mostrarAnular = useUndoToastChain(showToast);
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
 
   const isEditing = !!assessmentIdToEdit;
@@ -221,6 +222,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [failedSave, setFailedSave] = useState(null);
 
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
+  // Os prints à vista, para o «Anular» contar o limite e repor dois seguidos no mesmo toque (bloco C, revisão, 1 e 2).
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   // A espera e a falha da análise com prints (src/utils/useAnalysis.js).
   const analysis = useAnalysis({ kind: 'body' });
   // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
@@ -608,8 +612,14 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setIsFormDirty(true);
     /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
        lista inteira de antes, a apagar os juntados depois, e respondia «Não consegui anular». */
-    showUndoToast(showToast, 'Print removido.', () => {
-      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
+    mostrarAnular('Print removido.', () => {
+      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
+      const agoraFotos = photosRef.current;
+      if (!agoraFotos.includes(removido)) {
+        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
+        photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+        setPhotos(photosRef.current);
+      }
       if (readGenRef.current !== antes.gen) return true; // leitura nova: o print volta por ler
       setReadState(antes.readState); setReadAttempt(antes.readAttempt);
       setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);

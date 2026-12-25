@@ -239,6 +239,8 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       if (!anula) continue;
       const a = btn(/^Anular$/); if (!a) { anula = null; continue; }
       fireEvent.click(a); await T(10); const A = anula; anula = null;
+      // Nunca mais de 6 (bloco C, revisão, 1): se já não cabem, nada volta.
+      if (A.antes.fotos.length + m.fotos.length > 6) { if (fotosNoEcra() !== m.fotos.length) return `Anular acima de 6: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`; continue; }
       // Volta só o que saiu e continua como ficou; os prints voltam.
       for (const [f, v] of A.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito' && m.c[f].o !== 'lido') m.c[f] = { ...A.antes.c[f] };
       const lidosJa = m.lidos && m.lidos.length ? m.lidos : null; const lidosAntes = A.antes.lidos || (A.antes.lida ? A.antes.fotos.map((x) => x.pid) : []);

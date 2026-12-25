@@ -332,3 +332,63 @@ describe('revisão da 20.ª: o pedido sobrevive a recarregar', () => {
     expect(pedidos.some((b) => b.resend)).toBe(false);
   });
 });
+
+/* Bloco C, revisão, 1 a 3: o «Anular» de um print tirado, na avaliação. */
+describe('avaliação: o «Anular» dos prints tirados', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
+  const T = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const LIMITE = 'Já tens 6 prints, o máximo. Tira um para juntar outro.';
+  const nPrints = () => document.querySelectorAll('img[alt^="Print"]').length;
+  const juntaN = async (n, de) => {
+    const antes = nPrints();
+    const files = Array.from({ length: n }, (_, i) => new File([`q${de + i}`], `q${de + i}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+    await waitFor(() => expect(nPrints()).toBe(antes + n));
+  };
+  const anular = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); await T(40); };
+  const montar = async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    return render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
+  };
+
+  it.each([[6, 6, true], [5, 6, false]])('1) tirar um print, juntar %s e «Anular»: ficam %s prints; diz o limite? %s', async (novos, ficam, diz) => {
+    await montar();
+    await juntaN(1, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    await juntaN(novos, 10);
+    await anular();
+    expect(nPrints()).toBe(ficam);
+    if (diz) expect(screen.getByText(LIMITE)).toBeInTheDocument();
+    else expect(screen.queryByText(LIMITE)).toBeNull();
+  });
+
+  it('2) dois prints tirados seguidos: um só aviso, e o «Anular» dele repõe os dois e o peso lido', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido(80.1));
+    await montar();
+    await juntaN(2, 0);
+    await ler(1);
+    expect(peso()).toBe('80,1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(nPrints()).toBe(0);
+    expect(screen.getAllByText('Print removido.')).toHaveLength(1);
+    await anular();
+    expect(nPrints()).toBe(2);
+    expect(peso()).toBe('80,1');
+  });
+
+  it('3) o aviso «Print removido.» sai quando o formulário fecha; o contrário: com ele aberto, fica', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const { rerender } = render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntaN(1, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    rerender(<ToastProvider><div /></ToastProvider>);
+    await T(20);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+});

@@ -529,7 +529,7 @@ describe('corrida: «Seguir sem os prints»', () => {
     expect(fc()).toBe('160');
   });
   /* Revisão da ligação ao plano, 4: com os prints juntados entretanto, o «Anular» pode passar de 6; o limite diz-se logo. */
-  it.each([[6, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
+  it.each([[3, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
     const juntaN = async (n, de) => {
@@ -542,7 +542,8 @@ describe('corrida: «Seguir sem os prints»', () => {
     await seguir();
     await juntaN(novos, 10);
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
-    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(4 + novos));
+    // Bloco C, revisão, 1: nunca mais de 6. Se já não cabem, os prints não voltam.
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(diz ? novos : 4 + novos));
     await T(20);
     if (diz) expect(screen.getByText('Já tens 6 prints, o máximo. Tira um para juntar outro.')).toBeInTheDocument();
     else expect(screen.queryByText(/Já tens 6 prints/)).toBeNull();
@@ -707,5 +708,95 @@ describe('corrida: reler que falha', () => {
     await ler(1);
     expect(screen.queryByText(/Fica a leitura de antes/)).toBeNull();
     expect(screen.queryByTestId('carol-question-r1')).toBeNull();
+  });
+});
+
+/* Bloco C, revisão, 1 a 4: o «Anular» de um print tirado. */
+describe('corrida: o «Anular» dos prints tirados', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const LIMITE = 'Já tens 6 prints, o máximo. Tira um para juntar outro.';
+  const nPrints = () => document.querySelectorAll('img[alt^="Print"]').length;
+  const juntaN = async (n, de) => {
+    const antes = nPrints();
+    const files = Array.from({ length: n }, (_, i) => new File([`q${de + i}`], `q${de + i}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+    await waitFor(() => expect(nPrints()).toBe(antes + n));
+  };
+  const anular = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); await T(40); };
+  const reler = () => fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints|Ler outra vez/ }));
+
+  it.each([[6, 6, true], [5, 6, false]])('1) tirar um print, juntar %s e «Anular»: ficam %s prints; diz o limite? %s', async (novos, ficam, diz) => {
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    await juntaN(novos, 10);
+    await anular();
+    expect(nPrints()).toBe(ficam);
+    if (diz) expect(screen.getByText(LIMITE)).toBeInTheDocument();
+    else expect(screen.queryByText(LIMITE)).toBeNull();
+  });
+
+  it('1) «Seguir sem os prints» e «Anular» com os prints já no limite: não voltam, e diz o limite', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntaN(2, 0);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await T(30);
+    await juntaN(5, 10);
+    await anular();
+    expect(nPrints()).toBe(5);
+    expect(dist() ?? '').toBe('');
+    expect(screen.getByText(LIMITE)).toBeInTheDocument();
+  });
+
+  it('2) dois prints tirados seguidos: um só aviso, e o «Anular» dele repõe os dois e os valores lidos', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, avg_heart_rate_bpm: 160 }));
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntaN(2, 0);
+    await ler(1);
+    expect(dist()).toBe('21,1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(nPrints()).toBe(0);
+    expect(screen.getAllByText('Print removido.')).toHaveLength(1);
+    await anular();
+    expect(nPrints()).toBe(2);
+    expect(dist()).toBe('21,1');
+    expect(fc()).toBe('160');
+  });
+
+  it('3) o aviso «Print removido.» sai quando o formulário fecha; o contrário: com ele aberto, fica', async () => {
+    const { rerender } = render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    rerender(<ToastProvider><div /></ToastProvider>);
+    await T(20);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+
+  it.each([
+    ['falha: o «Anular» repõe os valores', { data: null, error: 'x', status: 500 }, '21,1'],
+    ['o contrário, chega: o «Anular» repõe só o print, e ficam os da leitura nova', lido({ distance_km: 5 }), '5'],
+  ])('4) tirar um print e reler, que %s', async (_n, releitura, esperado) => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1 })).mockResolvedValueOnce(releitura);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntaN(2, 0);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await T(20);
+    expect(dist() ?? '').toBe('');
+    reler();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    await T(80);
+    await anular();
+    expect(nPrints()).toBe(2);
+    expect(dist()).toBe(esperado);
   });
 });

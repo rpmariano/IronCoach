@@ -37,7 +37,7 @@ import { todayISO } from '../../lib/utils';
 import MissingMetricsBottomSheet from './MissingMetricsBottomSheet';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
 import { useToast } from '../shared/ToastProvider';
-import { showUndoToast } from '../shared/undoToast';
+import { showUndoToast, useUndoToastChain } from '../shared/undoToast';
 import { ecrasQueSePerdem } from '../../../supabase/functions/_shared/sourceApps.ts';
 import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -575,6 +575,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
+  /* `readGenRef` sobe a cada leitura que chega (bloco C, revisão, 4: como na avaliação): o «Anular» de um print
+     tirado repõe os valores, a não ser que tenha entrado uma leitura nova; uma releitura que falha não conta. */
+  const readGenRef = useRef(0);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -628,6 +631,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
   // Photos
   const [runPhotos, setRunPhotos] = useState([]); // [{ base64?, dataUrl, url?, path? }] — path só nos já guardados
+  // Os prints à vista, para o «Anular» contar o limite e repor dois seguidos no mesmo toque (bloco C, revisão, 1 e 2).
+  const runPhotosRef = useRef(runPhotos);
+  runPhotosRef.current = runPhotos;
   // Os caminhos que a corrida tinha ao abrir para editar: é contra eles que
   // se sabe se os prints mudaram (removidos ou novos) e a corrida se
   // reanalisa pelas imagens ao guardar (pedido 2026-09-13).
@@ -816,6 +822,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [deletingEmptyRun, setDeletingEmptyRun] = useState(false);
   // O aviso «Corrida eliminada», como no cartão e no Calendário (fora do ToastProvider, nada).
   const toast = useToast();
+  const mostrarAnular = useUndoToastChain(toast?.showToast);
   /* A mesma regra do missingCoreV2: o tempo oficial (details.official_time_seconds) conta como
      tempo. Uma prova só com o tempo oficial não é uma corrida vazia. */
   const emptyCreatedRunV2 = () => {
@@ -1649,13 +1656,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const levados = largarOsLidos();
     analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); setIsFormDirty(true);
     if (!novos.length || !toast?.showToast) return;
-    showUndoToast(toast?.showToast, novos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-      /* Com mais de MAX_PHOTOS, o limite diz-se logo, e não só ao enviar (revisão da ligação ao plano, 4). */
-      setRunPhotos((agora) => {
-        const voltam = antes.fotos.filter((p) => p.base64 || agora.includes(p)).concat(agora.filter((p) => !antes.fotos.includes(p)));
-        if (voltam.length > MAX_PHOTOS) setTimeout(() => setErrorMsg(printsFull(MAX_PHOTOS, 'prints')), 0);
-        return voltam;
-      });
+    mostrarAnular(novos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
+      /* Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabem, os prints não voltam, nem o que veio deles,
+         e diz-se o limite. */
+      const agoraFotos = runPhotosRef.current;
+      const voltam = antes.fotos.filter((p) => p.base64 || agoraFotos.includes(p)).concat(agoraFotos.filter((p) => !antes.fotos.includes(p)));
+      if (voltam.length > MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
+      runPhotosRef.current = voltam; setRunPhotos(voltam);
       /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): repor só os de antes deixava
          o print juntado e lido entretanto por ler, e se depois saía, o valor dele gravava-se. */
       const lidosAgora = readPhotosRef.current || [];
@@ -1677,7 +1684,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       readGoneRef.current = antes.readGone;
       setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
       return true;
-    });
+    }, { encadear: false });
   };
 
   const removePhoto = (index) => {
@@ -1690,8 +1697,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const restantes = runPhotos.filter((_, i) => i !== index);
     const lida = readState && readState.count === runPhotos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
-    const antes = { origens: origensRef.current, valores: valoresAgora(), readState, readAttempt, printQuestions, printAnswers, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk };
-    const seq = ++readSeqRef.current;
+    const antes = { origens: origensRef.current, valores: valoresAgora(), readState, readAttempt, printQuestions, printAnswers, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, readOut, gen: readGenRef.current };
+    readSeqRef.current += 1;
     if (reading) setReading(false);
     const levados = foiLido ? largarOsLidos() : null;
     if (!restantes.length) setReadNote(null);
@@ -1699,9 +1706,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele. Sem nada a meio
        (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele e continua igual; o que ele
        escreveu entretanto fica. */
-    if (toast?.showToast) showUndoToast(toast.showToast, 'Print removido.', () => {
-      setRunPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, index), removido, ...agora.slice(index)]));
-      if (readSeqRef.current !== seq) return true; // outra coisa entretanto: o print volta por ler
+    mostrarAnular('Print removido.', () => {
+      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
+      const agoraFotos = runPhotosRef.current;
+      if (!agoraFotos.includes(removido)) {
+        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
+        runPhotosRef.current = [...agoraFotos.slice(0, index), removido, ...agoraFotos.slice(index)];
+        setRunPhotos(runPhotosRef.current);
+      }
+      if (readGenRef.current !== antes.gen) return true; // leitura nova entretanto: o print volta por ler
       if (levados) {
         const agora = valoresAgora();
         let marks = origensRef.current;
@@ -1716,6 +1729,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       }
       setReadState(antes.readState); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
       readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
+      setReadOut(antes.readOut); // uma releitura que falhou tirava-a (bloco C, revisão, 4)
       return true;
     });
     /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
@@ -3109,6 +3123,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
+      readGenRef.current += 1;
       const read = data?.preview || {};
       const now = valoresAgora();
       /* Revisão do bloco A, 2: os lidos que ninguém mudou estão abertos a esta leitura, como os vazios; só os

@@ -14,7 +14,7 @@ import { compressImage } from '../../lib/image';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import { useToast } from '../shared/ToastProvider';
-import { showUndoToast } from '../shared/undoToast';
+import { showUndoToast, useUndoToastChain } from '../shared/undoToast';
 import useAnalysis from '../../utils/useAnalysis';
 import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import { Dumbbell, Users } from 'lucide-react';
@@ -82,6 +82,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
   const { showToast } = useToast();
+  const mostrarAnular = useUndoToastChain(showToast);
 
   
   const isEditing = !!sessionIdToEdit;
@@ -147,6 +148,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
   // Foto (IA)
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
+  // Os prints à vista, para o «Anular» contar o limite e repor dois seguidos no mesmo toque (bloco C, revisão, 1 e 2).
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   /* Ponto 7 do redesenho: o mesmo par espera/erro da Refeição
      (src/utils/useAnalysis.js) — a análise por foto é a operação que demora
      e que pode falhar. O registo manual e a edição continuam com `errorMsg`:
@@ -172,6 +176,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
+  /* `readGenRef` sobe a cada leitura que chega (bloco C, revisão, 4: como na avaliação): o «Anular» de um print
+     tirado repõe os valores, a não ser que tenha entrado uma leitura nova; uma releitura que falha não conta. */
+  const readGenRef = useRef(0);
   // #106: quantos prints havia na última tentativa de leitura (correu bem ou não).
   const [readAttempt, setReadAttempt] = useState(null);
   /* #106: as perguntas da Carol sobre o que leu nos prints (no máximo 3) e as respostas; seguem
@@ -582,8 +589,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
-    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers };
-    const seq = ++readSeqRef.current;
+    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers, gen: readGenRef.current };
+    readSeqRef.current += 1;
     if (reading) setReading(false);
     // Os lidos saem logo, mesmo com outros prints lidos a ficar, que passam a estar por ler (3.ª ronda, 3).
     const levados = foiLido ? largarLidos() : null;
@@ -591,9 +598,15 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
     /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele; sem nada a meio
        (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele. */
-    showUndoToast(showToast, 'Print removido.', () => {
-      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
-      if (readSeqRef.current !== seq) return true; // outra coisa entretanto: o print volta por ler
+    mostrarAnular('Print removido.', () => {
+      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
+      const agoraFotos = photosRef.current;
+      if (!agoraFotos.includes(removido)) {
+        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
+        photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+        setPhotos(photosRef.current);
+      }
+      if (readGenRef.current !== antes.gen) return true; // leitura nova entretanto: o print volta por ler
       setReviewedPhotos(antes.reviewedPhotos); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
       if (levados) reporLidos(antes, levados);
       else { readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); }
@@ -681,6 +694,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
 
+      readGenRef.current += 1;
       const result = mergePreview(formRef.current, data.preview, planBlocks, { fromRead, readExercises, gone: readGoneRef.current });
       const { patch } = result;
       if (result.algumValor) {
@@ -1153,14 +1167,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 readSeqRef.current += 1;
                 const levados = largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
-                showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
+                mostrarAnular(antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
                   // Os prints juntados entretanto ficam, a seguir aos que voltam (como na corrida; a prova ao acaso).
-                  // Com mais de MAX_PHOTOS, o limite diz-se logo (revisão da ligação ao plano, 4).
-                  setPhotos((agoraFotos) => {
-                    const voltam = [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))];
-                    if (voltam.length > MAX_PHOTOS) setTimeout(() => setErrorMsg(printsFull(MAX_PHOTOS, 'prints')), 0);
-                    return voltam;
-                  });
+                  /* Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabem, os prints não voltam, nem o que veio
+                     deles, e diz-se o limite. */
+                  const agoraFotos = photosRef.current;
+                  const voltam = [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))];
+                  if (voltam.length > MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
+                  photosRef.current = voltam; setPhotos(voltam);
                   /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): o print juntado e lido
                      entretanto continua lido. */
                   const lidosAgora = readPhotosRef.current || [];
@@ -1171,7 +1185,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                     setReviewedPhotos((cur) => (cur || 0) + (antes.reviewedPhotos || 0));
                   } else setReviewedPhotos(antes.reviewedPhotos);
                   return true;
-                });
+                }, { encadear: false });
               }
               : undefined}
             manualLabel="Seguir sem os prints"
