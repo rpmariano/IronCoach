@@ -71,10 +71,11 @@ function overKept(target, old, held) {
   if (held.length === typesOf(target).length) return mergeDayMeal(old, target);
   const now = mergeDayMeal(target, old);
   if (!held.length) return now;
-  const { rows, note } = mealRows(target);
+  const { rows, note, macros } = mealRows(target);
   const items = rows.filter((r) => held.includes(r.tipo));
   const mine = held.includes('note') ? note : '';
-  return mergeDayMeal(now, { meal_suggestion: [mine, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: items.length ? { items, note: mine } : null });
+  // Com os totais dela: se alguma refeição ceder, mergeDayMeal tira-os.
+  return mergeDayMeal(now, { meal_suggestion: [mine, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: items.length ? { ...macros, items, note: mine } : null });
 }
 /** `meal_macros` sem a marca, que só serve até o aceite acabar: como estava antes de a ter. */
 export function withoutKept({ kept: _kept, ...macros }) {

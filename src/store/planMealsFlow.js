@@ -128,9 +128,11 @@ export async function acceptMeals(proposal, accepted, begin, still) {
  * @param last o último dia que se substitui (null: até ao fim).
  * @param end o último dia que o plano dela cobre (null: sem limite); as refeições de depois ficam num
  *   plano só delas.
+ * @param moved os treinos feitos que uma tentativa anterior já tinha passado para a proposta. O que
+ *   está agora no plano antigo nesses dias é o que o atleta lê, e ganha às refeições deles.
  * @returns {Promise<boolean>}
  */
-export async function carryMeals({ sources, planId, from, last = null, end = null, userId, still }) {
+export async function carryMeals({ sources, planId, from, last = null, end = null, moved = [], userId, still }) {
   const write = writer(still);
   const inRange = items().select(DAY_ITEM).in('plan_id', [...sources, planId]).gte('planned_date', from);
   const read = await (last ? inRange.lte('planned_date', last) : inRange);
@@ -143,7 +145,9 @@ export async function carryMeals({ sources, planId, from, last = null, end = nul
   const later = [];
   for (const d of days) {
     const at = (i) => day(i.planned_date) === d;
-    const seen = mealSeen(old.filter(at), d);
+    const before = mealSeen(old.filter((i) => at(i) && moved.includes(i.id)), d);
+    const now = mealSeen(old.filter((i) => at(i) && !moved.includes(i.id)), d);
+    const seen = before && now ? { ...now, ...mergeDayMeal(before, now) } : before || now;
     if (!seen) continue;
     if (end && d > end) { later.push(seen); continue; }
     const own = mine.filter(at);

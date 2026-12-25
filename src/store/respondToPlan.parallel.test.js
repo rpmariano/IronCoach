@@ -879,13 +879,47 @@ describe('o motivo da resposta (answerPlan)', () => {
     expect(juntos.filter((r) => !r.already)).toHaveLength(1);
   });
 
-  it('a recusa gravou e a resposta perdeu-se: repetir leva a marca', async () => {
+  it('gravou e a resposta perdeu-se: a repetição não leva a marca, e a seguinte sim', async () => {
+    for (const [accept, ultima, reason] of [[false, (c) => c.data?.status === 'recusado', 'recusada'], [true, (c) => c.op === 'delete' && c.table === 'coach_plans', 'aceite']]) {
+      montar();
+      const [a, b] = [await aparelho(), await aparelho()];
+      db.fail = (c) => (ultima(c) ? 'depois' : null);
+      expect((await ate(a.motivo(accept)))[0].ok).toBe(false);
+      db.fail = null;
+      expect(await ate(b.motivo(accept))).toEqual([{ ok: true, reason, already: true }]);
+      // A contrária não a gasta. De dois toques seguidos, só um a diz.
+      expect(await ate(a.motivo(!accept))).toEqual([{ ok: false, reason, already: true }]);
+      expect(await ate(a.motivo(accept), a.motivo(accept))).toEqual([{ ok: true, reason }, { ok: true, reason, shared: true }]);
+      expect(await ate(a.motivo(accept))).toEqual([{ ok: true, reason, already: true }]);
+    }
+  });
+
+  it('a última escrita só chega depois dos 60 s: a repetição não leva a marca', async () => {
     montar();
     const a = await aparelho();
-    db.fail = (c) => (c.data?.status === 'recusado' ? 'depois' : null);
-    expect(await ate(a.motivo(false))).toEqual([{ ok: false, reason: 'falhou' }]);
-    db.fail = null;
-    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', already: true }]);
+    db.late = (c) => (c.data?.status === 'recusado' ? 90000 : 0);
+    const p = a.motivo(false);
+    await avanca(61000);
+    expect(await p).toEqual({ ok: false, reason: 'falhou' });
+    await avanca(60000);
+    db.late = null;
+    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
+  });
+
+  it('um pedido que rebenta também conta como perdido; outra conta não herda nada', async () => {
+    for (const troca of [false, true]) {
+      montar();
+      const [a, b] = [await aparelho(), await aparelho()];
+      db.throwOn = ({ op }) => op === 'update';
+      expect((await ate(a.motivo(false)))[0]).toBeInstanceOf(Error);
+      db.throwOn = null;
+      await ate(b.motivo(false));
+      if (troca) {
+        a.store.getState().setSession(null);
+        a.store.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' } });
+      }
+      expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', ...(troca ? { already: true } : {}) }]);
+    }
   });
 
   it('a contrária que esperou ouve o que ficou', async () => {
@@ -1452,7 +1486,7 @@ describe('nada do que já estava aceite se perde', () => {
       if (outroPorBaixo(c)) continue;
       const inicio = mais('2026-12-10', (semente * 7) % 20);
       c.plans.push(plano('M', { ...POR_RESPONDER, period_start: inicio, period_end: mais(inicio, 3), race_id: null, summary: RESUMO }));
-      for (let i = 0; i < 4; i += 1) if (i % 3 === 0 || semente % 2) c.items.push(refeicao(`M-${i}`, 'M', mais(inicio, i), { ...come(`M-${i}`, [TIPOS[(semente + i) % 4]]), created_at: '2026-12-13T00:00:00Z' }));
+      for (let i = 0; i < 4; i += 1) if (i % 3 === 0 || semente % 2) c.items.push(refeicao(`M-${i}`, 'M', mais(inicio, i), { ...come(`M-${i}`, [TIPOS[(semente + i) % 4]]), ...(semente % 5 === 0 ? { meal_macros: null } : {}), created_at: '2026-12-13T00:00:00Z' }));
       monta(c); db.log = [];
       const antes = DIAS.map(vejo);
       await responde('P');
@@ -1507,6 +1541,22 @@ describe('nada do que já estava aceite se perde', () => {
       db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
       await responde('X'); db.fail = null; await responde('J'); await responde('X');
       expect([vejo('2026-12-18'), vejo('2026-12-20'), vejo('2026-12-22')], `escrita ${k} (${modo})`).toEqual([{ ceia: 'fruta' }, { jantar: 'novo', ceia: 'velho' }, { jantar: 'peixe' }]);
+    }
+  });
+
+  it('bloco novo interrompido, com um treino já feito: as refeições em texto aceites pelo meio juntam-se às dele', async () => {
+    const cena = () => poe([plano('A', { period_start: '2026-12-10', period_end: '2026-12-22', race_id: 'r1' }), plano('N', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-17', race_id: null }),
+      M({ period_start: '2026-12-15', period_end: '2026-12-15' })],
+    [item('a10', 'A', '2026-12-10'), item('a15', 'A', '2026-12-15', { status: 'concluido', actual_date: '2026-12-15', ...come('velho', ['almoco', 'jantar', 'ceia']) }), item('n15', 'N', '2026-12-15'), item('n17', 'N', '2026-12-17'),
+      refeicao('m15', 'M', '2026-12-15', { meal_suggestion: 'Jantar: novo', meal_macros: null })]);
+    cena(); db.log = []; await responde('N');
+    const escritas = db.log.length;
+    expect(escritas).toBeGreaterThan(3);
+    for (const modo of ['antes', 'depois']) for (let k = 0; k < escritas; k += 1) {
+      cena(); let i = -1;
+      db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
+      await responde('N'); db.fail = null; await responde('M'); await responde('N');
+      expect([vejo('2026-12-15'), sobrepostos()], `escrita ${k} (${modo})`).toEqual([{ almoco: 'velho', jantar: 'novo', ceia: 'velho' }, false]);
     }
   });
 

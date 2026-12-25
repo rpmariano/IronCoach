@@ -23,8 +23,15 @@ import { accountGuard, accountIdOf } from '../utils/accountId';
    answerPlan). O ecrã lê-as em `planAnswering`. */
 const planAnswers = new Map();
 const PLAN_ANSWER_MAX_MS = 60000;
+/* As respostas que aqui acabaram em 'falhou' ou 'a_meio' (`answerKey`): podem ter ficado gravadas sem
+   se saber. A repetição que as encontra feitas é a primeira a saber disso, e vem sem `already`. */
+const lostAnswers = new Set();
+const answerKey = (user, planId, accept) => JSON.stringify([user, planId, accept]);
 /** A conta mudou: as respostas das outras contas acabam já, e a trava delas sai. */
-const dropPlanAnswers = (userId) => [...planAnswers.values()].filter((e) => e.user !== userId).forEach((e) => e.expire());
+const dropPlanAnswers = (userId) => {
+  [...planAnswers.values()].filter((e) => e.user !== userId).forEach((e) => e.expire());
+  lostAnswers.clear();
+};
 /* O que ficou de uma resposta a uma proposta (answerPlan). */
 const PLAN_ANSWER = Object.freeze({
   ACEITE: 'aceite', // está no plano, por este pedido ou por outro
@@ -1134,8 +1141,8 @@ export const useAppStore = create((set, get) => ({
 
   /* A mesma resposta, com o motivo: { ok, reason }. `ok` é o booleano da respondToPlan (ficou
      como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. Com
-     `already: true`, a proposta já estava aceite, ou recusada: não foi este pedido que o fez. Com
-     `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
+     `already: true`, a proposta já estava aceite, ou recusada: não foi este pedido que o fez,
+     nem outro igual deste aparelho cuja resposta se perdeu. Com `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
      traz a marca, a diz à Carol. */
   answerPlan: (planId, accept) => {
     // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
@@ -1187,9 +1194,23 @@ export const useAppStore = create((set, get) => ({
       for (let turn = 0; turn < 3 && answer.again; turn += 1) answer = await get().applyPlanAnswer(planId, accept, run);
       return answer.again ? { ok: false, reason: PLAN_ANSWER.A_MEIO } : answer;
     };
+    /** O que se diz: uma resposta igual que se perdeu aqui, e que afinal ficou gravada, é deste aparelho. */
+    const mine = accountGuard(get);
+    const told = (answer) => {
+      if (!mine()) return answer;
+      const key = answerKey(user, planId, accept);
+      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO].includes(answer.reason)) { lostAnswers.add(key); return answer; }
+      const lost = lostAnswers.delete(key);
+      if (!answer.ok) return answer;
+      lostAnswers.delete(answerKey(user, planId, !accept));
+      const { already: _already, ...rest } = answer;
+      return lost ? rest : answer;
+    };
     planAnswers.set(planId, entry);
     set((state) => ({ planAnswering: { ...state.planAnswering, [planId]: accept } }));
-    entry.promise = Promise.race([answered(), expired]).finally(release);
+    entry.promise = Promise.race([answered(), expired])
+      .then(told, (e) => { if (mine()) lostAnswers.add(answerKey(user, planId, accept)); throw e; })
+      .finally(release);
     return entry.promise;
   },
 
@@ -1459,7 +1480,7 @@ export const useAppStore = create((set, get) => ({
          passar, à segunda ainda falta cancelar os repetidos. */
       const { data: feitos, error: feitosErr } = await supabase
         .from('coach_plan_items')
-        .select('id, planned_date, actual_date, kind')
+        .select('id, plan_id, planned_date, actual_date, kind')
         .in('plan_id', [originalPlan.id, planId])
         .eq('status', 'concluido')
         .gte('planned_date', newPlan.period_start);
@@ -1486,7 +1507,7 @@ export const useAppStore = create((set, get) => ({
         }
       }
 
-      const haltKeep = await keepMeals({ sources: [originalPlan.id], from: newPlan.period_start, end: newEnd });
+      const haltKeep = await keepMeals({ sources: [originalPlan.id], from: newPlan.period_start, end: newEnd, moved: (feitos || []).filter((i) => i.plan_id === planId).map((i) => i.id) });
       if (haltKeep) return haltKeep;
 
       if (fecho.action === 'reject') {

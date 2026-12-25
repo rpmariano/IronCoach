@@ -118,6 +118,20 @@ describe('mergeDayMeal', () => {
     expect(keepInDay([feito('P')], D, refeicao(D, jantar), 'P').meal.meal_suggestion).toBe('Jantar: peixe');
   });
 
+  it('numa segunda tentativa, os totais do treino ficam enquanto as refeições forem as dele', () => {
+    const D = '2026-12-14';
+    const treino = corrida(D, { plan_id: 'P', ...dia });
+    const antiga = (...m) => refeicao(D, m.reduce((d, [t, x]) => mergeSingleMeal(d, t, x), livre('Bebe água')));
+    const tenta = (i, old) => ({ ...i, ...keepInDay([i], D, old, 'P')?.meal });
+    const uma = tenta(treino, antiga(['jantar', 'velho']));
+    expect(uma.meal_macros).toMatchObject({ kcal: dia.meal_macros.kcal, note: 'Bebe água' });
+    expect(tenta(uma, antiga(['jantar', 'velho']))).toEqual(uma);
+    // Entretanto o dia antigo ganhou uma ceia: a mistura já não tem totais.
+    const duas = tenta(uma, antiga(['jantar', 'velho'], ['ceia', 'chá']));
+    expect(duas.meal_macros).toMatchObject({ kcal: null, note: 'Bebe água' });
+    expect(duas.meal_macros.items).toEqual([...dia.meal_macros.items, { tipo: 'ceia', texto: 'chá' }]);
+  });
+
   it('num ajuste ganha o que veio do plano de treino; num bloco novo, o que está no plano de refeições', () => {
     const D = '2026-12-14';
     const vazio = corrida(D, { plan_id: 'P' });
