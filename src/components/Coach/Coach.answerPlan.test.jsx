@@ -378,6 +378,21 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     await espera(30);
     expect(screen.getByRole('button', { name: 'A guardar…' })).toBeInTheDocument();
   });
+  /* Revisão de e0525e9c, 4: «por rever» abre sempre na 1.ª parte por responder. Abria na mais recente («Parte 2 de 2»), e
+     aceitar aí gravava as duas. */
+  it('«por rever» à segunda vez abre outra vez na 1.ª parte', async () => {
+    const f = procuraPendente();
+    useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2], answerPlan: vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true }) });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]2[)]/ })); });
+    await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
+    expect(await screen.findByText(/Parte 1 de/)).toBeInTheDocument();
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); });
+    expect(await screen.findByText(/Parte 1 de/)).toBeInTheDocument();
+    expect(screen.queryByText(/Parte 2 de/)).toBeNull();
+  });
   it('a procura não se repete sozinha e tem prazo: pede retry(false) e abortSignal quando os há', async () => {
     const retry = vi.fn(function () { return this; });
     const abortSignal = vi.fn(function () { return this; });

@@ -1034,6 +1034,10 @@ export default function Coach() {
     const mine = chain?.parts.find((p) => p.planId === planId);
     if (mine) {
       const findPlan = (id) => (activeProposalSheetPlan?.id === id ? activeProposalSheetPlan : (coachPlans || []).find((p) => p.id === id));
+      /* A seguinte já existente vem antes da continuação (revisão de e0525e9c, 4): aberta na 1.ª parte depois de
+         recarregar, a continuação da mensagem pedia outra vez a parte 2, que já estava por rever. */
+      const seguinte = accept && mine.part < chain.of ? nextPartPlan(findPlan(planId), chain) : null;
+      if (seguinte) { setActiveProposalSheetPlan(seguinte); return; }
       const cont = accept && mine.part < chain.of ? continuationFor(findPlan(planId)) : null;
       if (cont) {
         // Arma (ou volta a armar, regenerada da mensagem) o pedido da seguinte.
@@ -1041,8 +1045,6 @@ export default function Coach() {
         setActiveProposalSheetPlan(null);
         return;
       }
-      const seguinte = accept && mine.part < chain.of ? nextPartPlan(findPlan(planId), chain) : null;
-      if (seguinte) { setActiveProposalSheetPlan(seguinte); return; }
       // Sem continuação possível, a parte é a última: aplica a cadeia que existe.
       const before = chain.applied || [];
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
@@ -2331,9 +2333,12 @@ export default function Coach() {
               disabled={coachLoading}
               ref={proposalsNudgeRef}
               onClick={() => {
-                // Com uma cadeia viva, abre na parte mais recente.
-                const latestId = planChain?.parts?.length ? [...planChain.parts].sort((a, b) => b.part - a.part)[0].planId : null;
-                setActiveProposalSheetPlan(pendingPlans.find((p) => p.id === latestId) || pendingPlans[0] || null);
+                /* Com uma cadeia viva, abre sempre na 1.ª parte por responder (revisão de e0525e9c, 4): abria na mais recente,
+                   e aceitar a «Parte 2 de 2» gravava as duas sem ele ter visto a 1.ª outra vez. */
+                const primeiraId = planChain?.parts?.length
+                  ? [...planChain.parts].sort((a, b) => a.part - b.part).find((p) => pendingPlans.some((x) => x.id === p.planId))?.planId
+                  : null;
+                setActiveProposalSheetPlan(pendingPlans.find((p) => p.id === primeiraId) || pendingPlans[0] || null);
                 setActiveGoalProposal(pendingGoalProposals[0] || null);
               }}
               className={v2 ? 'v2-chat-nudge' : 'text-[var(--coach-ink)] font-bold text-xs rounded-xl px-4 py-2.5 min-h-[44px] shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex items-center gap-2 transition active:scale-95 coach-nudge hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed'}
@@ -2442,9 +2447,9 @@ export default function Coach() {
           partInfo={(() => {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
             if (!mine || !activeProposalSheetPlan) return null;
-            const c = mine.part < planChain.of ? continuationFor(activeProposalSheetPlan) : null;
-            // A parte seguinte já existente também a faz não ser a última (revisão de bc039036, 2).
-            const seguinte = !c && mine.part < planChain.of ? nextPartPlan(activeProposalSheetPlan, planChain) : null;
+            // A parte seguinte já existente também a faz não ser a última (revisão de bc039036, 2); vem antes da continuação.
+            const seguinte = mine.part < planChain.of ? nextPartPlan(activeProposalSheetPlan, planChain) : null;
+            const c = !seguinte && mine.part < planChain.of ? continuationFor(activeProposalSheetPlan) : null;
             const last = !c && !seguinte;
             const dias = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1;
             const days = c ? dias(c.from, c.to) : seguinte?.period_start && seguinte?.period_end ? dias(seguinte.period_start, seguinte.period_end) : null;

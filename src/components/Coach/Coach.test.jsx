@@ -2736,12 +2736,21 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       const b = await screen.findByRole('button', { name: new RegExp('Proposta de plano por rever [(]' + n + '[)]') });
       await act(async () => { fireEvent.click(b); });
     };
+    /* «por rever» abre sempre na 1.ª parte por responder (revisão de e0525e9c, 4); «Aceitar e ver» leva à seguinte, já
+       pendente, sem gravar nada. Espera a pausa da troca de parte. */
+    const abrirNaUltima = async (n = 2) => {
+      await abrir(n);
+      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de');
+      await clicar(/^Aceitar e ver/);
+      await act(async () => { await new Promise((r) => setTimeout(r, 750)); });
+    };
 
-    it('2 partes pendentes: a folha abre na mais recente («Parte 2 de 2»); «Aceitar plano» aplica as duas por ordem', async () => {
+    it('2 partes pendentes: a folha abre na 1.ª, «Aceitar e ver» leva à «Parte 2 de 2» sem gravar; «Aceitar plano» aplica as duas por ordem', async () => {
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2)] });
       script((b) => reply('ok', 'Boa.'));
       renderCoach();
-      await abrir();
+      await abrirNaUltima();
+      expect(respondToPlan).not.toHaveBeenCalled();
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
@@ -2762,7 +2771,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2de3, 'm1'), modelo(C3, 'm2')] });
       script(() => reply('a3', 'Terceira semana.'));
       renderCoach();
-      await abrir();
+      await abrirNaUltima();
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 3');
       await clicar('Aceitar e ver próximos 7 dias');
       await waitFor(() => expect(continuations()).toHaveLength(1));
@@ -2799,7 +2808,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo({ ...C2, of: 3, until: '2026-11-15' })] });
       script(() => reply('ok', 'Boa.'));
       renderCoach();
-      await abrir(2);
+      await abrirNaUltima(2);
       expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 3');
       expect(screen.getByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
       await clicar('Aceitar plano');
@@ -2811,7 +2820,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       script(() => reply('ok', 'Boa.'));
       respondToPlan.mockImplementation((id, accept) => Promise.resolve(!(id === 'p2' && accept)));
       renderCoach();
-      await abrir(2);
+      await abrirNaUltima(2);
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
       expect(await screen.findByText(/Guardei 1 parte do plano, mas falhou a seguinte/)).toBeInTheDocument();
@@ -2836,7 +2845,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2)], answerPlan });
       script(() => reply('ok', 'Boa.'));
       renderCoach();
-      await abrir(2);
+      await abrirNaUltima(2);
       await clicar('Aceitar plano');
       expect(await screen.findByText(texto)).toBeInTheDocument();
       expect(screen.queryByText(nunca)).toBeNull();
