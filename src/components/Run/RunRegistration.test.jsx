@@ -14,6 +14,10 @@ import { fmtDayShort } from '../../utils/body';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
 import { setDesignV2 } from '../../utils/designV2';
+import { relogioAoMeioDia } from '../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 
 /* O aviso das métricas em falta, e a confirmação a seguir a ele. Com a máquina carregada (a suite
    completa) demoram mais de 1 s: a espera curta dava-os por ausentes, o teste seguia sem os fechar e

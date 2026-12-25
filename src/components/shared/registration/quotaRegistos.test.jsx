@@ -27,6 +27,10 @@ import Body from '../../Body/BodyRegistration';
 import Run from '../../Run/RunRegistration';
 import Meal from '../../Nutrition/MealRegistration';
 import { leaveQuota } from '../../../utils/useQuotaHit';
+import { relogioAoMeioDia } from '../../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 const manual = () => { const b = btn('Preencher à mão'); if (b) fireEvent.click(b); };
 
 /* Revisão do bloco B, dados e registos, 1: o limite (429) num registo à mão, numa edição ou na leitura dos

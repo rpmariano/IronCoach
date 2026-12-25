@@ -6,6 +6,10 @@ import RunRegistration from './RunRegistration';
 import { setDesignV2 } from '../../utils/designV2';
 import { todayISO } from '../../lib/utils';
 import { ToastProvider } from '../shared/ToastProvider';
+import { relogioAoMeioDia } from '../../test/relogioMeioDia';
+
+// Os registos escrevem horas de hoje («07:15»): de madrugada seriam horas futuras (testes da madrugada).
+relogioAoMeioDia();
 
 /* Mocks do critica2. */
 vi.setConfig({ testTimeout: 15000 });
