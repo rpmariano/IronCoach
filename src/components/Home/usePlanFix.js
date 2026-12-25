@@ -44,6 +44,9 @@ export default function usePlanFix() {
   // (aviso do hook do push de 8b78ed08).
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  /* O erro da tentativa anterior (20.ª crítica, P3 2): «Não consegui mudar o plano» ficava ao lado de «Treino
+     trocado…» quando a repetição resultava. Sai quando a repetição resulta, e um erro novo substitui o antigo. */
+  const tirarErro = useRef(null);
   const consertar = async (fix) => {
     if (consertando) return;
     setConsertando(fix.itemId);
@@ -67,11 +70,13 @@ export default function usePlanFix() {
         if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId), { afterUndo: () => focoDepoisDoAnular(fix.itemId) });
       }
     } catch { ok = false; }
+    if (ok) { tirarErro.current?.(); tirarErro.current = null; }
     if (ok) rescueFocusSoon();
     if (!montado.current) return;
     setConsertando(null);
     if (!ok) {
-      showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
+      tirarErro.current?.();
+      tirarErro.current = showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
       /* Falhado, o foco fica no botão do conserto, para tentar outra vez (19.ª crítica): desativado durante
          a gravação, perdia-o. O efeito acima foca-o depois do render que o reativa. */
       setFocarFalhado(fix.itemId);

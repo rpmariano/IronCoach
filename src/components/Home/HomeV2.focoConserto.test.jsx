@@ -73,6 +73,32 @@ describe('o conserto do plano que falha tarde', () => {
   });
 });
 
+/* 20.ª crítica, P3 2: «Não consegui mudar o plano» ficava à vista ao lado de «Treino tirado do plano.» quando a
+   repetição resultava. O erro sai quando a repetição resulta; uma falha nova substitui a antiga. */
+describe('o erro do conserto, depois de tentar outra vez', () => {
+  const ERRO = 'Não consegui mudar o plano. Tenta outra vez.';
+  it('sai quando a repetição resulta', async () => {
+    const cancel = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: cancel });
+    await renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText(ERRO);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText('Treino tirado do plano.');
+    expect(screen.queryByText(ERRO)).toBeNull();
+  });
+  it('o contrário: a falha outra vez deixa um só erro', async () => {
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: vi.fn().mockResolvedValue(false) });
+    await renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await screen.findByText(ERRO);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await waitFor(() => expect(useAppStore.getState().cancelPlanItem).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.getAllByText(ERRO)).toHaveLength(1);
+  });
+});
+
 /* 20.ª crítica, P2: o botão principal do dia, quando é o conserto, ficava fora da procura do foco. Falhado,
    o foco ia ao primeiro conserto da página; depois do «Anular», também, e um Enter mudava outro item. */
 describe('o conserto no botão principal do dia', () => {
