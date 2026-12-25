@@ -934,6 +934,37 @@ describe('BodyRegistration — #106: as perguntas da leitura seguem com a avalia
   });
 });
 
+/* Revisão da ligação ao plano, 3: «Ler outra vez» que falha (429, rede) mantém o peso lido, a pergunta e a resposta,
+   como nas refeições; gravar manda a resposta. */
+describe('BodyRegistration — reler que falha', () => {
+  beforeEach(() => {
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
+  });
+  const Q = { id: 'b1', kind: 'contexto', topic: 'jejum', item_name: null, question: 'Pesaste-te em jejum?', options: ['Sim', 'Não'], assumed: 'Sim', impact_kcal: 0, impact_protein_g: 0, answer: null, answered_at: null };
+  it.each([
+    ['rede', { data: null, error: 'x', status: 500 }],
+    ['429', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('%s: o peso lido, a pergunta e a resposta ficam e seguem ao gravar', async (_n, falha) => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } }, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-b1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce(falha);
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    await waitFor(() => expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument());
+    expect(within(screen.getByTestId('carol-question-b1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    setHora();
+    mocks.invoke.mockResolvedValueOnce({ data: { assessment: { id: 'a-1', date: '2026-11-01' } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const body = mocks.invoke.mock.calls[2][1].body;
+    expect(body.metrics).toEqual(expect.objectContaining({ weight_kg: 72.4 }));
+    expect(body.carol_questions).toEqual([expect.objectContaining({ id: 'b1', answer: 'Não' })]);
+  });
+});
+
 describe('BodyRegistration — #106: trocar um print volta a pedir a leitura', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();

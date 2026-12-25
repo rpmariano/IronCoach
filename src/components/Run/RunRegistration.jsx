@@ -3071,6 +3071,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!runPhotos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...runPhotos];
+    // Reler por cima de uma leitura (a regra das refeições): se falhar, a leitura, as correções, a pergunta e a resposta ficam.
+    const haviaLeitura = !!readState;
     setReading(true);
     setReadNote(null);
     setErrorMsg('');
@@ -3178,8 +3180,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // O que só os prints sabem segue com o registo revisto.
       const details = Object.fromEntries(READ_ONLY_KEYS.filter((k) => read[k] !== null && read[k] !== undefined).map((k) => [k, read[k]]));
       setReadState({ count: runPhotos.length, details });
-      setPrintQuestions(readQuestions(data));
-      setPrintAnswers({});
+      // A mesma pergunta que volta numa releitura (o mesmo id e o mesmo texto) fica com a resposta que tinha.
+      const novas = readQuestions(data);
+      setPrintQuestions(novas);
+      setPrintAnswers((prev) => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => novas.some((q) => q.id === id && printQuestions.some((p) => p.id === id && p.question === q.question)))));
       setRunSourceApp(read.source_app || null);
       setReadNote(filled > 0
         ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. ${filled === 1 ? 'Revê-o' : 'Revê-os'} e carrega em «${isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`}».${kept > 0 ? (kept === 1 ? ' O que já tinhas escrito ficou.' : ` Os ${kept} que já tinhas escrito ficaram.`) : ''}`, tone: 'ok' }
@@ -3191,6 +3195,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       quotaHit.note(err);
+      /* Reler que falha (429, rede) mantém o que estava lido, as correções, a pergunta e a resposta, como nas
+         refeições (revisão da ligação ao plano, 3): os números saíam do ecrã e «Guardar corrida» enviava-os sem se verem. */
+      if (haviaLeitura) {
+        setReadNote({ text: `${err.message || READ_FALLBACK_TEXT} Fica a leitura de antes.`, tone: 'warn', retry: !!err.retry });
+        return;
+      }
       setPrintQuestions([]); setPrintAnswers({});
       setReadOut(null);
       setReadDateAsk(null);

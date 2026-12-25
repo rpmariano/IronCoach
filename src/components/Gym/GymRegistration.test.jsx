@@ -1761,6 +1761,42 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     expect(sent[1].answered_at).toBeNull();
   });
 
+  /* Revisão da ligação ao plano, 3: «Ler outra vez» que falha (429, rede) mantém a pergunta e a resposta, como nas
+     refeições; gravar manda a resposta. */
+  it.each([
+    ['rede', { data: null, error: 'x', status: 500 }],
+    ['429', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('reler que falha (%s): a pergunta e a resposta ficam e seguem ao gravar', async (_n, falha) => {
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce(falha);
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    await waitFor(() => expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument());
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    expect(mocks.invoke.mock.calls[2][1].body.carol_questions.map(q => [q.id, q.answer])).toEqual([['q1', 'Não']]);
+  });
+  it('reler que corre bem e traz a mesma pergunta: a resposta fica; uma pergunta nova vem sem resposta', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    const vazio = { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' };
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: vazio, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    fireEvent.click(within(await screen.findByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: vazio, readable: true, questions: [Q, Q2] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler outra vez' }));
+    expect(await screen.findByTestId('carol-question-q2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('carol-question-q2')).getByRole('button', { name: 'Não' })).not.toHaveAttribute('aria-pressed', 'true');
+  });
+
   // 20.ª crítica, P2: uma leitura que não preenche nada não marcava o formulário, e responder também
   // não: o rascunho não se gravava e a resposta perdia-se ao recarregar.
   it('responder à Carol grava o rascunho com a pergunta e a resposta', async () => {

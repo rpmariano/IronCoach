@@ -678,3 +678,34 @@ describe('corrida: o alvo do plano no tempo oficial, ao escolher uma prova', () 
     expect(document.getElementById('rr-tempo-oficial').value).toBe('48:30');
   });
 });
+
+/* Revisão da ligação ao plano, 3: reler que falha (429, rede) mantém o que estava lido, a pergunta e a resposta, como
+   nas refeições. Os números saíam do ecrã e «Guardar corrida» enviava-os sem se verem. */
+describe('corrida: reler que falha', () => {
+  const Q = { id: 'r1', kind: 'contexto', topic: 'local', item_name: null, question: 'Foi na passadeira?', options: ['Sim', 'Não'], assumed: 'Não', answer: null, answered_at: null };
+  const reler = () => fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints|Reler|Ler outra vez|Ler de novo/ }));
+  it.each([
+    ['com erro de rede', { data: null, error: 'x', status: 500 }],
+    ['com o limite do dia (429)', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('%s: a distância lida, a pergunta e a resposta ficam', async (_n, falha) => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 21.1, duration_seconds: 6000 }, questions: [Q] }, error: null }).mockResolvedValueOnce(falha);
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(within(await screen.findByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' }));
+    reler(); // «Ler outra vez», com os mesmos prints
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((r) => setTimeout(r, 80)));
+    expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument();
+    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dist()).toBe('21,1');
+  });
+  it('o contrário: a primeira leitura que falha não deixa pergunta nenhuma', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: null, error: 'x', status: 500 });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    expect(screen.queryByText(/Fica a leitura de antes/)).toBeNull();
+    expect(screen.queryByTestId('carol-question-r1')).toBeNull();
+  });
+});

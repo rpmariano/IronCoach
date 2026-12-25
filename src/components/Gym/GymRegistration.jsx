@@ -659,6 +659,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const fromPhotos = photos.length > 0;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...photos];
+    // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
+    const haviaLeitura = reviewedPhotos !== null;
     setReading(true);
     setReadNote(null);
     try {
@@ -703,14 +705,21 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (Object.keys(patch).length) setIsFormDirty(true);
       const readable = !!data.readable;
       setReviewedPhotos(fromPhotos && readable ? photos.length : null);
-      setPrintQuestions(fromPhotos ? readQuestions(data) : []); // só as de prints: uma leitura das notas não pergunta
-      setPrintAnswers({});
+      const novas = fromPhotos ? readQuestions(data) : []; // só as de prints: uma leitura das notas não pergunta
+      setPrintQuestions(novas);
+      // A mesma pergunta que volta numa releitura (o mesmo id e o mesmo texto) fica com a resposta que tinha.
+      setPrintAnswers((prev) => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => novas.some((q) => q.id === id && printQuestions.some((p) => p.id === id && p.question === q.question)))));
       setReadNote({ tone: readable ? 'ok' : 'warn', text: readSummary(result, fromPhotos ? 'foto' : 'notas') });
       quotaHit.clear();
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
       quotaHit.note(err);
+      /* Reler que falha (429, rede) mantém a pergunta e a resposta, como nas refeições (revisão da ligação ao plano, 3). */
+      if (haviaLeitura) {
+        setReadNote({ tone: 'warn', text: `${err.message || READ_FALLBACK_TEXT} Fica a leitura de antes.`, retry: !!err.retry });
+        return;
+      }
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ tone: 'warn', text: err.message || READ_FALLBACK_TEXT, retry: !!err.retry });
     } finally {

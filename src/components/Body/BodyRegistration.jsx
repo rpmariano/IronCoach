@@ -621,6 +621,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (!photos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidas = [...photos];
+    // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
+    const haviaLeitura = !!readState;
     setReading(true);
     setReadNote(null);
     setErrorMsg('');
@@ -647,14 +649,21 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
         setMetricTexts((prev) => { const n = { ...prev }; for (const k of preenchidos) delete n[k]; return n; });
       }
       setReadState({ count: photos.length, read: preview.metrics || null, classifications: preview.classifications || null });
-      setPrintQuestions(readQuestions(data));
-      setPrintAnswers({});
+      // A mesma pergunta que volta numa releitura (o mesmo id e o mesmo texto) fica com a resposta que tinha.
+      const novas = readQuestions(data);
+      setPrintQuestions(novas);
+      setPrintAnswers((prev) => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => novas.some((q) => q.id === id && printQuestions.some((p) => p.id === id && p.question === q.question)))));
       setReadNote(bodyReadNote(merged));
       quotaHit.clear();
       setIsFormDirty(true);
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       quotaHit.note(err);
+      /* Reler que falha (429, rede) mantém a pergunta e a resposta, como nas refeições (revisão da ligação ao plano, 3). */
+      if (haviaLeitura) {
+        setReadNote({ text: `${err.message || READ_FALLBACK_TEXT} Fica a leitura de antes.`, tone: 'warn', retry: !!err.retry });
+        return;
+      }
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ text: err.message || READ_FALLBACK_TEXT, tone: 'warn', retry: !!err.retry });
     } finally {
