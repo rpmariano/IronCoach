@@ -4175,9 +4175,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             medalha e as fotos saem. */}
         {secao(3, memoriesOn ? 'Memórias' : 'Diploma', { optional: true, done: !!diploma || !!medal || racePhotos.length > 0, 'data-testid': memoriesOn ? 'race-memories' : 'race-diploma' }, <>
           <p className="text-[12px] leading-[1.5] mb-4" style={{ color: 'var(--text-3)' }}>
+            {/* No v2 a secção já diz «opcional»: o texto não o repete (bloco C, revisão, extra). */}
+            {v2 ? '' : 'Opcional. '}
             {memoriesOn
-              ? 'Opcional. Se o diploma ou as fotografias ainda não chegaram, regista a prova na mesma: juntas tudo depois, no hub da prova.'
-              : 'Opcional. Junta o diploma e eu leio-o: o tempo e a classificação vão para «O resultado», lá em cima. Se ainda não chegou, juntas depois, no hub da prova.'}
+              ? 'Se o diploma ou as fotografias ainda não chegaram, regista a prova na mesma: juntas tudo depois, no hub da prova.'
+              : 'Junta o diploma e eu leio-o: o tempo e a classificação vão para «O resultado», lá em cima. Se ainda não chegou, juntas depois, no hub da prova.'}
           </p>
           <RaceMemoriesFields
             diplomaOnly={!memoriesOn}

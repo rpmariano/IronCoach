@@ -132,6 +132,17 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(passo()).not.toHaveAttribute('aria-label');
   });
 
+  /* Bloco C, revisão, extra: no passo 3, «opcional» uma só vez (a etiqueta da secção); o texto começava por «Opcional.». */
+  it('«Memórias» diz «opcional» uma só vez', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const sec = screen.getByRole('heading', { level: 2, name: /Memórias|Diploma/ }).closest('section');
+    expect(sec.textContent.match(/opcional/gi)).toHaveLength(1);
+    // O contrário: o resto do texto fica.
+    expect(sec).toHaveTextContent(/juntas (tudo )?depois, no hub da prova/);
+  });
+
   it('o resultado não tem caixas dentro: os grupos do relógio só com o título', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);
