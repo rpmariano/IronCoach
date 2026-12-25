@@ -127,7 +127,13 @@ export default function CarolQuestionsForm({
     setTimeout(() => {
       const botao = submitRef.current;
       if (!botao) return;
-      const alto = window.visualViewport?.height || window.innerHeight || 0;
+      /* Mede-se a parte visível da zona que rola (revisão de 2baa307a; .data-form), e não o ecrã: o cabeçalho e o
+         rodapé da folha tapam-lhe as pontas, e a 320 px com o teclado aberto o campo ficava tapado. */
+      const vv = window.visualViewport;
+      const topoVisto = vv?.offsetTop || 0;
+      const fundoVisto = topoVisto + (vv?.height || window.innerHeight || 0);
+      const zona = campo?.closest?.('.data-form')?.getBoundingClientRect?.();
+      const alto = zona ? Math.max(0, Math.min(zona.bottom, fundoVisto) - Math.max(zona.top, topoVisto)) : fundoVisto - topoVisto;
       const cabem = !campo?.getBoundingClientRect || !alto
         || botao.getBoundingClientRect().bottom - campo.getBoundingClientRect().top <= alto;
       (cabem ? botao : campo)?.scrollIntoView?.({ block: 'nearest' });
