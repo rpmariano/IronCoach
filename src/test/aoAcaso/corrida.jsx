@@ -189,7 +189,8 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
         const b = btn(/^Trocar de prova$/); if (!b) return `${nome}: sem «Trocar de prova» com a prova ${m.prova} escolhida`;
         fireEvent.click(b); await T(0); troca({}); m.prova = null; const c = compara('Trocar'); if (c) return c;
       }
-      if (m.kind !== 'prova') { const b = btn(/^Prova$/); if (!b) return 'sem chip Prova'; fireEvent.click(b); await T(0); m.kind = 'prova'; }
+      // Regra fechada: uma corrida registada como prova só conclui um dia de prova do plano; escolher «Prova» desliga o treino.
+      if (m.kind !== 'prova') { const b = btn(/^Prova$/); if (!b) return 'sem chip Prova'; fireEvent.click(b); await T(0); m.kind = 'prova'; m.ligado = null; }
       if (op.q) {
         const s = document.getElementById('rr-qual-prova'); if (!s) return `${nome}: sem Qual prova`;
         // Regra (3.ª ronda, 5): os alvos da prova substituem todos os do treino; o treino do plano deixa de estar ligado.

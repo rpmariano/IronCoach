@@ -2862,6 +2862,141 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.anything());
   });
 
+  /* Revisão da ligação ao plano (coordenador): 1) reaberto antes de o plano carregar, a ligação perdia-se; 2) um rascunho
+     antigo sem o campo, já com prova, voltava a ligar o treino; a) treino ligado e depois «Prova» sem a escolher concluía
+     o treino. Regra fechada: uma corrida registada como prova só conclui um dia de prova, nunca um treino. */
+  describe('a ligação ao plano', () => {
+    const hojeL = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const itens = (d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }];
+    const preparar = (items, extra = {}) => {
+      const completePlanItem = vi.fn().mockResolvedValue(undefined);
+      const originalComplete = useAppStore.getState().completePlanItem;
+      onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete, planItemPrefill: null }));
+      useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: items, completePlanItem, ...extra });
+      return completePlanItem;
+    };
+    const guardar = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida|treino)$/i }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    };
+    const rascunhoDoTreino = async (items, { usarPlano = false } = {}) => {
+      const primeiro = render(<RunRegistration onClose={onClose} />);
+      if (usarPlano) fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      // Uma duração diferente da do plano: o formulário fica com alterações e o rascunho guarda-se.
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '1:31:00' } });
+      await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+      primeiro.unmount();
+      return items;
+    };
+
+    it('1: reaberto antes de o plano carregar, a ligação espera por ele e o treino conclui-se ao gravar', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l1', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      // Ligado por «Usar o plano»; recarregar com o plano ainda por carregar.
+      await rascunhoDoTreino(items, { usarPlano: true });
+      useAppStore.setState({ coachPlanItems: [] });
+      render(<RunRegistration onClose={onClose} />);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      useAppStore.setState({ coachPlanItems: items });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' })), ESPERA);
+    });
+
+    it('1, o contrário: sem ligação no rascunho, o treino do dia risca-se como treino livre (auto), não como do plano', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l1b', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      await rascunhoDoTreino(items);
+      useAppStore.setState({ coachPlanItems: [] });
+      render(<RunRegistration onClose={onClose} />);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      useAppStore.setState({ coachPlanItems: items });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' }));
+    });
+
+    it('2: um rascunho antigo sem o campo, já com prova escolhida: o pedido do Início não volta a ligar o treino', async () => {
+      const d = hojeL(); const items = itens(d);
+      const prova = { id: 'race-hoje', name: 'Dez de Belém', date: d, race_type: 'estrada', distance_km: 10, status: 'agendada' };
+      const completePlanItem = preparar(items, { raceEvents: [prova], planItemPrefill: items[0] });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-l2', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700, date: d } }, error: null });
+      const primeiro = render(<RunRegistration onClose={onClose} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-hoje' } });
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+      await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+      primeiro.unmount();
+      // O rascunho antigo não tinha o campo planLinkId.
+      const chave = Object.keys(localStorage).find((k) => /corrida/.test(k) && /rascunho/.test(k) && !/:(scroll|pedido)$/.test(k));
+      const r = JSON.parse(localStorage.getItem(chave)); delete r.planLinkId; localStorage.setItem(chave, JSON.stringify(r));
+      useAppStore.setState({ planItemPrefill: items[0] });
+      render(<RunRegistration onClose={onClose} />);
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '45:00' } });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
+    it.each([['do Início', true], ['com «Usar o plano»', false]])('a: treino ligado %s e depois «Prova» sem a escolher: o treino não se conclui', async (_n, doInicio) => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items, { planItemPrefill: doInicio ? items[0] : null });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-la', kind: 'competicao', name: 'Corrida', distance_km: 10, duration_seconds: 2700, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      if (!doInicio) fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial) fireEvent.change(oficial, { target: { value: '45:00' } });
+      const dist = document.getElementById('rr-distancia'); if (dist && !dist.value) fireEvent.change(dist, { target: { value: '10' } });
+      await guardar();
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
+    /* b: a corrida já gravada (o treino do dia riscado com ela), o aviso das métricas em falta, «Preencher à mão»,
+       «Prova» sem a escolher e «Prosseguir»: o treino ficava concluído (completeMatchingPlanItem saía antes da regra). */
+    it('b: gravada como treino, depois «Prova» sem a escolher e «Prosseguir»: o treino do dia volta a pendente', async () => {
+      const d = hojeL();
+      const treinoDia = { id: 'item-longo-dia', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'longo' };
+      const completePlanItem = vi.fn(async (id, { runId, actualDate }) => {
+        useAppStore.setState((st) => ({ coachPlanItems: st.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'concluido', completed_run_id: runId, actual_date: actualDate } : i)) }));
+      });
+      const reopenPlanItem = vi.fn(async (id) => {
+        useAppStore.setState((st) => ({ coachPlanItems: st.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'pendente', completed_run_id: null, actual_date: null } : i)) }));
+        return true;
+      });
+      const orig = { completePlanItem: useAppStore.getState().completePlanItem, reopenPlanItem: useAppStore.getState().reopenPlanItem };
+      onTestFinished(() => useAppStore.setState(orig));
+      useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: [treinoDia], completePlanItem, reopenPlanItem });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-b', kind: 'treino', training_type: 'longo', name: 'Corrida', date: d, distance_km: 12, duration_seconds: 4000 } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      await selectPhoto();
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Preencher à mão/i }, ESPERA));
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo-dia', expect.anything()));
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      const oficial = document.getElementById('rr-tempo-oficial');
+      if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '1:06:40' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida|alterações)$/i }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 3000 }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await waitFor(() => expect(reopenPlanItem).toHaveBeenCalledWith('item-longo-dia'), ESPERA);
+    });
+
+    it('a, o contrário: treino ligado do Início e gravado como treino conclui o treino', async () => {
+      const d = hojeL(); const items = itens(d);
+      const completePlanItem = preparar(items, { planItemPrefill: items[0] });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-la2', kind: 'treino', training_type: 'longo', name: 'Longo', distance_km: 15, duration_seconds: 5400, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      const dist = document.getElementById('rr-distancia'); if (dist && !dist.value) fireEvent.change(dist, { target: { value: '15' } });
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '1:30:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-longo', expect.objectContaining({ source: 'plano' })), ESPERA);
+    });
+  });
+
   it('um parkrun de 5 km no dia de uma meia agendada NÃO fecha a meia: cria a sua própria prova', async () => {
     const meia = { id: 'race-meia', name: 'Meia de Lisboa', date: '2026-09-20', race_type: 'estrada', distance_km: 21.0975, status: 'agendada', race_priority: 'a' };
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [meia], runRacePrefill: null, shoes: [], coachPlans: [], coachPlanItems: [] });

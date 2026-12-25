@@ -62,6 +62,15 @@ describe('registo de corrida: sequências escritas à mão', () => {
     const f = await corre(mocks, 'provas', [{ t: 'junta', c: { dist: 12.6, of: 4960 } }, { t: 'prova', q: null }, { t: 'ler', ja: true }, { t: 'guarda' }]);
     expect(f).toBeNull();
   });
+  /* Regra fechada (coordenador): uma corrida registada como prova só conclui um dia de prova do plano, nunca um treino.
+     Escolher «Prova» desfaz a ligação ao treino, venha do Início ou de «Usar o plano». */
+  it.each([
+    ['do Início', 'inicio', []],
+    ['com «Usar o plano»', 'planos', [{ t: 'plano', q: 'A' }]],
+  ])('treino ligado %s e depois «Prova» sem a escolher: nenhum treino se conclui', async (_n, cen, antes) => {
+    const f = await corre(mocks, cen, [...antes, { t: 'prova', q: null }, { t: 'escreve', f: 'dist', v: '10' }, { t: 'escreve', f: 'of', v: '48:00' }, { t: 'guarda' }]);
+    expect(f).toBeNull();
+  });
   it('as parciais lidas saem com o print de onde vieram', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { dist: 12.3, parc: 3 } }, { t: 'junta', c: { dur: 4000 } }, { t: 'ler', ja: true }, { t: 'tira', i: 0 },

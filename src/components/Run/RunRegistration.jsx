@@ -357,6 +357,26 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     !runIdToEdit ? useAppStore.getState().planItemPrefill : null
   );
   const planItem = completingPlanItemRef.current?.kind === 'corrida' ? completingPlanItemRef.current : null;
+  /* O id da ligação que o rascunho trouxe antes de o plano carregar (revisão da ligação ao plano, 1): procurá-lo logo dava
+     null e a ligação perdia-se de vez. Guarda-se e resolve-se quando o plano chega, ou ao gravar. */
+  const pendingPlanLinkIdRef = useRef(null);
+  const resolverLigacaoPendente = () => {
+    const id = pendingPlanLinkIdRef.current;
+    if (!id || completingPlanItemRef.current) return;
+    const items = useAppStore.getState().coachPlanItems || [];
+    const item = items.find((i) => i.id === id);
+    if (!item) return; // o plano ainda não chegou
+    pendingPlanLinkIdRef.current = null;
+    if (item.status === 'pendente') completingPlanItemRef.current = item;
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { resolverLigacaoPendente(); }, [coachPlanItems]);
+  /* Uma corrida registada como prova só conclui um dia de prova do plano, nunca um treino (regra fechada pelo
+     coordenador): escolher «Prova» desfaz a ligação a um treino. */
+  const desligarTreinoDoPlano = () => {
+    if (completingPlanItemRef.current && !isRacePlanItem(completingPlanItemRef.current)) completingPlanItemRef.current = null;
+    pendingPlanLinkIdRef.current = null;
+  };
   // Veio do "Registar sessão" do Início (fixo ao abrir) — o banner "Do plano"
   // não aparece; escolher no banner também enche o ref, mas não é isto.
   const [cameFromHomePlan] = useState(!!planItem);
@@ -1356,8 +1376,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const id = persisted.planLinkId;
       if (!id) completingPlanItemRef.current = null;
       else if (completingPlanItemRef.current?.id !== id) {
-        completingPlanItemRef.current = (useAppStore.getState().coachPlanItems || []).find((i) => i.id === id && i.status === 'pendente') || null;
+        const items = useAppStore.getState().coachPlanItems || [];
+        const item = items.find((i) => i.id === id);
+        completingPlanItemRef.current = item?.status === 'pendente' ? item : null;
+        // O plano ainda não carregou: o id fica à espera (resolverLigacaoPendente).
+        if (!item) pendingPlanLinkIdRef.current = id;
       }
+    } else if (persisted.raceId && completingPlanItemRef.current && !isRacePlanItem(completingPlanItemRef.current)) {
+      /* Um rascunho antigo, sem o campo, já com uma prova escolhida (revisão da ligação ao plano, 2): a prova tinha
+         desligado o treino; o pedido do Início não o volta a ligar. */
+      completingPlanItemRef.current = null;
     }
     if (persisted.runKind) setRunKind(persisted.runKind);
     if (persisted.runTrainingType) setRunTrainingType(persisted.runTrainingType);
@@ -1467,7 +1495,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     raceId, racePickedHere, raceBroughtName: trazidoDaProvaRef.current.name,
     /* A ligação ao treino do plano como ficou (revisão do print trocado, bloqueia): escolher uma prova desliga-a, e
        recarregar voltava a ligá-la pelo planItemPrefill; o treino ficava concluído com a corrida da prova. */
-    planLinkId: completingPlanItemRef.current?.id ?? null,
+    planLinkId: completingPlanItemRef.current?.id ?? pendingPlanLinkIdRef.current ?? null,
     readState, planChoice, origens, alvos: alvosRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
     runDistance, runDuration, runEffortRpe, runNotes,
     elevationGain, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate,
@@ -2038,10 +2066,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
        — como se a ligação só se fizesse agora. Sem isto, o treino de hoje
        ficava riscado por uma corrida de ontem (revisão pré-deploy). */
     const linked = savedRun?.id && (store.coachPlanItems || []).find(i => i.completed_run_id === savedRun.id && !isRacePlanItem(i));
+    /* Como prova (escolhida ou não), o treino ligado volta a pendente (revisão da ligação ao plano, 1b): o
+       «Prosseguir» depois de mudar para «Prova» deixava-o concluído, porque saía aqui antes da regra. */
+    const comoProva = isRaceMode || runKind === 'competicao';
     if (linked) {
-      if (!isRaceMode && linked.actual_date === runDate) return;
+      if (!comoProva && linked.actual_date === runDate) return;
       try {
-        if (!isRaceMode && linked.planned_date === runDate) {
+        if (!comoProva && linked.planned_date === runDate) {
           await sameAccount(store.completePlanItem(linked.id, { actualDate: runDate, runId: savedRun.id }));
           return;
         }
@@ -2080,12 +2111,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      ao fim de si própria quando essa persiana aparece) — sem isto, registar
      por foto (o método por omissão quando não se vem do botão "Registar
      sessão") nunca fazia desaparecer o botão, só o registo manual. */
-  const completePlanItemForRun = (savedRun) => (
-    completingPlanItemRef.current
+  const completePlanItemForRun = (savedRun) => {
+    resolverLigacaoPendente();
+    // Como prova, um treino ligado não se conclui (regra fechada): a ligação desfaz-se.
+    if (runKind === 'competicao' && !isRaceMode) desligarTreinoDoPlano();
+    return completingPlanItemRef.current
       // Escolhido ("Registar sessão" no Início ou "Usar o plano" no banner): 'plano'.
       ? useAppStore.getState().completePlanItem(completingPlanItemRef.current.id, { actualDate: runDate, runId: savedRun.id, source: 'plano', onlyIfFree: savedApartRef.current })
-      : completeMatchingPlanItem(savedRun)
-  );
+      : completeMatchingPlanItem(savedRun);
+  };
 
   // A corrida está gravada: o item do plano não a pode impedir de fechar.
   const completePlanItemSafely = async (run) => {
@@ -4224,7 +4258,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 active={runKind === 'competicao'}
                 aria-pressed={runKind === 'competicao'}
                 variant="run"
-                onClick={() => { setRunKind('competicao'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
+                onClick={() => { setRunKind('competicao'); desligarTreinoDoPlano(); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >
