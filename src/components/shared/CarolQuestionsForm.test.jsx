@@ -39,6 +39,26 @@ describe('CarolQuestionsForm', () => {
     } finally { Element.prototype.scrollIntoView = antes; }
   });
 
+  /* Revisão de e0525e9c, 3: a 320 px o campo e o «Responder» não cabem juntos: fica o campo à vista. */
+  it('com o campo e o «Responder» sem caberem juntos, fica o campo à vista e não se rola até ao botão', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    const antesRect = Element.prototype.getBoundingClientRect;
+    const alto = window.innerHeight;
+    Element.prototype.scrollIntoView = function (o) { vistos.push([this.dataset?.testid || this.getAttribute('aria-label'), o]); };
+    Element.prototype.getBoundingClientRect = function () {
+      const top = this.dataset?.testid === 'carol-questions-submit' ? alto + 200 : 100;
+      return { top, bottom: top + 44, left: 0, right: 300, width: 300, height: 44 };
+    };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Outro…' })[0]);
+      fireEvent.focus(screen.getByLabelText('Outra resposta: Que máquina era?'));
+      await waitFor(() => expect(vistos).toContainEqual(['Outra resposta: Que máquina era?', { block: 'nearest' }]));
+      expect(vistos.map(([t]) => t)).not.toContain('carol-questions-submit');
+    } finally { Element.prototype.scrollIntoView = antes; Element.prototype.getBoundingClientRect = antesRect; }
+  });
+
   it('o contrário: escolher uma opção (sem campo) não rola nada', async () => {
     const vistos = [];
     const antes = Element.prototype.scrollIntoView;

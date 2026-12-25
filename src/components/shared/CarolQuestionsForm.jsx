@@ -120,8 +120,18 @@ export default function CarolQuestionsForm({
   /* Com o campo focado, o «Responder» vem à vista (revisão da análise ao guardar, 5): a 320 px com o teclado aberto saía
      da vista, e o que ficava logo por baixo do campo era o «Fechar». Espera pelo teclado antes de rolar. */
   const submitRef = useRef(null);
-  const responderAVista = () => {
-    setTimeout(() => submitRef.current?.scrollIntoView?.({ block: 'nearest' }), KEYBOARD_MS);
+  /* Só rola até ao «Responder» se o campo e o botão cabem juntos (revisão de e0525e9c, 3): a 320 px o campo da 1.ª
+     pergunta saía da vista e o texto voltava à primeira letra. Se não cabem, fica o campo à vista. */
+  const responderAVista = (e) => {
+    const campo = e?.target || null;
+    setTimeout(() => {
+      const botao = submitRef.current;
+      if (!botao) return;
+      const alto = window.visualViewport?.height || window.innerHeight || 0;
+      const cabem = !campo?.getBoundingClientRect || !alto
+        || botao.getBoundingClientRect().bottom - campo.getBoundingClientRect().top <= alto;
+      (cabem ? botao : campo)?.scrollIntoView?.({ block: 'nearest' });
+    }, KEYBOARD_MS);
   };
 
   if (learned) {
