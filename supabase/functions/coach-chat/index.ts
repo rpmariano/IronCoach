@@ -4205,6 +4205,21 @@ export function buildMealMacros(raw: any): Record<string, unknown> | null {
   };
 }
 
+/** A lista de um dia inteiro (`meal_items`) sem totais, quando os dela não servem (buildMealMacros).
+ *  Sem ela, o texto corrido passava por conselho na gravação seguinte, e o dia ficava com as refeições
+ *  antigas e as novas. null: a lista diz menos do que o texto, que fica sozinho. */
+// deno-lint-ignore no-explicit-any
+function mealListOnly(raw: any): Record<string, unknown> | null {
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  // deno-lint-ignore no-explicit-any
+  const all = (Array.isArray(raw?.meal_items) ? raw.meal_items : []).map((it: any) => ({ tipo: text(it?.meal_type), texto: text(it?.description) }));
+  if (all.some((r: { tipo: string; texto: string }) => !r.tipo || !r.texto)) return null;
+  const list = { items: all, kcal: null, protein_g: null, carbs_g: null, fat_g: null };
+  const { rows, note } = mealRows({ meal_macros: list });
+  if (!rows.length || mealRows({ meal_suggestion: raw.meal }).rows.length >= rows.length) return null;
+  return { ...list, items: rows, ...(note ? { note } : {}) };
+}
+
 // Texto da resposta final do modelo. Percorre TODAS as partes em vez de
 // assumir parts[0]: o gemini-3.8-flash devolve partes de raciocínio
 // (thoughtSignature) e pode pôr uma functionCall à frente do texto, e nesses
@@ -5661,11 +5676,11 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
     const meal = typeof s?.meal === "string" ? s.meal.trim() : "";
     if (!date || !meal) continue;
     const mealType = typeof s?.meal_type === "string" && MEAL_TYPE_KEYS.includes(s.meal_type) ? s.meal_type : null;
-    // Uma lista com refeições e totais errados não se grava, mas diz que o texto é de um dia inteiro.
+    // Uma lista com refeições diz que o texto é de um dia inteiro, mesmo com totais errados.
     // deno-lint-ignore no-explicit-any
     const listsMeals = Array.isArray(s?.meal_items) && s.meal_items.some((i: any) => MEAL_TYPE_KEYS.includes(i?.meal_type));
     const entry: Entry = {
-      date, meal, mealType, mealMacros: mealType ? null : buildMealMacros(s), match: await planForDate(date),
+      date, meal, mealType, mealMacros: mealType ? null : buildMealMacros(s) ?? mealListOnly(s), match: await planForDate(date),
       advice: !mealType && !listsMeals && mealRows({ meal_suggestion: meal }).rows.length === 0,
     };
     (entry.match ? inside : outside).push(entry);
@@ -5684,28 +5699,25 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
 
   // ── 2. Gravar ───────────────────────────────────────────────────────────
   const saved: string[] = [];
+  type SavedDay = { was: ReturnType<typeof mealRows>; payload: ReturnType<typeof mergeDayMeal>; asked: Entry[] };
   // Uma escrita por dia: dois pedidos para o mesmo dia (o almoço e o jantar) juntam-se antes de gravar.
-  const byDay = new Map<string, { e: Entry; payload: ReturnType<typeof mergeDayMeal> }>();
-  // O que já lá estava e ficou: as refeições (os nomes), sob um conselho novo; o conselho, sob um dia novo.
-  const keptMeals = new Map<string, string>();
-  const keptNotes = new Set<string>();
-  for (const e of inside) {
-    const before = byDay.get(e.date)?.payload ?? e.match.existing;
-    const whole = { meal_suggestion: e.meal, meal_macros: e.mealMacros };
-    const payload = e.mealType ? mergeSingleMeal(before, e.mealType, e.meal)
-      : e.advice ? mergeDayMeal(before, whole)
-      // Sem lista nova, a antiga sai na mesma: a app mostrava-a em vez deste texto.
-      : replaceDayMeals(before, whole);
-    byDay.set(e.date, { e, payload });
-    if (!e.mealType) {
-      const was = mealRows(before);
-      keptMeals.delete(e.date);
-      keptNotes.delete(e.date);
-      if (e.advice && was.rows.length) keptMeals.set(e.date, was.rows.map((r) => MEAL_TYPE_LABEL[r.tipo]).join(", "));
-      if (!e.advice && was.note && mealRows(payload).note === was.note) keptNotes.add(e.date);
+  const joinDays = (entries: Entry[]) => {
+    const days = new Map<string, SavedDay>();
+    for (const e of entries) {
+      const day = days.get(e.date);
+      const before = day?.payload ?? e.match?.existing;
+      const whole = { meal_suggestion: e.meal, meal_macros: e.mealMacros as SavedDay["payload"]["meal_macros"] };
+      const payload = e.mealType ? mergeSingleMeal(before, e.mealType, e.meal)
+        : e.advice ? mergeDayMeal(before, whole)
+        // Sem lista nova, a antiga sai na mesma: a app mostrava-a em vez deste texto.
+        : replaceDayMeals(before, whole);
+      days.set(e.date, { was: day?.was ?? mealRows(before), payload, asked: [...(day?.asked ?? []), e] });
     }
-  }
-  for (const { e, payload } of byDay.values()) {
+    return days;
+  };
+  const wholeDay = (day: SavedDay) => day.asked.some((e) => !e.mealType && !e.advice);
+  const byDay = joinDays(inside);
+  for (const { asked: [e], payload } of byDay.values()) {
     if (e.match.existing) {
       const { error: upErr } = await sb.from("coach_plan_items").update(payload).eq("id", e.match.existing.id);
       if (upErr) return `Erro ao atualizar sugestão para ${e.date}: ${upErr.message}`;
@@ -5729,10 +5741,8 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
   let proposedDays: string[] = [];
   if (outside.length > 0 && !outsideIgnored) {
     // Mais de um dia sem plano: um plano PROPOSTO só de refeições, que o
-    // atleta aceita ou recusa. Um dia por item (o último pedido para o
-    // mesmo dia ganha).
-    const byDate = new Map<string, Entry>();
-    for (const e of outside) byDate.set(e.date, e);
+    // atleta aceita ou recusa. Um dia por item.
+    const byDate = joinDays(outside);
     proposedDays = [...byDate.keys()].sort();
     const { data: newPlan, error: createErr } = await sb
       .from("coach_plans")
@@ -5748,16 +5758,14 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
     if (createErr) return `Erro ao criar plano para sugestões: ${createErr.message}`;
 
     const items = proposedDays.map((date) => {
-      const e = byDate.get(date)!;
-      const merged = e.mealType ? mergeSingleMeal(null, e.mealType, e.meal) : { meal_suggestion: e.meal, meal_macros: e.mealMacros };
+      const { payload } = byDate.get(date)!;
       return {
         plan_id: newPlan.id,
         user_id: userId,
         planned_date: date,
         kind: "descanso",
         categories: [MEAL_ONLY_CATEGORY],
-        meal_suggestion: merged.meal_suggestion,
-        meal_macros: merged.meal_macros,
+        ...payload,
       };
     });
     const { error: itemsErr } = await sb.from("coach_plan_items").insert(items);
@@ -5766,11 +5774,23 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
 
   const parts: string[] = [];
   if (saved.length) {
-    const singles = inside.filter((e) => e.mealType).map((e) => `${MEAL_TYPE_LABEL[e.mealType!] || e.mealType} de ${e.date}`);
+    const singles = inside.filter((e) => e.mealType && !wholeDay(byDay.get(e.date)!)).map((e) => `${MEAL_TYPE_LABEL[e.mealType!] || e.mealType} de ${e.date}`);
+    // O que já lá estava: as refeições que ficaram, sob um conselho novo; o conselho, sob um dia novo.
+    const keptMeals: string[] = [];
+    const keptNotes: string[] = [];
+    const goneNotes: string[] = [];
+    for (const [date, day] of byDay) {
+      const { was } = day;
+      const advice = day.asked.some((e) => e.advice);
+      const rest = was.rows.filter((r) => !day.asked.some((e) => e.mealType === r.tipo));
+      if (advice && !wholeDay(day) && rest.length) keptMeals.push(`${date}: ${rest.map((r) => MEAL_TYPE_LABEL[r.tipo]).join(", ")}`);
+      if (!advice && wholeDay(day) && was.note) (mealRows(day.payload).note === was.note ? keptNotes : goneNotes).push(date);
+    }
     parts.push(`Gravado no plano para: ${[...new Set(saved)].sort().join(", ")}.` +
       (singles.length ? ` Só a refeição pedida (${singles.join(", ")}) — as outras refeições desses dias ficaram como estavam. Diz-lhe isso.` : "") +
-      (keptMeals.size ? ` Só um conselho, sem refeições com nome: ficou junto com as que o dia já tinha (${[...keptMeals].map(([d, m]) => `${d}: ${m}`).join("; ")}), que não mudaram. Não digas que o dia foi substituído.` : "") +
-      (keptNotes.size ? ` As refeições mudaram, e o conselho que já lá estava ficou (${[...keptNotes].join(", ")}).` : ""));
+      (keptMeals.length ? ` O conselho, sem refeições com nome, ficou junto com as que o dia já tinha (${keptMeals.join("; ")}), que não mudaram. Não digas que o dia foi substituído.` : "") +
+      (keptNotes.length ? ` As refeições mudaram, e o conselho que já lá estava ficou (${keptNotes.join(", ")}).` : "") +
+      (goneNotes.length ? ` O conselho que já lá estava saiu (${goneNotes.join(", ")}). Diz-lhe isso.` : ""));
   }
   if (proposedDays.length) {
     parts.push(`${MEAL_PLAN_PROPOSED_RESULT} para ${proposedDays.join(", ")}: o atleta aceita ou recusa aqui no Coach. ` +

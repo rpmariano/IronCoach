@@ -698,16 +698,46 @@ Deno.test("PERCURSO J7: o resultado diz se as refeições se mantiveram", async 
     const r = await b.grava({ meal });
     assert(!r.includes("não mudaram") && !r.includes("conselho que já"), r);
   }
+  // Se o conselho sair, diz-se. Um dia em prosa sem lista que sirva fica no lugar dele.
+  const c = await comDia({ meal_suggestion: "Bebe água.", meal_macros: null });
+  assertStringIncludes(await c.grava({ meal: "Peixe e sopa.", meal_items: [{ meal_type: "almoco", description: "" }] }), `O conselho que já lá estava saiu (${plus(2)}).`);
+  // Um conselho e um jantar no mesmo pedido, nas duas ordens: o jantar mudou, e só o almoço ficou.
+  for (const pedido of [[{ meal: "Reforça hidratos." }, { meal_type: "jantar", meal: "peixe" }], [{ meal_type: "jantar", meal: "peixe" }, { meal: "Reforça hidratos." }]]) {
+    const d = await comDia(DOIS);
+    const r = await d.grava(...pedido);
+    assert(r.includes(`Só a refeição pedida (Jantar de ${plus(2)})`) && r.includes(`(${plus(2)}: Almoço), que não mudaram`), r);
+    assertEquals(d.vejo().meal_suggestion, "Reforça hidratos.\nAlmoço: arroz\nJantar: peixe");
+  }
+  // Um dia novo e um conselho: nada do que lá estava ficou.
+  const f = await comDia(DOIS);
+  const r = await f.grava({ meal: "Almoço: sopa. Jantar: peixe." }, { meal: "Reforça hidratos." }, { meal_type: "ceia", meal: "chá" });
+  assert(!r.includes("não mudaram") && !r.includes("ficaram como estavam"), r);
 });
 
 Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refeição que não traz", async () => {
   const a = await comDia(DOIS);
   await a.grava({ meal: "Almoço: sopa." });
   assertEquals(a.vejo(), { meal_suggestion: "Almoço: sopa.", meal_macros: null }, "a lista antiga não pode ficar: a app mostrava-a em vez desta");
-  // Nomeadas só na lista, com totais que não servem: é na mesma um dia inteiro, e não texto livre.
+  // Nomeadas só na lista, com totais que não servem: fica a lista sem eles. O jantar troca, e a sopa sai.
   const b = await comDia(DOIS);
   await b.grava({ meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
-  assertEquals(b.vejo(), { meal_suggestion: "Peixe ao almoço e sopa ao jantar.", meal_macros: null });
+  const lista = { items: [{ tipo: "almoco", texto: "peixe" }, { tipo: "jantar", texto: "sopa" }], kcal: null, protein_g: null, carbs_g: null, fat_g: null };
+  assertEquals(b.vejo(), { meal_suggestion: "Peixe ao almoço e sopa ao jantar.", meal_macros: lista });
+  await b.grava({ meal_type: "jantar", meal: "bife" });
+  assertEquals(b.vejo().meal_suggestion, "Almoço: peixe\nJantar: bife");
+  // Uma refeição sem descrição, ou um texto que nomeia mais do que a lista: a lista escondia-a, e não se grava.
+  for (const s of [
+    { meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "" }] },
+    { meal: "Almoço: peixe. Jantar: sopa.", meal_items: [{ meal_type: "almoco", description: "peixe" }] },
+  ]) {
+    const c = await comDia(DOIS);
+    await c.grava(s);
+    assertEquals(c.vejo(), { meal_suggestion: s.meal, meal_macros: null });
+  }
+  // Um tipo que a app não conhece passa para o conselho.
+  const e = await comDia(DOIS);
+  await e.grava({ meal: "Ovos a meio da manhã e sopa ao jantar.", meal_items: [{ meal_type: "brunch", description: "ovos" }, { meal_type: "jantar", description: "sopa" }] });
+  assertEquals(e.vejo().meal_macros, { ...lista, items: [{ tipo: "jantar", texto: "sopa" }], note: "brunch: ovos" });
 });
 
 Deno.test("PERCURSO J9: dois pedidos para o mesmo dia ficam os dois", async () => {
@@ -718,6 +748,12 @@ Deno.test("PERCURSO J9: dois pedidos para o mesmo dia ficam os dois", async () =
   await a.grava({ date: plus(1), meal_type: "almoco", meal: "sopa" }, { date: plus(1), meal_type: "jantar", meal: "peixe" });
   const novos = a.db.coach_plan_items.filter((i) => i.planned_date === plus(1));
   assertEquals(novos.map((i) => i.meal_suggestion), ["Almoço: sopa\nJantar: peixe"]);
+  // Fora de um plano também.
+  const { sb, db } = createFakeDb();
+  await runSaveMealSuggestions(sb, USER, { suggestions: [
+    { date: plus(1), meal_type: "almoco", meal: "sopa" }, { date: plus(1), meal_type: "jantar", meal: "peixe" }, { date: plus(2), meal: "Bebe água." }, { date: plus(2), meal_type: "ceia", meal: "chá" },
+  ] });
+  assertEquals(db.coach_plan_items.map((i) => [i.planned_date, i.meal_suggestion]), [[plus(1), "Almoço: sopa\nJantar: peixe"], [plus(2), "Bebe água.\nCeia: chá"]]);
 });
 
 // ─── PERCURSO K: a Carol e uma proposta aceite a meio ────────────────────

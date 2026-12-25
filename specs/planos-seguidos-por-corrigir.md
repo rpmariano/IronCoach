@@ -28,6 +28,7 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 11 | Duas propostas aceites ao mesmo tempo, em dois aparelhos | Refeições que deixam de se ver | Lido, na revisão |
 | 12 | `analyze-meal`, a sugestão do dia | Pode comparar com a de um treino cancelado | Lido |
 | 13 | A Carol grava num dia com dois itens | Pode gravar no item que a app não lê | Lido |
+| 14 | Refeições de um plano de treino, com totais que não servem | Uma refeição trocada fica ao lado da antiga | Lido |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -234,11 +235,21 @@ jantar novo não aparece.
 
 **Correção proposta.** Escolher o item como a app (`mealIntoDay`), com essa conta em `_shared`.
 
+## 14. As refeições em prosa de um plano de treino podem passar por conselho
+
+**Onde.** `supabase/functions/coach-chat/index.ts`, `runProposeTrainingPlan`: `meal_macros: buildMealMacros(item)`.
+
+**Cenário.** A Carol propõe um plano em que um dia diz «Peixe ao almoço e sopa ao jantar.», com a lista
+certa e os totais errados. Fica só o texto. Depois de aceite, o atleta pede bife ao jantar: a frase toda
+conta como conselho, e o dia fica com a sopa e com o bife.
+
+**Correção proposta.** A que já está em `runSaveMealSuggestions`: gravar a lista sem totais (`mealListOnly`).
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
-3. **Pontos 5, 12 e 13.**
+3. **Pontos 5, 12, 13 e 14.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
 5. **Ponto 8.** Pequeno, e só na coach-chat.
 6. **Pontos 6, 9, 10 e 11**, na mesma migration.
