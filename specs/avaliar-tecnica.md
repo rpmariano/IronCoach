@@ -1,0 +1,52 @@
+# Avaliar a técnica por vídeo — primeira versão
+
+Pedido do Rui (2026-12-24). Resultado A do protótipo (`specs/mockups/avaliar-tecnica-2026-12/`, fora do git: imagem com as linhas presa em cima, pontos a passar por baixo). A 2026-12-25: «instala o que tiveres de instalar. os testes serão feitos por mim no main».
+
+## O que faz
+Na persiana do exercício, «Avaliar a minha técnica» abre uma folha: três regras para filmar, escolher ou filmar um vídeo até 15 s, medir, e o resultado com até quatro pontos, cada um no seu momento da imagem.
+
+- **Tudo no telemóvel.** O vídeo e as imagens nunca saem dele nem se guardam. Sem Gemini, sem servidor e sem tabela nova nesta versão. O conselho para a próxima vez fica neste dispositivo, por conta e por exercício.
+- **Só para os testers**, pela mesma verificação da bolinha dos erros. Os outros utilizadores não veem nada nem descarregam nada.
+- **Quatro exercícios:** `curl-biceps`, `agachamento` (e `agachamento-barra`, `agachamento-goblet`), `peso-morto-romeno` (e `peso-morto`), `press-ombros`. Nos outros, o botão não aparece.
+
+## A medição
+`@mediapipe/tasks-vision` 1.5.0 (Google, Apache-2.0) com `pose_landmarker_full` (float16, 9,4 MB, sha256 4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad), servidos pela própria app e só descarregados à primeira utilização (cerca de 23 MB com o motor). A CSP ganha `'wasm-unsafe-eval'` em script-src, sem o qual o motor não arranca; não permite `eval` de JavaScript.
+
+Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo detetado em todas; ângulo do cotovelo a 3,5° dos pontos marcados à mão na mediana e a 12,7° em 90 % das imagens (com o modelo lite, 5,6°). Um só vídeo e um só exercício: os limites abaixo são de partida e afinam-se com os vídeos dele.
+
+- Usa o lado do corpo com melhor visibilidade (≥ 0,6). Coordenadas em píxeis reais da imagem, nunca nas normalizadas (o vídeo não é quadrado).
+- Séries suavizadas; as repetições contam-se pelo ângulo principal, com histerese.
+- Um ponto só se afirma com folga de 10° sobre o limite. No meio, não se diz nada. Os números mostram-se arredondados a 5°.
+- Nunca se afirma o que não se mede: costas direitas, joelhos para dentro (de lado), dor, risco ou lesão. Sem nota de 0 a 100.
+
+| Exercício | O que se mede |
+|---|---|
+| Curl | tempo da descida; braço esticado em baixo; subida até ao fim; cotovelo quieto; balanço do tronco |
+| Agachamento | tempo da descida; profundidade (anca face ao joelho); calcanhar no chão |
+| Peso morto | tempo da descida; anca toda aberta em cima; joelho que não dobra demais (só no romeno) |
+| Press de ombros | braço esticado em cima; descida até ao ombro; tronco que não se inclina para trás |
+
+## Não se avalia quando
+Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais. Cada caso diz porquê e o que fazer.
+
+## Frases (POR APROVAR pelo Rui; nenhuma vai para `dev` antes)
+**Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 23 MB.» · «Filmar» · «Escolher um vídeo»
+**A medir:** «A medir o movimento…» · «Cancelar»
+**Resultado:** «A tua técnica» · «A afinar» · «Está bem» · «Não deu para ver» · «São medidas aproximadas, tiradas do vídeo.» · «Filmar outra vez» · «Guardar para a próxima vez» · «Da última avaliação»
+
+| Exercício | A afinar | Está bem |
+|---|---|---|
+| Todos | «Desce mais devagar» / «Desceste em 0,9 s. Conta até 2 na descida.» | «Descida controlada» / «Desceste em 2,1 s.» |
+| Curl | «Estica mais o braço em baixo» / «Voltas a subir com o cotovelo ainda dobrado.» | «Esticas bem o braço em baixo» |
+| Curl | «Sobe mais o peso» / «Leva a mão até perto do ombro.» | «Sobes até ao fim» |
+| Curl | «Deixa o cotovelo quieto» / «Ele avança quando sobes o peso.» | «Cotovelo junto ao corpo» |
+| Curl | «Não balances o tronco» / «Se precisas de balanço, baixa o peso.» | «Tronco quieto» |
+| Agachamento | «Desce um pouco mais» / «A anca ainda fica acima do joelho.» | «Boa profundidade» |
+| Agachamento | «Mantém os calcanhares no chão» / «Eles levantam quando desces.» | «Calcanhares no chão» |
+| Peso morto | «Acaba com a anca toda aberta» / «Em cima, ainda ficas dobrado.» | «Acabas direito em cima» |
+| Romeno | «Dobra menos os joelhos» / «Leva antes a anca para trás.» | «Dobras pela anca» |
+| Press | «Estica os braços em cima» / «Paras antes do fim.» | «Esticas os braços em cima» |
+| Press | «Desce até aos ombros» / «Voltas a subir cedo demais.» | «Desces até aos ombros» |
+| Press | «Não te inclines para trás» / «O tronco recua quando empurras.» | «Tronco direito» |
+
+**Quando não dá:** «Não consegui avaliar» · «Só te vejo parte do corpo. Afasta o telemóvel dois passos.» · «O telemóvel mexeu-se durante a série. Pousa-o e filma outra vez.» · «Só contei uma repetição. Faz 3 a 5.» · «Não consegui abrir este vídeo. Tenta outro.» · «O vídeo tem mais de 15 segundos. Escolhe um mais curto.» · «Não consegui arrancar a medição neste telemóvel.»
