@@ -85,8 +85,10 @@ export default function MissingMetricsBottomSheet({
       variant="bottom-sheet"
       testId="missing-metrics-bottom-sheet"
     >
-      <div className="flex flex-col h-full">
-        <div className={v2 ? 'flex-1 overflow-y-auto px-6 py-4 space-y-5 no-scrollbar v2-mm-body' : 'flex-1 overflow-y-auto px-6 py-4 space-y-5 no-scrollbar bg-[var(--surface-soft)]'}>
+      {/* Sem zona que rola própria (revisão da análise ao guardar, 6): a 320 px o PremiumModal não a via, e o toque para
+          subir nela fechava a folha. Rola a do PremiumModal, que sabe quando o texto está no topo. */}
+      <div className="flex flex-col">
+        <div data-testid="missing-metrics-body" className={v2 ? 'px-6 py-4 space-y-5 v2-mm-body' : 'px-6 py-4 space-y-5 bg-[var(--surface-soft)]'}>
           {/* Lista de Métricas em Falta */}
           {missingKeys.length > 0 && (
             <div className={v2 ? 'space-y-3' : 'bg-[var(--surface-faint)] border border-[var(--border-glass)] rounded-2xl p-4 space-y-3 shadow-sm'}>

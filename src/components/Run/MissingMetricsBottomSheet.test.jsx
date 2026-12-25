@@ -134,3 +134,30 @@ describe('MissingMetricsBottomSheet', () => {
     } finally { act(() => setDesignV2(false)); }
   });
 });
+
+/* Revisão da análise ao guardar, 6: a folha tinha uma zona que rola própria, que o PremiumModal não via; a 320 px o
+   toque para subir nela fechava a folha. Agora rola a do PremiumModal. */
+describe('MissingMetricsBottomSheet: uma só zona que rola', () => {
+  const props = { isOpen: true, onClose: vi.fn(), missingKeys: ['avg_heart_rate', 'cadence'], onUploadPrint: vi.fn(), onFillManually: vi.fn(), onProceedAnyway: vi.fn() };
+  it('o corpo não rola por si: a única zona que rola é a do PremiumModal', () => {
+    render(<MissingMetricsBottomSheet {...props} />);
+    const corpo = screen.getByTestId('missing-metrics-body');
+    expect(corpo.className).not.toMatch(/overflow-y-auto/);
+    expect(corpo.closest('.data-form')).not.toBeNull();
+  });
+  it('a meio do que rola, um toque que passa o topo não fecha a folha; com o texto no topo, fecha', async () => {
+    const onClose = vi.fn();
+    render(<MissingMetricsBottomSheet {...props} onClose={onClose} />);
+    const corpo = screen.getByTestId('missing-metrics-body');
+    const zona = corpo.closest('.data-form');
+    let topo = 200;
+    Object.defineProperty(zona, 'scrollTop', { configurable: true, get: () => topo });
+    const toque = (tipo, y) => fireEvent[tipo](corpo, { touches: [{ clientY: y }] });
+    toque('touchStart', 100); toque('touchMove', 150); topo = 0; toque('touchMove', 400); toque('touchEnd', 400);
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    expect(onClose).not.toHaveBeenCalled();
+    toque('touchStart', 100); toque('touchMove', 250); toque('touchEnd', 250);
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    expect(onClose).toHaveBeenCalled();
+  });
+});
