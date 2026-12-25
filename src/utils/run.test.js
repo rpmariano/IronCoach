@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parsePaceToSeconds,
+  parsePaceStrict,
   formatPace,
   formatPaceKm,
   parseDurationToSeconds,
@@ -12,6 +13,7 @@ import {
   racePriorityDescription,
   findRaceRun,
 } from './run';
+import { paceProblem } from './plausibleValues';
 
 describe('parsePaceToSeconds', () => {
   // Revisão 2 da 19.ª: as formas que se liam antes voltam a ler-se; um intervalo não.
@@ -21,6 +23,19 @@ describe('parsePaceToSeconds', () => {
     }
     expect(parsePaceToSeconds('5:20 a 5:30')).toBeNull();
     expect(parsePaceToSeconds('5:20-5:30')).toBeNull();
+  });
+
+  // Bloco C, curtos: nos dois campos de ritmo, «4 15», «4-15» e «4;15» são 4:15, como na calculadora.
+  it('«4 15», «4-15» e «4;15» leem-se 4:15, também no ritmo estrito e com «/km»', () => {
+    for (const s of ['4 15', '4-15', '4;15', '4 - 15', '4 15 /km']) {
+      expect(parsePaceToSeconds(s)).toBe(255);
+      expect(parsePaceStrict(s)).toBe(255);
+      // O ritmo máximo da corrida não diz que está errado.
+      expect(paceProblem(s)).toBeNull();
+    }
+  });
+  it('o contrário: «4-5», «4 5», «4-75» e «4 15 30» não se leem', () => {
+    for (const s of ['4-5', '4 5', '4-75', '4 15 30']) expect(parsePaceStrict(s)).toBeNull();
   });
 
   it('aceita ponto, vírgula e dois-pontos como separador', () => {
