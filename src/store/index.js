@@ -34,10 +34,14 @@ const dropPlanAnswers = (userId) => {
   [...planAnswers.values()].filter((e) => e.user !== userId).forEach((e) => e.expire());
   lostAnswers.clear();
 };
-/* A ordem das releituras dos planos (revisão de cfd45c37): uma releitura antiga que chegava depois da resposta voltava
-   a pôr o plano em «proposto». Conta-se cada pedido; só escreve a última pedida, e nenhuma pedida antes de uma resposta
-   dada (answerPlan marca `planosAntesDaResposta`). Uma ultrapassada devolve o que a última devolver. */
-const releiturasDosPlanos = { pedidas: 0, antesDaResposta: 0, ultima: null };
+/* A ordem das releituras dos planos (revisão de cfd45c37; revista na de 04d2c65d): uma releitura antiga que chegava
+   depois da resposta voltava a pôr o plano em «proposto». Conta-se cada pedido e guarda-se a última que ESCREVEU:
+   - uma pedida antes dela não escreve e devolve o que essa escrita trouxe (nunca espera por uma posterior: se essa
+     falhasse ou ficasse pendurada, a folha dizia «Plano aceite» com o store em «proposto», ou ficava em «A guardar…»);
+   - uma pedida antes de uma resposta confirmada também não escreve (devolve null). A marca põe-se só com a escrita da
+     resposta confirmada, nas releituras da própria resposta (`depoisDaResposta`): uma resposta que falha, ou um
+     segundo answerPlan igual, não deita fora uma releitura legítima. */
+const releiturasDosPlanos = { pedidas: 0, antesDaResposta: 0, escrita: { seq: 0, plans: null } };
 
 /* O que ficou de uma resposta a uma proposta (answerPlan). */
 const PLAN_ANSWER = Object.freeze({
@@ -753,11 +757,12 @@ export const useAppStore = create((set, get) => ({
 
   // Recarrega planos e itens — usado pelo Coach quando a resposta criou uma
   // proposta (plan_proposed), para o Início a mostrar sem refrescar a página.
-  reloadCoachPlans: () => {
+  reloadCoachPlans: ({ depoisDaResposta = false } = {}) => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return Promise.resolve(undefined);
     const seq = ++releiturasDosPlanos.pedidas;
-    const promise = (async () => {
+    if (depoisDaResposta) releiturasDosPlanos.antesDaResposta = seq - 1;
+    return (async () => {
     const [{ data: plans, error: plansError }, { data: items, error: itemsError }] = await Promise.all([
       supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false }),
       supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true }),
@@ -770,15 +775,14 @@ export const useAppStore = create((set, get) => ({
     // acabou de recusar — aceitá-la ficava 'aceite' (revisão de fdd212f).
     if (plansError || itemsError) return null;
     if ((get().session?.user?.id || get().profile?.id) !== userId) return null;
-    // Pediu-se outra depois desta: vale a dessa (que pode já ter escrito o plano respondido).
-    if (seq < releiturasDosPlanos.pedidas) return releiturasDosPlanos.ultima.promise;
-    // Pedida antes de uma resposta dada: pode trazer a proposta ainda por responder.
+    // Uma pedida depois desta já escreveu: vale o que essa trouxe.
+    if (seq < releiturasDosPlanos.escrita.seq) return releiturasDosPlanos.escrita.plans;
+    // Pedida antes de uma resposta confirmada: pode trazer a proposta ainda por responder.
     if (seq <= releiturasDosPlanos.antesDaResposta) return null;
     set({ coachPlans: plans || [], coachPlanItems: items || [] });
+    releiturasDosPlanos.escrita = { seq, plans };
       return plans;
     })();
-    releiturasDosPlanos.ultima = { seq, promise };
-    return promise;
   },
 
   /* Depois de apagar uma corrida. O trigger da BD
@@ -1167,8 +1171,6 @@ export const useAppStore = create((set, get) => ({
      mesma resposta. Ao aceitar, se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e
      mostra-as. Recusar recusa todas as que houver. */
   answerPlan: (planId, accept, { partes = null } = {}) => {
-    // As releituras dos planos pedidas até aqui já não escrevem (ver releiturasDosPlanos).
-    releiturasDosPlanos.antesDaResposta = releiturasDosPlanos.pedidas;
     // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
     [...planAnswers.values()].filter((e) => Date.now() - e.at >= PLAN_ANSWER_MAX_MS).forEach((e) => e.expire());
     const running = planAnswers.get(planId);
@@ -1263,7 +1265,7 @@ export const useAppStore = create((set, get) => ({
       const accepted = !plan || plan.status === 'aceite';
       if (plan?.status === 'proposto') run.answer = { ok: false, reason: PLAN_ANSWER.A_MEIO };
       else run.answer = accepted ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true } : { ok: !accept, reason: PLAN_ANSWER.RECUSADA, already: true };
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       return still() ? run.answer : failed();
     };
     /* Antes de escrever: a proposta ainda está por responder, e ainda tem os treinos
@@ -1346,7 +1348,7 @@ export const useAppStore = create((set, get) => ({
       if (Array.isArray(rejected) && !rejected.some((p) => p.id === planId)) return answeredElsewhere();
       if (!still()) return failed();
       run.answer = { ok: true, reason: PLAN_ANSWER.RECUSADA };
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       return run.answer;
     }
 
@@ -1384,7 +1386,7 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return failed();
       markAccepted();
       if (trainingId) await dropKept(trainingId, still);
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       if (!still()) return failed();
       get().loadDailySummary({ force: true }).catch(() => {});
       return run.answer;
