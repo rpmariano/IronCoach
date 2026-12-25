@@ -735,6 +735,44 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     }
   });
 
+  /* 21.ª crítica, P1: a EDITAR, o rascunho não repunha o texto escrito. «7a,5» no peso reabria vazio e sem erro, e
+     guardar mandava as métricas sem o peso (o servidor escreve null: o valor guardado perdia-se). */
+  describe('a editar, com um número ilegível no rascunho', () => {
+    const EDIT = { id: 'assess-9', date: '2026-01-08', assessment_time: '07:30:00', notes: '', weight_kg: 74.2, body_fat_pct: 18.2 };
+    const reabrir = () => {
+      vi.useFakeTimers();
+      try {
+        const { unmount } = render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-9" />);
+        fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '7a,5' } });
+        vi.advanceTimersByTime(700);
+        unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+      render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-9" />);
+    };
+    beforeEach(() => { useAppStore.setState({ bodyAssessments: [EDIT] }); });
+
+    it('o peso volta com o texto escrito, e guardar trava com a frase, sem mandar nada', async () => {
+      reabrir();
+      expect(screen.getByLabelText('Peso (kg)')).toHaveValue('7a,5');
+      fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(mocks.invoke).not.toHaveBeenCalled();
+      expect(mocks.updateAssessment).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByLabelText('Peso (kg)')).toHaveAccessibleDescription(/escreve só o número/i));
+    });
+
+    it('o contrário: corrigido para 74,5, guardar manda o peso', async () => {
+      mocks.invoke.mockResolvedValue({ data: { assessment: EDIT }, error: null });
+      reabrir();
+      fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '74,5' } });
+      fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+      await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+      expect(mocks.invoke.mock.calls[0][1].body.metrics.weight_kg).toBe(74.5);
+    });
+  });
+
   /* 16.ª crítica, P2: só com os valores por omissão (abrir à mão, escrever e apagar), não há alterações. */
   it('escrever e apagar não deixa a avaliação «com alterações»: o ✕ fecha sem perguntar', () => {
     render(<BodyRegistration onClose={onClose} />);

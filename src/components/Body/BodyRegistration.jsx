@@ -357,6 +357,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setAssessmentTime(persisted?.assessmentTime ?? startTimeInputValue(a.assessment_time));
     setNotes(persisted?.notes ?? (a.notes || ''));
     setMetrics(persisted?.metrics ?? canonicalMetrics);
+    /* Os textos que não eram números («7a,5»), como no rascunho de uma avaliação nova (21.ª crítica, P1): sem eles o
+       campo reabria vazio e sem erro, e guardar apagava o valor que estava na base. As perguntas, as respostas e a
+       nota da leitura não se repõem aqui: a edição não tem prints. */
+    if (persisted?.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     // A assinatura de partida compara sempre contra o valor CANÓNICO (do
     // servidor), nunca contra o rascunho restaurado.
     setOriginalSnapshot(analyticalSignature(a.date, a.notes, canonicalMetrics));
