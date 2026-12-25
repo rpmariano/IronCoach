@@ -42,6 +42,15 @@ describe('parsePaceToSeconds', () => {
       expect(paceProblem(s)).not.toBeNull();
     }
   });
+  /* Revisão de 667b7ee9 (bloqueava): os formatos novos só com um algarismo de minutos. «0:46:35» é um tempo. */
+  it('«0:28:30», «0:46:35» e «00:12:00» não se leem como ritmo; «0:4:15» e «04-15» são 4:15', () => {
+    for (const s of ['0:28:30', '0:46:35', '00:12:00', '12-30']) {
+      expect(parsePaceToSeconds(s)).toBeNull();
+      expect(parsePaceStrict(s)).toBeNull();
+      expect(paceProblem(s)).not.toBeNull();
+    }
+    for (const s of ['0:4:15', '04-15', '0:04:15']) expect(parsePaceStrict(s)).toBe(255);
+  });
   it('o contrário: «10 12», «10;12» e «10:12» continuam a ler-se 10:12', () => {
     for (const s of ['10 12', '10;12', '10:12']) expect(parsePaceStrict(s)).toBe(612);
   });

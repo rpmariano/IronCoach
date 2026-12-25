@@ -236,10 +236,12 @@ const PACE_DIGITS_RE = /^(\d{1,2})(\d{2})$/;
 const PACE_SEP_RE = new RegExp(String.raw`^(\d{1,2})(?:\s*;\s*|\s+)(\d{2})` + PACE_TAIL);
 /* O hífen só com um algarismo nos minutos («4-15»): «10-12» pode querer dizer entre 10 e 12, e dá erro (bloco C,
    curtos, revisão de 25b06a64). */
-const PACE_HYPHEN_RE = new RegExp(String.raw`^(\d)\s*-\s*(\d{2})` + PACE_TAIL);
+const PACE_HYPHEN_RE = new RegExp(String.raw`^0?(\d)\s*-\s*(\d{2})` + PACE_TAIL);
 /* «0:04:15», «00:04:15» (o relógio com as horas a zero) e «4::15» também são 4:15 (bloco C, curtos). O acento agudo
    («4´15») entra no PACE_MS_RE, como o apóstrofo. «1:04:15» não: uma hora por km não é um ritmo. */
-const PACE_ZERO_H_RE = new RegExp(String.raw`^0{1,2}:(\d{1,2}):(\d{2})` + PACE_TAIL);
+/* Só com minutos abaixo de 10 (revisão de 667b7ee9; bloqueava): «0:46:35» é um tempo, e no «Ritmo objetivo» de uma
+   prova de 10 km gravava 7:45:50 sem erro. «04-15» também é 4:15. */
+const PACE_ZERO_H_RE = new RegExp(String.raw`^0{1,2}:0?(\d):(\d{2})` + PACE_TAIL);
 const PACE_DOUBLE_RE = new RegExp(String.raw`^(\d{1,2})\s*::\s*(\d{2})` + PACE_TAIL);
 
 export function parsePaceToSeconds(paceStr) {

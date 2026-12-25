@@ -233,6 +233,15 @@ describe('DurationInput — o ritmo escrito tecla a tecla', () => {
     expect(b).toHaveAttribute('data-problem');
     expect(c).not.toHaveAttribute('data-problem');
   });
+  /* Revisão de 667b7ee9: «0:46:35» é um tempo, e não um ritmo (a calculadora e o ritmo máximo). */
+  it.each(['0:46:35', '0:28:30'])('«%s» dá erro, tecla a tecla e colado', (escrito) => {
+    render(<><Ritmo /><Ritmo /></>);
+    const [a, b] = screen.getAllByLabelText('Ritmo');
+    teclar(a, escrito);
+    fireEvent.change(b, { target: { value: escrito } });
+    expect(a).toHaveAttribute('data-problem');
+    expect(b).toHaveAttribute('data-problem');
+  });
   it.each(['4.5', '4:5'])('o contrário: «%s» continua a dar erro', (escrito) => {
     render(<Ritmo />);
     const input = screen.getByLabelText('Ritmo');

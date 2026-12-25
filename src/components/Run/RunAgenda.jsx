@@ -167,7 +167,7 @@ const FIELD_KEYS = { date: 'date', location: 'location', name: 'name', distance:
 const isMissing = (draft, key) => (FIELD_KEYS[key] ? !String(draft[FIELD_KEYS[key]] ?? '').trim() : !draft.target_time?.trim() && !draft.target_pace?.trim());
 // «meiadelisboa.pt», com ou sem https:// à frente. «notaurl» não é um site (12.ª crítica, P2).
 const WEBSITE_RE = /^(https?:\/\/)?([\p{L}\p{N}-]+\.)+\p{L}{2,}(:\d+)?([/?#]\S*)?$/iu;
-function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
+export function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const errors = {};
   const distance = parseFormNumber(draft.distance_km);
   if (!isCupRound) {
