@@ -157,3 +157,128 @@ describe('refeição: os «Anular» dos alimentos saem quando os valores de uma 
     expect(anular()).not.toBeNull();
   });
 });
+
+/* Revisão de 4f6a946d, 15: um «Anular» só vive enquanto o que ele repõe ainda assenta no que está no ecrã. Mexer nas
+   fotos tira os dos alimentos; tirar ou corrigir um alimento tira os das fotos e o «Li as fotos outra vez.». Dois
+   «Anular» de tipos diferentes à vista mandavam um pedido errado. Os testes tocam no «Anular» que ainda houver, guardam
+   (relendo se o guardar o pedir) e conferem o pedido enviado. */
+describe('refeição: dois «Anular» de tipos diferentes não mandam um pedido errado', () => {
+  const avisoDe = (msg) => screen.queryAllByTestId('toast').find((t) => t.textContent.includes(msg)) || null;
+  const anularSeHouver = async (msg) => {
+    const t = avisoDe(msg);
+    const b = t?.querySelector('.toast-action');
+    if (b) { fireEvent.click(b); await T(20); }
+    return !!b;
+  };
+  const fotos = async (n) => {
+    for (let i = 1; i <= n; i++) {
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File([String(i)], `f${i}.jpg`, { type: 'image/jpeg' })] } });
+      await screen.findByAltText(`Foto da refeição ${i}`);
+    }
+  };
+  const guardarRelendo = async () => {
+    if (screen.queryByRole('button', { name: 'Ler e preencher' })) await ler();
+    await guardar();
+  };
+  const semDobrar = (lista) => expect(lista.length).toBe(new Set(lista.map((n) => n.toLowerCase())).size);
+  const lidos = (...xs) => ({ data: { items: xs.map(([n, g]) => ITEM(n, g)), questions: [], facts: [], readable: true }, error: null });
+
+  it('ler, reler, tirar o Sumo, «Anular» na releitura e depois no Sumo: o Sumo vai uma vez só', async () => {
+    mocks.preview.mockResolvedValue(LIDO);
+    monta(); await foto(); await ler(); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' })); await T(10);
+    // Tirar um alimento tira o «Li as fotos outra vez.».
+    expect(avisoDe('Li as fotos outra vez.')).toBeNull();
+    await anularSeHouver('Li as fotos outra vez.');
+    await anularSeHouver('Sumo de laranja saiu da lista.');
+    await guardarRelendo();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    const n = nomes(envios()[0]);
+    semDobrar(n);
+    expect(n.sort()).toEqual(['Sumo de laranja', 'Tosta mista']);
+  });
+
+  it('duas fotos e Arroz 100 escrito, ler, tirar a foto 2, corrigir para 150, «Anular» na foto: o Arroz vai uma vez, com 150', async () => {
+    mocks.preview.mockResolvedValueOnce(lidos(['Arroz', 100], ['Tosta mista', 120])).mockResolvedValue(lidos(['Arroz', 150], ['Tosta mista', 120]));
+    monta(); juntar('Arroz', 100); await T(10); await fotos(2); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' })); await T(10);
+    fireEvent.change(screen.getByLabelText('Gramas de Arroz'), { target: { value: '150' } }); await T(10);
+    // Corrigir um alimento tira o «Anular» da foto.
+    expect(avisoDe('Foto removida.')).toBeNull();
+    await anularSeHouver('Foto removida.');
+    await guardarRelendo();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    const corpo = envios()[0];
+    const arroz = [...(corpo.items || []), ...(corpo.items_new || [])].filter((i) => i.name === 'Arroz');
+    expect(arroz.length).toBe(1);
+    expect(arroz[0].quantity_grams ?? arroz[0].grams).toBe(150);
+  });
+
+  it('ler, tirar o Sumo, trocar a foto por outra, «Anular» no Sumo: não se guarda com a leitura da foto antiga', async () => {
+    mocks.preview.mockResolvedValue(LIDO);
+    monta(); await foto(); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' })); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 1' })); await T(10);
+    await foto();
+    // Mexer nas fotos tira o «Anular» do alimento.
+    expect(avisoDe('Sumo de laranja saiu da lista.')).toBeNull();
+    const leiturasAntes = mocks.preview.mock.calls.length;
+    await anularSeHouver('Sumo de laranja saiu da lista.');
+    await guardar();
+    // A foto nova está por ler: o guardar pede a leitura e não manda nada.
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(mocks.preview.mock.calls.length).toBe(leiturasAntes);
+  });
+
+  it('tirar o Sumo, tirar uma foto e anular os dois: o pedido leva o que está no ecrã, sem nada a dobrar', async () => {
+    mocks.preview.mockResolvedValue(LIDO);
+    monta(); await fotos(2); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' })); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' })); await T(10);
+    expect(avisoDe('Sumo de laranja saiu da lista.')).toBeNull();
+    await anularSeHouver('Sumo de laranja saiu da lista.');
+    await anularSeHouver('Foto removida.');
+    expect(screen.getByAltText('Foto da refeição 2')).toBeInTheDocument();
+    await guardarRelendo();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    const n = nomes(envios()[0]);
+    semDobrar(n);
+    expect(n).toEqual(['Tosta mista']);
+  });
+
+  it('tirar uma foto, tirar o Arroz escrito e anular só a foto: o Arroz não volta no pedido', async () => {
+    mocks.preview.mockResolvedValueOnce(lidos(['Arroz', 100], ['Tosta mista', 120])).mockResolvedValue(lidos(['Tosta mista', 120]));
+    monta(); juntar('Arroz', 100); await T(10); await fotos(2); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' })); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Arroz' })); await T(10);
+    expect(avisoDe('Foto removida.')).toBeNull();
+    await anularSeHouver('Foto removida.');
+    await guardarRelendo();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(nomes(envios()[0])).not.toContain('Arroz');
+  });
+
+  it('o contrário: dois alimentos tirados seguidos, os dois «Anular» funcionam', async () => {
+    monta();
+    juntar('Arroz', 150); juntar('Feijão', 100); juntar('Pão', 50); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Feijão' })); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Pão' })); await T(10);
+    expect(await anularSeHouver('Feijão saiu da lista.')).toBe(true);
+    expect(await anularSeHouver('Pão saiu da lista.')).toBe(true);
+    await guardar();
+    expect(nomes(envios()[0]).sort()).toEqual(['Arroz', 'Feijão', 'Pão']);
+  });
+
+  it('o contrário: juntar um alimento novo não tira o «Anular» da foto nem o do alimento', async () => {
+    mocks.preview.mockResolvedValue(LIDO);
+    monta(); await foto(); await ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' })); await T(10);
+    juntar('Pão', 50); await T(10);
+    expect(avisoDe('Sumo de laranja saiu da lista.')).not.toBeNull();
+    await fotos(0);
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['z'], 'z.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    juntar('Queijo', 30); await T(10);
+    expect(avisoDe('Foto juntada.')).not.toBeNull();
+  });
+});

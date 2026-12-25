@@ -575,9 +575,9 @@ describe('Coach: a regra única de responder, em tabela', () => {
      as partes que a folha mostrou, e o store (contrato de 501783fa, aqui simulado) não grava nada se a base tiver
      outras: reason 'partes'. A folha diz o aviso, procura outra vez e mostra as duas. */
   describe('a parte 2 chega à base depois da procura', () => {
-    let linhas; let planos; let escritas; let pedidos; let itensBase; let falhasReload;
+    let linhas; let planos; let escritas; let pedidos; let itensBase; let falhasReload; let penduraReload;
     const montarStore = () => {
-      linhas = []; planos = [PLAN]; escritas = []; pedidos = []; itensBase = ITENS; falhasReload = 0;
+      linhas = []; planos = [PLAN]; escritas = []; pedidos = []; itensBase = ITENS; falhasReload = 0; penduraReload = false;
       supabase.from.mockImplementation((table) => (table !== 'coach_messages'
         ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
         : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => { const agora = [...linhas]; pedidos.push(agora); return new Promise((res) => setTimeout(() => res({ data: agora, error: null }), montarStore.ms || 0)); } }) }) }) }) }) }));
@@ -589,6 +589,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
       });
       // A releitura dos planos traz a base para o store (falha `falhasReload` vezes, devolvendo null como o store).
       const reloadCoachPlans = vi.fn(async () => {
+        if (penduraReload) return new Promise(() => {});
         if (falhasReload > 0) { falhasReload -= 1; return null; }
         useAppStore.setState({ coachPlans: planos, coachPlanItems: itensBase });
         return planos;
@@ -655,29 +656,39 @@ describe('Coach: a regra única de responder, em tabela', () => {
       aviso.mockRestore();
     }, 20000);
     /* Revisão de b78501d9, 11: depois de 'partes', a cadeia refazia-se com os planos do store, ainda velhos, e cada toque
-       voltava a dar 'partes'. Agora relê os planos antes da procura nova; se a releitura falhar, o toque seguinte relê. */
+       voltava a dar 'partes'. Revisão de 0500edbb, 13: a procura relê os planos e as mensagens, juntos; uma falha em
+       qualquer delas é uma procura falhada, e o toque seguinte volta a procurar. A base muda depois de a folha abrir (a
+       primeira procura já leu os planos de antes). */
     const P2B = { ...P2, id: 'p2b', created_at: '2026-10-30T10:00:00Z' };
     const I2B = I2.map((i) => ({ ...i, id: `b${i.id}`, plan_id: 'p2b' }));
     // `soNaBase`: a mensagem com a continuação também só existe na base, depois da primeira procura (que acha uma só parte).
-    const caso = async ({ store, itensStore, base, itens, falhas = 0, soNaBase = false }, esperadas, accept = true) => {
+    // `sairEVoltar`: depois do primeiro aviso, sai da Carol e volta (uma procura nova ao entrar).
+    const pedidosDeParte = () => invokeEdgeFunctionWithTimeout.mock.calls.filter((c) => c[0] === 'coach-chat' && JSON.stringify(c[1] || {}).includes('plan_continuation')).length;
+    const caso = async ({ store, itensStore, base, itens, falhas = 0, soNaBase = false, sairEVoltar = false }, esperadas, accept = true) => {
       const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
       montarStore.ms = 0; montarStore();
-      planos = base; itensBase = itens; falhasReload = falhas; linhas = soNaBase ? [] : [msg('m1', C2de2)];
+      planos = store; itensBase = itensStore; linhas = soNaBase ? [] : [msg('m1', C2de2)];
       useAppStore.setState({ coachPlans: store, coachPlanItems: itensStore });
-      render(<ToastProvider><Coach /></ToastProvider>);
+      let vista = render(<ToastProvider><Coach /></ToastProvider>);
       await abrir(); await espera(50);
+      // A base muda agora: outro aparelho, ou o servidor que trocou a parte 2.
+      planos = base; itensBase = itens; falhasReload = falhas;
       if (soNaBase) linhas = [msg('m1', C2de2)];
       // Até dar 'partes' (uma vez, ou duas com a releitura falhada): nada gravado, nada à Carol.
       for (let i = 0; i < 3 && !screen.queryByText(ERRO); i++) { if (!screen.queryByRole('dialog')) await abrir(); await tocar(accept); await espera(750); }
       expect(await screen.findByText(ERRO)).toBeInTheDocument();
       expect(escritas).toEqual([]);
       expect(conversa()).toBe(0);
+      if (sairEVoltar) { vista.unmount(); vista = render(<ToastProvider><Coach /></ToastProvider>); await espera(50); }
       // O toque a seguir responde às partes certas, com uma só mensagem.
       for (let i = 0; i < 8 && respostas() === 0; i++) { if (!screen.queryByRole('dialog')) await abrir(); await tocar(accept); await espera(750); }
       await waitFor(() => expect(respostas()).toBe(1));
       expect(escritas.map(([id]) => id)).toEqual(esperadas);
       expect(useAppStore.getState().answerPlan.mock.calls.every(([, , o]) => Array.isArray(o.partes))).toBe(true);
+      // Nenhum pedido de outra parte à Carol: as partes já existiam.
+      expect(pedidosDeParte()).toBe(0);
       aviso.mockRestore();
+      vista.unmount();
     };
     it.each([true, false])('o store com [p1, p2] e a base com [p1, p2b]: o toque a seguir responde a p1 e p2b (aceitar %s)', async (accept) => {
       await caso({ store: [PLAN, P2], itensStore: [...ITENS, ...I2], base: [PLAN, P2B], itens: [...ITENS, ...I2B] }, ['p1', 'p2b'], accept);
@@ -694,6 +705,52 @@ describe('Coach: a regra única de responder, em tabela', () => {
     it('a parte 2 só na base: o toque não pede outra à Carol, e responde a p1 e p2', async () => {
       await caso({ store: [PLAN], itensStore: ITENS, base: [PLAN, P2], itens: [...ITENS, ...I2], soNaBase: true }, ['p1', 'p2']);
     }, 30000);
+    it.each([
+      [1, false], [2, false], [1, true], [2, true],
+    ])('a parte 2 só na base e a releitura falha %i vez(es) (sair e voltar: %s): nenhum plan_continuation à Carol, e responde a p1 e p2', async (falhas, sairEVoltar) => {
+      await caso({ store: [PLAN], itensStore: ITENS, base: [PLAN, P2], itens: [...ITENS, ...I2], soNaBase: true, falhas, sairEVoltar }, ['p1', 'p2']);
+    }, 40000);
+    /* A releitura dos planos pendurada: o toque esperava por ela sem limite, e o botão ficava em «A guardar…». Agora é
+       parte da procura: o botão solta-se aos 3 s, com o aviso, e passado o limite da procura o toque responde. */
+    it('a releitura que nunca acaba: o botão solta-se aos 3 s, e passado o limite o toque responde', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      try {
+        const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        montarStore.ms = 0; montarStore();
+        planos = [PLAN, P2]; itensBase = [...ITENS, ...I2]; linhas = [msg('m1', C2de2)];
+        useAppStore.setState({ coachPlans: planos, coachPlanItems: itensBase });
+        render(<ToastProvider><Coach /></ToastProvider>);
+        const passa = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+        const toque = async () => {
+          const b = screen.queryAllByRole('button', { name: /^Aceitar (plano|e ver)/ }).find((x) => !x.disabled);
+          if (b) await act(async () => { fireEvent.click(b); });
+        };
+        await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); });
+        await passa(100);
+        // A base troca a parte 2, e a releitura dos planos pendura daqui em diante.
+        planos = [PLAN, P2B]; itensBase = [...ITENS, ...I2B]; penduraReload = true;
+        for (let i = 0; i < 4 && !screen.queryByText(ERRO); i++) { await toque(); await passa(800); }
+        expect(screen.queryByText(ERRO)).not.toBeNull();
+        expect(escritas).toEqual([]);
+        // O toque seguinte espera pela procura nova, pendurada: aos 3 s o botão solta-se.
+        if (!screen.queryByRole('dialog')) await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); });
+        await passa(800);
+        await toque();
+        await passa(3300);
+        expect(screen.queryByRole('button', { name: /A guardar/ })).toBeNull();
+        expect(screen.queryAllByRole('button', { name: /^Aceitar (plano|e ver)/ }).some((x) => !x.disabled)).toBe(true);
+        // Passado o limite da procura, a rede volta: o toque responde a p1 e p2b, com uma só mensagem.
+        penduraReload = false;
+        await passa(20000);
+        for (let i = 0; i < 10 && respostas() === 0; i++) {
+          if (!screen.queryByRole('dialog')) await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); });
+          await toque(); await passa(3300);
+        }
+        await waitFor(() => expect(respostas()).toBe(1));
+        expect(escritas.map(([id]) => id)).toEqual(['p1', 'p2b']);
+        aviso.mockRestore();
+      } finally { vi.useRealTimers(); }
+    }, 60000);
     it('o contrário: com a base igual à folha, responde à primeira, com as partes', async () => {
       montarStore.ms = 0; const answerPlan = montarStore();
       render(<ToastProvider><Coach /></ToastProvider>);

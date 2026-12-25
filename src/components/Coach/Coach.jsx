@@ -327,6 +327,11 @@ export default function Coach() {
     if (pending.length === 0) return null;
     const chain = continuationTurn ? planChainRef.current : null;
     const known = new Set((chain?.parts || []).map((p) => p.planId));
+    /* Num turno de continuação sem proposta nova fora da cadeia (a Carol não gravou a parte seguinte), não se abre a
+       folha nem se mexe na cadeia (revisão de 0500edbb, 14): recorrer a pending[0] reabria a parte 1 como «Parte 2 de 2
+       … ao aceitar, o plano todo fica guardado», e «Aceitar plano» gravava só a semana 1. A parte 1 fica por rever,
+       como quando a resposta vem direta; abri-la depois mostra «Parte 1 de 2» e volta a pedir a seguinte. */
+    if (chain && !pending.some((p) => !known.has(p.id))) return null;
     const plan = pending.find((p) => !known.has(p.id)) || pending[0];
     lastProposedPlanIdRef.current = plan.id;
     const next = validContinuation(continuation) ? continuation : null;
@@ -1039,10 +1044,10 @@ export default function Coach() {
   /* A base tem outras partes do que a folha mostrou (revisão de 917c1758; bloqueava): a parte 2 chegou depois da procura,
      noutro aparelho ou a meio do turno da Carol. Nada se gravou nem foi à Carol. Diz-se o aviso de sempre, deita-se fora
      o que se sabia e procura-se logo outra vez, para a folha passar a mostrar as partes certas. */
-  /* A cadeia refaz-se com os planos do store (revisão de b78501d9, 11): sem os reler, continuavam velhos (a parte 2
-     trocada por outra, ou refeita noutro aparelho) e cada toque voltava a dar 'partes'. Relê-os antes da procura nova;
-     se a releitura falhar, não fica nada guardado, e o toque seguinte volta a reler. */
-  const partesMudaram = async (planId) => {
+  /* Deita fora o que se sabia e começa outra procura, sem ninguém esperar por ela (revisão de 0500edbb, 13): a procura
+     relê os planos e as mensagens, juntos, com os prazos dela (b78501d9, 11: com os planos velhos, cada toque voltava
+     a dar 'partes'). */
+  const partesMudaram = (planId) => {
     showToast(PLAN_ERRO_TEXT, 'error');
     const ids = new Set([planId, ...(planChainRef.current?.parts || []).map((p) => p.planId)]);
     const feitas = { ...procuraFeitaRef.current };
@@ -1050,10 +1055,7 @@ export default function Coach() {
     procuraFeitaRef.current = feitas;
     chainLookupRef.current?.cancel?.(); chainLookupRef.current = null;
     if (planChainRef.current?.parts.some((p) => p.planId === planId)) setPlanChain(null);
-    let planos = null;
-    try { planos = await sameAccount(reloadCoachPlans()); } catch { planos = null; }
-    if (!planos) return;
-    const plan = planos.find((p) => p.id === planId && p.status === 'proposto');
+    const plan = sheetPlanRef.current?.id === planId ? sheetPlanRef.current : (useAppStore.getState().coachPlans || []).find((p) => p.id === planId);
     if (plan && profile?.id) iniciarProcura(plan);
   };
   const handleRespond = async (planId, accept) => {
@@ -1080,7 +1082,7 @@ export default function Coach() {
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
       const r = await applyChain(accept);
       if (r.shared) return;
-      if (!r.ok && r.answer?.reason === 'partes') { await partesMudaram(planId); return; }
+      if (!r.ok && r.answer?.reason === 'partes') { partesMudaram(planId); return; }
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
         const reason = r.answer?.reason;
@@ -1132,7 +1134,7 @@ export default function Coach() {
       return;
     }
     const answer = await sameAccount(answerPlan(planId, accept, [planId]));
-    if (!answer.ok && answer.reason === 'partes') { await partesMudaram(planId); return; }
+    if (!answer.ok && answer.reason === 'partes') { partesMudaram(planId); return; }
     /* A resposta de um pedido que já corria (a folha reaberta, ou outro separador): é esse que diz à Carol e
        mostra o aviso. Aqui não se diz nada; a folha fecha-se quando a proposta deixar de estar por responder. */
     if (answer.shared) return;
@@ -1663,7 +1665,10 @@ export default function Coach() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
   /* A procura da cadeia de uma proposta. Corre ao abrir a folha e, depois de uma que falhou, outra vez no toque
-     seguinte (revisão de 3c267d8b, 3). */
+     seguinte (revisão de 3c267d8b, 3). Lê sempre os planos e as mensagens, juntos (revisão de 0500edbb, 13): só dá
+     resultado se as duas leituras correrem bem, e uma falha em qualquer delas é uma procura falhada. Assim a releitura
+     dos planos tem os prazos da procura (3 s por toque, CHAIN_LOOKUP_MAX_MS de limite) e o toque seguinte volta a ler. A
+     folha só fecha com a releitura se a proposta deixou mesmo de estar por responder (o efeito de sheetPlanSeenRef). */
   function iniciarProcura(plan) {
     let cancelled = false;
     /* Sem repetições (o postgrest-js tenta até 4 vezes). O prazo de 3 s é de cada toque (respondAfterLookup); a procura
@@ -1690,9 +1695,11 @@ export default function Coach() {
           .limit(30);
         if (typeof q.retry === 'function') q = q.retry(false);
         if (typeof q.abortSignal === 'function') q = q.abortSignal(ctrl.signal);
-        const tempo = new Promise((res) => { ctrl.signal.addEventListener('abort', () => res({ data: null, error: 'prazo' })); });
-        const { data, error: lookupError } = await sameAccount(Promise.race([q, tempo]));
-        if (lookupError) { console.warn('[Coach] a procura da continuação da proposta falhou', lookupError); acabar('falhou'); }
+        const tempo = new Promise((res) => { ctrl.signal.addEventListener('abort', () => res([{ data: null, error: 'prazo' }, 'prazo'])); });
+        // A releitura dos planos (null quando falha, como a do store) não se cancela: o prazo deixa-a para trás.
+        const planos = Promise.resolve().then(() => reloadCoachPlans()).then((p) => (p ? null : 'planos'), (e) => e || 'planos');
+        const [{ data, error: lookupError }, planosError] = await sameAccount(Promise.race([Promise.all([q, planos]), tempo]));
+        if (lookupError || planosError) { console.warn('[Coach] a procura da continuação da proposta falhou', lookupError || planosError); acabar('falhou'); return; }
         if (cancelled) return;
         if (planChainRef.current) { acabar(planChainRef.current.parts.some((p) => p.planId === plan.id) ? 'partes' : 'uma'); return; }
         const st = useAppStore.getState();
