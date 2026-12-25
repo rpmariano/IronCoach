@@ -196,33 +196,94 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     expect(screen.queryByRole('button', { name: 'Aceitar plano' })).toBeNull();
   });
 
-  /* Revisão do bloco B, folha da proposta: responder antes de a cadeia ser encontrada aplicava uma parte sozinha.
-     Enquanto a procura corre, os botões ficam travados; soltam-se no fim, também se a procura falhar. */
+  /* Revisão de c7be6244 (bloqueava): os botões ficavam travados enquanto se procurava a cadeia, e sem rede nunca se
+     soltavam. Agora estão livres à partida; um toque durante a procura mostra «A guardar…», espera por ela (prazo de
+     3 s, sem repetições) e responde com a cadeia que ficou. Se a cadeia mudar o que o botão dizia, não responde. */
   const procuraPendente = () => {
     let fim;
     const promessa = new Promise((res, rej) => { fim = { res, rej }; });
+    const limit = vi.fn(() => promessa);
     supabase.from.mockImplementation((table) => (table !== 'coach_messages'
       ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
-      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => promessa }) }) }) }) }) }));
-    return fim;
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit }) }) }) }) }) }));
+    return { ...fim, limit };
   };
-  it.each([
-    ['chega', (fim) => fim.res({ data: [], error: null })],
-    ['falha', (fim) => fim.rej(new Error('rede'))],
-  ])('enquanto a cadeia se procura, os botões estão travados; a procura %s e soltam-se', async (_n, acabar) => {
-    const fim = procuraPendente();
-    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite' });
+  const PLAN2 = { id: 'p2', status: 'proposto', race_id: 'race-meia', period_start: '2026-11-02', period_end: '2026-11-08', summary: 'Semana 2' };
+  const ITENS2 = Array.from({ length: 7 }, (_, n) => ({ id: 'j' + n, plan_id: 'p2', kind: 'corrida', planned_date: '2026-11-0' + (2 + n) }));
+  const tocarDurante = async (n = 1) => {
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true } /* sem mensagem à Carol: nada fica para o teste seguinte */);
     useAppStore.setState({ answerPlan });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Proposta de plano por rever [(]${n}[)]`) })); });
+    const aceitar = await screen.findByRole('button', { name: 'Aceitar plano' });
+    // Livre à partida, com a procura a correr.
+    expect(aceitar).not.toHaveAttribute('aria-disabled');
+    await act(async () => { fireEvent.click(aceitar); });
+    expect(await screen.findByRole('button', { name: 'A guardar…' })).toBeInTheDocument();
+    expect(answerPlan).not.toHaveBeenCalled();
+    return answerPlan;
+  };
+  // Fora do act: um act longo com a folha aberta deixava o teste seguinte sem render.
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  it.each([
+    ['lenta, e vazia', (f) => { setTimeout(() => f.res({ data: [], error: null }), 800); }],
+    ['com erro', (f) => act(async () => { f.rej(new Error('rede')); })],
+    ['com uma parte (a mesma que o botão dizia)', (f) => act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); })],
+  ])('tocar durante a procura %s: «A guardar…» e depois responde à parte à vista', async (_n, acabar) => {
+    const f = procuraPendente();
     const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = await tocarDurante();
+    await acabar(f);
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledTimes(1), { timeout: 2500 });
+    expect(answerPlan).toHaveBeenCalledWith('p1', true);
+    aviso.mockRestore();
+  });
+
+  it('a procura pendurada: ao fim de 3 s responde-se à parte à vista', async () => {
+    procuraPendente();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = await tocarDurante();
+    await espera(2500);
+    expect(answerPlan).not.toHaveBeenCalled();
+    await espera(800);
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 2000 });
+    aviso.mockRestore();
+  }, 15000);
+
+  it('a procura acha duas partes: o toque no botão de uma só proposta não aceita nada, e a folha mostra as partes', async () => {
+    const f = procuraPendente();
+    useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2] });
+    const answerPlan = await tocarDurante(2);
+    await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
+    await espera(50);
+    expect(answerPlan).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'A guardar…' })).toBeNull();
+    // A folha passa a falar das partes: o atleta vê-as e toca outra vez.
+    expect(screen.getByRole('button', { name: 'Recusar todas as partes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recusar plano' })).toBeNull();
+  });
+
+  it('fechar a folha a meio da procura acaba a espera, e a decisão tomada segue', async () => {
+    procuraPendente();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = await tocarDurante();
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 1500 });
+    aviso.mockRestore();
+  });
+
+  it('a procura não se repete sozinha e tem prazo: pede retry(false) e abortSignal quando os há', async () => {
+    const retry = vi.fn(function () { return this; });
+    const abortSignal = vi.fn(function () { return this; });
+    const q = { retry, abortSignal, then: (r) => Promise.resolve({ data: [], error: null }).then(r) };
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => q }) }) }) }) }) }));
     render(<ToastProvider><Coach /></ToastProvider>);
     await abre();
-    const aceitar = await screen.findByRole('button', { name: 'Aceitar plano' });
-    expect(aceitar).toHaveAttribute('aria-disabled', 'true');
-    await act(async () => { fireEvent.click(aceitar); });
-    expect(answerPlan).not.toHaveBeenCalled();
-    await act(async () => { acabar(fim); await new Promise((r) => setTimeout(r, 0)); });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Aceitar plano' })).not.toHaveAttribute('aria-disabled'));
-    aviso.mockRestore();
+    await waitFor(() => expect(retry).toHaveBeenCalledWith(false));
+    expect(abortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
   it('o caminho contrário: sem nenhuma resposta em curso, a folha está livre', async () => {

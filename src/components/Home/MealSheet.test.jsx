@@ -6,10 +6,10 @@ import MealSheet from './MealSheet';
 /* O texto livre de um dia junta-se às refeições (dev-back 9b18dc39): a persiana mostra-o por baixo delas, com o
    rótulo que o texto livre já tem quando vem sozinho («Sugestão»). */
 describe('MealSheet: o texto livre do dia', () => {
-  const dia = (meal_suggestion) => ({
+  const dia = (meal_suggestion, { comNote = true } = {}) => ({
   // O conselho também em meal_macros.note: na junção fica o homeModels.js da dev-back, que o lê daí.
     dateISO: '2026-12-26',
-    items: [{ kind: 'corrida', meal_suggestion, meal_macros: { kcal: 2100, note: meal_suggestion, items: [{ tipo: 'pequeno-almoco', texto: 'Papas de aveia' }, { tipo: 'almoco', texto: 'Arroz com frango' }] } }],
+    items: [{ kind: 'corrida', meal_suggestion, meal_macros: { kcal: 2100, ...(comNote ? { note: meal_suggestion } : {}), items: [{ tipo: 'pequeno-almoco', texto: 'Papas de aveia' }, { tipo: 'almoco', texto: 'Arroz com frango' }] } }],
   });
 
   it('com refeições, o texto livre vem por baixo delas, em «Sugestão»', () => {
@@ -22,7 +22,8 @@ describe('MealSheet: o texto livre do dia', () => {
   });
 
   it('o caminho contrário: um texto que só repete as refeições não aparece outra vez', () => {
-    render(<MealSheet day={dia('Pequeno-almoço: Papas de aveia. Almoço: Arroz com frango')} onClose={vi.fn()} />);
+    // Sem note (revisão do coordenador): com o homeModels da dev-back, o note repetido aparecia na junção.
+    render(<MealSheet day={dia('Pequeno-almoço: Papas de aveia. Almoço: Arroz com frango', { comNote: false })} onClose={vi.fn()} />);
     expect(screen.queryByTestId('meal-sheet-livre')).toBeNull();
     expect(screen.getByTestId('meal-sheet')).toHaveTextContent('Arroz com frango');
   });

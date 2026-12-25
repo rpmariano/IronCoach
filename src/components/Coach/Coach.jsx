@@ -59,6 +59,8 @@ const COACH_CHAT_DRAFT_KEY = 'ironcoach:carol-chat-rascunho';
 // aguardamos de forma assíncrona em vez de desistir logo — ver
 // handleAsyncFallback abaixo.
 const POLL_INTERVAL_MS = 4000;
+/* O prazo da procura da cadeia de uma proposta (revisão de c7be6244): um toque durante a procura espera no máximo isto. */
+export const CHAIN_LOOKUP_MS = 3000;
 // Quantas mensagens antigas se mostram de cada vez (no mínimo, as últimas destas).
 export const MSGS_PAGE = 20;
 
@@ -1134,9 +1136,10 @@ export default function Coach() {
      a trava; o 2.º «Aceitar plano» repetia o pedido, e «Aceitei o plano.» ia duas vezes à Carol. Aqui
      sobrevive à folha: reaberta, mostra «A guardar…» até acabar. `{ kind: 'plan' | 'goal', accept }`. */
   const [respondBusy, setRespondBusy] = useState(null);
-  /* A proposta cuja cadeia se está a procurar na base (revisão do bloco B, folha da proposta): responder antes de a
-     cadeia chegar aplicava uma parte sozinha. Enquanto a procura corre, os botões ficam travados. */
-  const [chainLookupId, setChainLookupId] = useState(null);
+  /* A procura da cadeia na base (revisão do bloco B, folha da proposta): responder antes de a cadeia chegar aplicava
+     uma parte sozinha. Os botões não ficam travados por ela (revisão de c7be6244: sem rede nunca se soltavam): um toque
+     durante a procura mostra «A guardar…» e espera por ela, com prazo (CHAIN_LOOKUP_MS). `{ planId, promise }`. */
+  const chainLookupRef = useRef(null);
   const respondBusyRef = useRef(null);
   /* A folha do plano lê do store se a resposta dela (ou, num plano em partes, a de qualquer parte) está a
      correr: «A guardar…» e os botões travados, mesmo depois de mudar de separador. */
@@ -1151,8 +1154,7 @@ export default function Coach() {
   const chainKnown = !!activeProposalSheetPlan && (planChain?.parts || []).some((p) => p.planId === activeProposalSheetPlan.id);
   const answeringNow = sheetPlanIds.map((id) => planAnswering[id]).find((v) => v !== undefined)
     ?? (activeProposalSheetPlan && !chainKnown ? Object.values(planAnswering).find((v) => v !== undefined) : undefined);
-  const sheetBusy = respondBusy || (answeringNow !== undefined ? { kind: 'plan', accept: answeringNow } : null)
-    || (chainLookupId && chainLookupId === activeProposalSheetPlan?.id ? { kind: 'plan', accept: null } : null);
+  const sheetBusy = respondBusy || (answeringNow !== undefined ? { kind: 'plan', accept: answeringNow } : null);
   /* A proposta da folha deixou de estar por responder (aqui, noutro separador ou noutro aparelho): a folha
      fecha-se. Uma proposta aceite funde-se num plano e deixa de existir; conta só depois de a termos visto. */
   const sheetPlanSeenRef = useRef(null);
@@ -1171,6 +1173,20 @@ export default function Coach() {
       respondBusyRef.current = null;
       if (mountedRef.current) setRespondBusy(null);
     }
+  };
+
+  /* Um toque com a procura da cadeia a correr espera por ela (com prazo) e responde com a cadeia que ficou. Se a
+     cadeia encontrada mudar o que o botão dizia (uma proposta → várias partes), não responde: a decisão valia para o
+     que estava escrito. A folha mostra as partes e ele toca outra vez (revisão de c7be6244, 3). */
+  const respondAfterLookup = async (planId, accept, partesVistas) => {
+    const busca = chainLookupRef.current;
+    if (busca && busca.planId === planId) {
+      await busca.promise;
+      const parts = planChainRef.current?.parts || [];
+      const partesAgora = parts.some((p) => p.planId === planId) ? parts.length : 1;
+      if (partesAgora !== partesVistas) return;
+    }
+    await handleRespond(planId, accept);
   };
 
   const handleRespondGoal = async (proposalId, accept) => {
@@ -1538,18 +1554,28 @@ export default function Coach() {
     if (!plan || !profile?.id) return undefined;
     if (planChainRef.current?.parts.some((p) => p.planId === plan.id)) return undefined;
     let cancelled = false;
-    const soltar = () => setChainLookupId((id) => (id === plan.id ? null : id));
-    setChainLookupId(plan.id);
+    /* Prazo de 3 s e sem repetições (o postgrest-js tenta até 4 vezes): ao fim do prazo, ou com erro, responde-se só à
+       parte à vista, como antes. Fechar a folha também acaba a espera. */
+    const ctrl = new AbortController();
+    let acabar;
+    const fim = new Promise((res) => { acabar = res; });
+    const prazo = setTimeout(() => { ctrl.abort(); acabar(); }, CHAIN_LOOKUP_MS);
+    const busca = { planId: plan.id, promise: fim };
+    chainLookupRef.current = busca;
     (async () => {
       try {
-        const { data, error: lookupError } = await sameAccount(supabase
+        let q = supabase
           .from('coach_messages')
           .select('id, role, plan_continuation')
           .eq('user_id', profile.id)
           .eq('role', 'model')
           .not('plan_continuation', 'is', null)
           .order('created_at', { ascending: false })
-          .limit(30));
+          .limit(30);
+        if (typeof q.retry === 'function') q = q.retry(false);
+        if (typeof q.abortSignal === 'function') q = q.abortSignal(ctrl.signal);
+        const tempo = new Promise((res) => { ctrl.signal.addEventListener('abort', () => res({ data: null, error: 'prazo' })); });
+        const { data, error: lookupError } = await sameAccount(Promise.race([q, tempo]));
         if (lookupError) console.warn('[Coach] a procura da continuação da proposta falhou', lookupError);
         if (cancelled || planChainRef.current) return;
         const st = useAppStore.getState();
@@ -1561,11 +1587,13 @@ export default function Coach() {
       } catch (err) {
         console.warn('[Coach] a procura da continuação da proposta falhou', err);
       } finally {
-        // Soltam-se sempre no fim, também se a procura falhar.
-        if (!cancelled) soltar();
+        // Acaba sempre: também com erro ou no fim do prazo.
+        clearTimeout(prazo);
+        acabar();
+        if (chainLookupRef.current === busca) chainLookupRef.current = null;
       }
     })();
-    return () => { cancelled = true; soltar(); };
+    return () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar(); if (chainLookupRef.current === busca) chainLookupRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
 
@@ -2359,7 +2387,7 @@ export default function Coach() {
         <PlanProposalBottomSheet
           plan={activeProposalSheetPlan}
           items={coachPlanItems}
-          onRespondPlan={(planId, accept) => (sheetBusy ? undefined : respondOnce('plan', accept, () => handleRespond(planId, accept)))}
+          onRespondPlan={(planId, accept) => (sheetBusy ? undefined : respondOnce('plan', accept, () => respondAfterLookup(planId, accept, sheetPlanIds.length)))}
           busy={sheetBusy}
           partInfo={(() => {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
