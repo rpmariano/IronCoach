@@ -11,6 +11,8 @@ const THEME_ICON = { danger: 'var(--danger)', warning: 'var(--warn)', race: 'var
 export default function PremiumModal({
   isOpen,
   onClose,
+  /* Chamado logo que o fecho começa (o Escape, o ✕, arrastar), antes da animação; onClose só no fim dela. */
+  onClosing = null,
   title,
   subtitle,
   icon: Icon,
@@ -105,9 +107,12 @@ export default function PremiumModal({
   // Quem chama pode recusar o fecho (alterações por gravar, useCloseGuard): a folha volta ao lugar.
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
+  const onClosingRef = useRef(onClosing);
+  onClosingRef.current = onClosing;
   const handleDismiss = () => {
     if (isClosing) return;
     setIsClosing(true);
+    onClosingRef.current?.();
     setTimeout(() => {
       onCloseRef.current?.();
       setTimeout(() => { if (isOpenRef.current) setIsClosing(false); }, 0);

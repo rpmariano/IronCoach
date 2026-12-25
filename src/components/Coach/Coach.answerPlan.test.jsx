@@ -229,31 +229,6 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
   // Fora do act: um act longo com a folha aberta deixava o teste seguinte sem render.
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  it.each([
-    ['lenta, e vazia', (f) => { setTimeout(() => f.res({ data: [], error: null }), 800); }],
-    ['com erro', (f) => act(async () => { f.rej(new Error('rede')); })],
-    ['com uma parte (a mesma que o botão dizia)', (f) => act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); })],
-  ])('tocar durante a procura %s: «A guardar…» e depois responde à parte à vista', async (_n, acabar) => {
-    const f = procuraPendente();
-    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const answerPlan = await tocarDurante();
-    await acabar(f);
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledTimes(1), { timeout: 2500 });
-    expect(answerPlan).toHaveBeenCalledWith('p1', true);
-    aviso.mockRestore();
-  });
-
-  it('a procura pendurada: ao fim de 3 s responde-se à parte à vista', async () => {
-    procuraPendente();
-    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const answerPlan = await tocarDurante();
-    await espera(2500);
-    expect(answerPlan).not.toHaveBeenCalled();
-    await espera(800);
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 2000 });
-    aviso.mockRestore();
-  }, 15000);
-
   it('a procura acha duas partes: o toque no botão de uma só proposta não aceita nada, e a folha mostra as partes', async () => {
     const f = procuraPendente();
     useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2] });
@@ -267,44 +242,6 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     expect(screen.queryByRole('button', { name: 'Recusar plano' })).toBeNull();
   });
 
-  /* Revisão de e0525e9c, 2 (substitui a de bc039036, 3): fechar a folha ou sair da Carol com um toque à espera não
-     acaba a procura; vai até ao prazo. Só responde se ela souber que é uma só parte. Com mais partes, sem resposta da
-     rede ou com erro, não responde nem escreve nada, a folha não reabre e, sendo aceitar, sai o aviso. */
-  const AMEIO = 'O plano ficou a meio. Aceita outra vez para o acabar.';
-  const fechar = async () => {
-    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  };
-  it.each([
-    ['fechar a folha', 'folha'],
-    ['sair da Carol', 'sair'],
-  ])('%s a meio da procura que acha uma só parte: a decisão segue', async (_n, como) => {
-    const f = procuraPendente();
-    const answerPlan = await tocarDurante();
-    if (como === 'folha') await fechar(); else await sairDaCarol();
-    await act(async () => { f.res({ data: [], error: null }); });
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true), { timeout: 2000 });
-  });
-  it.each([
-    ['fechar a folha, a procura acha duas partes', 'folha', 'partes'],
-    ['fechar a folha, a procura dá erro', 'folha', 'erro'],
-    ['fechar a folha, a rede não responde', 'folha', 'nada'],
-    ['sair da Carol, a procura acha duas partes', 'sair', 'partes'],
-    ['sair da Carol, a rede não responde', 'sair', 'nada'],
-  ])('%s: não responde, a folha não reabre, e diz que o plano ficou a meio', async (_n, como, fim) => {
-    const f = procuraPendente();
-    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    if (fim === 'partes') useAppStore.setState({ coachPlans: [PLAN, PLAN2], coachPlanItems: [...ITENS, ...ITENS2] });
-    const answerPlan = await tocarDurante(fim === 'partes' ? 2 : 1);
-    if (como === 'folha') await fechar(); else await sairDaCarol();
-    if (fim === 'partes') await act(async () => { f.res({ data: [{ id: 'm1', role: 'model', plan_continuation: CONT }], error: null }); });
-    if (fim === 'erro') await act(async () => { f.rej(new Error('rede')); });
-    await espera(fim === 'nada' ? 3300 : 80);
-    expect(answerPlan).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await screen.findByText(AMEIO)).toBeInTheDocument();
-    aviso.mockRestore();
-  }, 15000);
   /* Revisão de bc039036, 2: a procura acha mais partes; a folha abre na 1.ª com o fluxo normal («Aceitar e ver
      próximos N dias», «Recusar todas as partes»); «É a última» só na última. Aceitar a 1.ª abre a seguinte. */
   it('com a 2.ª parte já proposta, a 1.ª não é a última: «Aceitar e ver próximos 7 dias», e aceitar abre a 2.ª', async () => {
@@ -437,5 +374,159 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     render(<ToastProvider><Coach /></ToastProvider>);
     expect(await screen.findByRole('dialog', { name: 'Plano aceite' })).toBeInTheDocument();
     fireEvent.click(document.querySelector('#record-confirmation-close') || screen.getByRole('button', { name: /Fechar|Continuar|OK/i }));
+  });
+});
+
+/* Revisão de 3c267d8b (bloqueava): uma só regra para responder, igual com a folha aberta, a fechar, fechada ou fora da
+   Carol. Um toque só responde se a app souber ao certo que partes há e o botão dizia isso; em tudo o resto não grava
+   nada, não manda nada à Carol, e a proposta fica por rever. O aviso é um só: PLAN_ERRO_TEXT. */
+describe('Coach: a regra única de responder, em tabela', () => {
+  const ERRO = 'Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.';
+  const AMEIO = 'O plano ficou a meio. Aceita outra vez para o acabar.';
+  const P2 = { id: 'p2', status: 'proposto', race_id: 'race-meia', period_start: '2026-11-02', period_end: '2026-11-08', summary: 'Semana 2' };
+  const P3 = { id: 'p3', status: 'proposto', race_id: 'race-meia', period_start: '2026-11-09', period_end: '2026-11-15', summary: 'Semana 3' };
+  const I2 = Array.from({ length: 7 }, (_, n) => ({ id: 'j' + n, plan_id: 'p2', kind: 'corrida', planned_date: '2026-11-0' + (2 + n) }));
+  const I3 = Array.from({ length: 7 }, (_, n) => ({ id: 'k' + n, plan_id: 'p3', kind: 'corrida', planned_date: '2026-11-' + (9 + n) }));
+  const msg = (id, c) => ({ id, role: 'model', plan_continuation: c });
+  const C2de2 = { from: '2026-11-02', to: '2026-11-08', part: 2, of: 2, until: '2026-11-08' };
+  const C2de3 = { from: '2026-11-02', to: '2026-11-08', part: 2, of: 3, until: '2026-11-15' };
+  const C3de3 = { from: '2026-11-09', to: '2026-11-15', part: 3, of: 3, until: '2026-11-15' };
+  const PARTES = {
+    uma: { plans: [PLAN], itens: ITENS, linhas: [] },
+    duas: { plans: [PLAN, P2], itens: [...ITENS, ...I2], linhas: [msg('m1', C2de2)] },
+    tres: { plans: [PLAN, P2, P3], itens: [...ITENS, ...I2, ...I3], linhas: [msg('m2', C3de3), msg('m1', C2de3)] },
+    prometida: { plans: [PLAN], itens: ITENS, linhas: [msg('m1', CONT)] },
+  };
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  let chamadas;
+  const procura = () => {
+    let fim;
+    const promessa = new Promise((res, rej) => { fim = { res, rej }; });
+    chamadas = 0;
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => { chamadas += 1; return chamadas === 1 ? promessa : Promise.resolve({ data: [], error: null }); } }) }) }) }) }) }));
+    return fim;
+  };
+  const conversa = () => invokeEdgeFunctionWithTimeout.mock.calls.filter(([fn]) => fn === 'coach-chat').length;
+  // A resposta à Carol («Aceitei o plano.» ou «Recusei o plano.»; a revisão dos objetivos que se segue a aceitar não conta).
+  const respostas = () => enviadas('Aceitei o plano.') + enviadas('Recusei o plano.');
+  beforeEach(() => {
+    invokeEdgeFunctionWithTimeout.mockReset();
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { reply: 'Boa.' }, error: null });
+    supabase.from.mockReset();
+    window.localStorage.clear();
+    useAppStore.setState({
+      profile: { id: 'user-1', display_name: 'P' }, session: { user: { id: 'user-1' } },
+      coachMessages: [], coachLoading: false, coachSuggestions: [], coachGoalProposals: [],
+      runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [], shoes: [], insightStates: {},
+      reloadCoachPlans: vi.fn().mockResolvedValue([PLAN]), reloadCoachGoalProposals: vi.fn().mockResolvedValue([]),
+      respondToPlan: vi.fn().mockResolvedValue(true), planAnswering: {},
+    });
+  });
+
+  const LINHAS = [];
+  for (const partes of ['uma', 'duas', 'tres', 'prometida']) {
+    for (const como of ['rápida', 'lenta', 'pendurada', '500', 'sem rede']) {
+      for (const folha of ['aberta', 'a fechar', 'fechada', 'fora da Carol']) {
+        for (const accept of [true, false]) LINHAS.push([partes, como, folha, accept]);
+      }
+    }
+  }
+  it.each(LINHAS)('%s parte(s), procura %s, folha %s, aceitar %s', async (partes, como, folha, accept) => {
+    const P = PARTES[partes];
+    const f = procura();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: accept ? 'aceite' : 'recusada' });
+    useAppStore.setState({ coachPlans: P.plans, coachPlanItems: P.itens, answerPlan });
+    const r = render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Proposta de plano por rever [(]${P.plans.length}[)]`) })); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: accept ? 'Aceitar plano' : 'Recusar plano' })); });
+    if (folha === 'a fechar') await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    if (folha === 'fechada') {
+      await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    if (folha === 'fora da Carol') await act(async () => { r.rerender(<ToastProvider><div /></ToastProvider>); });
+    const resposta = { data: P.linhas, error: null };
+    if (como === 'rápida') await act(async () => { f.res(resposta); });
+    if (como === 'lenta') setTimeout(() => f.res(resposta), 800);
+    if (como === '500') await act(async () => { f.res({ data: null, error: { message: 'erro do servidor', code: '500' } }); });
+    if (como === 'sem rede') await act(async () => { f.rej(new TypeError('Failed to fetch')); });
+    await espera(como === 'pendurada' ? 3400 : como === 'lenta' ? 1000 : 120);
+
+    const sabe = como === 'rápida' || como === 'lenta';
+    const responde = sabe && partes === 'uma';
+    const avisa = !responde && (!sabe || folha !== 'aberta');
+    // O que se gravou.
+    if (responde) await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', accept));
+    else expect(answerPlan).not.toHaveBeenCalled();
+    expect(useAppStore.getState().respondToPlan).not.toHaveBeenCalled();
+    // Quantas mensagens foram à Carol: uma com a resposta, nenhuma sem ela.
+    if (responde) await waitFor(() => expect(respostas()).toBe(1));
+    else expect(conversa()).toBe(0);
+    // Que aviso saiu: só o de sempre, e nunca o do plano a meio.
+    if (avisa) expect(await screen.findByText(ERRO)).toBeInTheDocument();
+    else expect(screen.queryByText(ERRO)).toBeNull();
+    expect(screen.queryByText(AMEIO)).toBeNull();
+    // A folha aberta fica aberta; com as partes achadas, mostra-as.
+    if (folha === 'aberta' && !responde) {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      if (sabe) expect(screen.getByRole('button', { name: 'Recusar todas as partes' })).toBeInTheDocument();
+    }
+    aviso.mockRestore();
+  }, 15000);
+
+  it.each([['com erro', 'erro'], ['sem rede', 'rede']])('o toque seguinte a uma procura que falhou %s começa uma procura nova, e responde', async (_n, como) => {
+    const f = procura();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite' });
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, answerPlan });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    await act(async () => { if (como === 'erro') f.res({ data: null, error: { message: 'x' } }); else f.rej(new TypeError('Failed to fetch')); });
+    expect(await screen.findByText(ERRO)).toBeInTheDocument();
+    expect(answerPlan).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    expect(chamadas).toBe(2);
+    aviso.mockRestore();
+  });
+  it('um toque depois de uma procura que já tinha falhado (sem toque à espera) também começa uma nova', async () => {
+    const f = procura();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite' });
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, answerPlan });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    await act(async () => { f.rej(new TypeError('Failed to fetch')); });
+    await espera(30);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    expect(chamadas).toBe(2);
+    expect(screen.queryByText(ERRO)).toBeNull();
+    aviso.mockRestore();
+  });
+  it('o contrário: depois de uma procura que achou uma só parte, o toque responde sem procurar outra vez', async () => {
+    const f = procura();
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite' });
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, answerPlan });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    await act(async () => { f.res({ data: [], error: null }); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    expect(chamadas).toBe(1);
+  });
+  /* Revisão de 3c267d8b, 7: Enter preso não volta a tocar nos botões da folha. */
+  it.each(['Aceitar plano', 'Recusar plano'])('Enter preso em «%s»: a repetição da tecla não conta; a primeira, sim', async (nome) => {
+    procura();
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, answerPlan: vi.fn() });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    const b = await screen.findByRole('button', { name: nome });
+    expect(fireEvent.keyDown(b, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(b, { key: 'Enter' })).toBe(true);
   });
 });

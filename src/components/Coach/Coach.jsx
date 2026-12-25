@@ -1160,6 +1160,19 @@ export default function Coach() {
   const chainLookupRef = useRef(null);
   // O plano de um toque à espera da procura (revisão de bc039036, 3): fechar a folha não a acaba.
   const toqueEsperaRef = useRef(null);
+  // Como acabou a última procura de cada proposta: 'uma', 'partes' ou 'falhou' (falhou não conta como sabido).
+  const procuraFeitaRef = useRef({});
+  // A folha começou a fechar (PremiumModal, onClosing): conta como fechada desde aí.
+  const fechandoRef = useRef(false);
+  /* O que a folha diz das partes desta proposta: 'uma' sem cadeia, ou «partes/de». O botão tocado leva-o, e a resposta
+     só segue se ainda for o mesmo. Uma continuação só prometida conta como cadeia (de > 1). */
+  const vistaDaCadeia = (planId) => {
+    const c = planChainRef.current;
+    return c && (c.parts || []).some((p) => p.planId === planId) ? `${c.parts.length}/${c.of}` : 'uma';
+  };
+  // O que a folha mostra agora (do estado desenhado, não do ref): o botão tocado diz isto.
+  const vistaNoEcra = activeProposalSheetPlan && (planChain?.parts || []).some((p) => p.planId === activeProposalSheetPlan.id)
+    ? `${planChain.parts.length}/${planChain.of}` : 'uma';
   const respondBusyRef = useRef(null);
   /* A folha do plano lê do store se a resposta dela (ou, num plano em partes, a de qualquer parte) está a
      correr: «A guardar…» e os botões travados, mesmo depois de mudar de separador. */
@@ -1205,28 +1218,33 @@ export default function Coach() {
     }
   };
 
-  /* Um toque com a procura da cadeia a correr espera por ela (com prazo) e responde com a cadeia que ficou. Se a
-     cadeia encontrada mudar o que o botão dizia (uma proposta → várias partes), não responde: a decisão valia para o
-     que estava escrito. A folha mostra as partes e ele toca outra vez (revisão de c7be6244, 3). */
-  const respondAfterLookup = async (planId, accept, partesVistas) => {
-    const busca = chainLookupRef.current;
-    if (busca && busca.planId === planId) {
+  /* Uma só regra para responder (revisão de 3c267d8b; bloqueava), igual com a folha aberta, a fechar, fechada ou fora da
+     Carol: um toque só responde se a app souber ao certo que partes há E o botão tocado dizia isso. Em todos os outros
+     casos não escreve nada, não manda nada à Carol, e a proposta fica por rever.
+     · A procura acabou em «uma só parte» e o botão era de uma parte: responde.
+     · Acabou com mais partes, ou com uma continuação prometida que ainda não está na base: não responde. Com a folha
+       aberta, ela mostra as partes, sem aviso; a fechar ou fechada, sai o aviso.
+     · Erro, sem rede ou fim do prazo: não responde, sai o aviso, e a folha aberta fica aberta. O toque seguinte começa
+       uma procura nova: nunca fica presa num erro antigo.
+     `vista` é o que o botão dizia: 'uma' ou «partes/de» da cadeia (vistaDaCadeia). */
+  const respondAfterLookup = async (planId, accept, vista) => {
+    const conhecida = () => (planChainRef.current?.parts || []).some((p) => p.planId === planId);
+    const sabeQueEUma = () => procuraFeitaRef.current[planId] === 'uma';
+    let busca = chainLookupRef.current?.planId === planId ? chainLookupRef.current : null;
+    if (!busca && !conhecida() && !sabeQueEUma()) {
+      const plan = sheetPlanRef.current?.id === planId ? sheetPlanRef.current : (coachPlans || []).find((p) => p.id === planId);
+      if (plan) busca = iniciarProcura(plan);
+    }
+    let achou = null;
+    if (busca) {
       toqueEsperaRef.current = planId;
-      let achou;
       // Não passa para outra conta (revisão de bc039036, 4): com a conta trocada, nunca acaba.
       try { achou = await sameAccount(busca.promise); } finally { if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null; }
-      /* Folha fechada ou Carol fechada a meio (revisão de e0525e9c, 2): a folha já não reabre sozinha (tapava o «+», o
-         «Reportar» e a caixa de mensagem). Só responde se a procura soube que é uma só parte; com mais partes, sem
-         resposta da rede ou com erro, não responde nem escreve nada, e a proposta fica por rever. Se era aceitar, diz-se. */
-      if (!sheetPlanRef.current || !mountedRef.current) {
-        if (achou !== 'uma') { if (accept) showToast(PLAN_A_MEIO_TEXT); return; }
-      }
-    }
-    /* A comparação corre sempre (revisão de bc039036, 1): a cadeia pode ter chegado entre o redesenho e o toque, e o
-       botão de uma proposta não responde a duas partes. */
-    const parts = planChainRef.current?.parts || [];
-    const partesAgora = parts.some((p) => p.planId === planId) ? parts.length : 1;
-    if (partesAgora !== partesVistas) return;
+    } else if (!conhecida() && !sabeQueEUma()) achou = 'falhou';
+    // A folha conta como fechada desde o início do fecho, não no fim da animação.
+    const aberta = mountedRef.current && sheetPlanRef.current?.id === planId && !fechandoRef.current;
+    if (achou === 'falhou') { showToast(PLAN_ERRO_TEXT, 'error'); return; }
+    if (vistaDaCadeia(planId) !== vista) { if (!aberta) showToast(PLAN_ERRO_TEXT, 'error'); return; }
     await handleRespond(planId, accept);
   };
 
@@ -1590,16 +1608,28 @@ export default function Coach() {
      linha do modelo com o plan_continuation que prometeu a semana a seguir a
      esta proposta, e monta-se a cadeia na hora («Parte 1 de N»). Independe de a
      linha estar no store. */
+  useEffect(() => { if (activeProposalSheetPlan) fechandoRef.current = false; }, [activeProposalSheetPlan?.id]);
   useEffect(() => {
     const plan = activeProposalSheetPlan;
     if (!plan || !profile?.id) return undefined;
     if (planChainRef.current?.parts.some((p) => p.planId === plan.id)) return undefined;
+    const busca = iniciarProcura(plan);
+    /* Fechar a folha ou sair da Carol com um toque à espera não acaba a procura (revisão de e0525e9c, 2): vai até ao
+       prazo, e o toque só responde se ela souber que é uma só parte. */
+    return () => { if (toqueEsperaRef.current !== busca.planId) busca.cancel(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProposalSheetPlan?.id, profile?.id]);
+  /* A procura da cadeia de uma proposta. Corre ao abrir a folha e, depois de uma que falhou, outra vez no toque
+     seguinte (revisão de 3c267d8b, 3). */
+  function iniciarProcura(plan) {
     let cancelled = false;
     /* Prazo de 3 s e sem repetições (o postgrest-js tenta até 4 vezes): ao fim do prazo, ou com erro, responde-se só à
        parte à vista, como antes. Fechar a folha também acaba a espera. */
     const ctrl = new AbortController();
-    let acabar;
-    const fim = new Promise((res) => { acabar = res; });
+    let resolver;
+    const fim = new Promise((res) => { resolver = res; });
+    let acabou = false;
+    const acabar = (r) => { if (acabou) return; acabou = true; procuraFeitaRef.current = { ...procuraFeitaRef.current, [plan.id]: r }; resolver(r); };
     // Diz como acabou (revisão de e0525e9c, 2): 'uma' (sem cadeia), 'partes' ou 'falhou' (erro, prazo ou cancelada).
     const prazo = setTimeout(() => { ctrl.abort(); acabar('falhou'); }, CHAIN_LOOKUP_MS);
     const busca = { planId: plan.id, promise: fim };
@@ -1639,11 +1669,8 @@ export default function Coach() {
         if (chainLookupRef.current === busca) chainLookupRef.current = null;
       }
     })();
-    /* Fechar a folha ou sair da Carol com um toque à espera não acaba a procura (revisão de e0525e9c, 2): vai até ao
-       prazo, e o toque só responde se ela souber que é uma só parte. */
-    return () => { if (toqueEsperaRef.current !== busca.planId) busca.cancel(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProposalSheetPlan?.id, profile?.id]);
+    return busca;
+  }
   useEffect(() => () => {
     const b = chainLookupRef.current;
     if (b && toqueEsperaRef.current !== b.planId) b.cancel?.();
@@ -2442,7 +2469,7 @@ export default function Coach() {
         <PlanProposalBottomSheet
           plan={activeProposalSheetPlan}
           items={coachPlanItems}
-          onRespondPlan={(planId, accept) => (sheetBusy ? undefined : respondOnce('plan', accept, () => respondAfterLookup(planId, accept, sheetPlanIds.length)))}
+          onRespondPlan={(planId, accept) => (sheetBusy ? undefined : respondOnce('plan', accept, () => respondAfterLookup(planId, accept, vistaNoEcra)))}
           busy={sheetBusy}
           partInfo={(() => {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
@@ -2459,6 +2486,7 @@ export default function Coach() {
           profile={profile}
           onRespondGoal={(proposalId, accept) => respondOnce('goal', accept, () => handleRespondGoal(proposalId, accept))}
           onClose={handleCloseProposalsSheet}
+          onClosing={() => { fechandoRef.current = true; }}
           raceEvents={raceEvents}
           bodyAssessments={bodyAssessments}
         />

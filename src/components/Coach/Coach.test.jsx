@@ -2323,6 +2323,10 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
   beforeEach(() => {
     invokeEdgeFunctionWithTimeout.mockReset();
     supabase.from.mockReset();
+    /* A procura da cadeia na base acaba sem nada (regra única, revisão de 3c267d8b): sem saber que partes há, o toque
+       não responde. Antes, a procura rebentava aqui e respondia-se à parte à vista. */
+    const vazia = { select: () => vazia, eq: () => vazia, not: () => vazia, order: () => vazia, limit: () => Promise.resolve({ data: [], error: null }) };
+    supabase.from.mockImplementation((table) => (table === 'coach_messages' ? vazia : undefined));
     window.localStorage.clear();
     pendentes = [PLAN(1)];
     respondToPlan = vi.fn().mockResolvedValue(true);

@@ -42,6 +42,8 @@ export function PlanProposalBottomSheet({
   profile,
   onRespondGoal,
   onClose,
+  // O fecho começou (antes da animação): quem espera por um toque conta a folha como fechada desde aí.
+  onClosing = null,
   raceEvents = [],
   bodyAssessments = [],
   /* Plano longo em partes: { part, of, last, nextDays, from, to } quando esta
@@ -128,6 +130,8 @@ export function PlanProposalBottomSheet({
     const t = setTimeout(() => { pausaRef.current = false; }, PART_SWITCH_PAUSE_MS);
     return () => { clearTimeout(t); pausaRef.current = false; };
   }, [plan?.id]);
+  // Enter preso (revisão de 3c267d8b, 7): a repetição da tecla não volta a tocar no botão.
+  const semRepetir = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
   const handleRespondPlanAction = (accept) => {
     if (pausaRef.current) return;
     if (plan && onRespondPlan) respond('plan', accept, () => onRespondPlan(plan.id, accept));
@@ -179,6 +183,7 @@ export function PlanProposalBottomSheet({
     <PremiumModal
       isOpen={true}
       onClose={onClose}
+      onClosing={onClosing}
       title={title}
       subtitle={subtitle}
       icon={both ? Sparkles : goalProposal ? Target : Sparkles}
@@ -244,10 +249,10 @@ export function PlanProposalBottomSheet({
             )}
 
             <div className="v2-fol-actions is-row">
-              <button type="button" className="v2-fol-btn is-coach" {...busyProps('goal', true)} onClick={() => handleRespondGoalAction(true)}>
+              <button type="button" className="v2-fol-btn is-coach" {...busyProps('goal', true)} onKeyDown={semRepetir} onClick={() => handleRespondGoalAction(true)}>
                 {busy?.kind === 'goal' && busy.accept ? 'A guardar…' : <><Check size={18} aria-hidden="true" /> Aceitar objetivos</>}
               </button>
-              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('goal', false)} onClick={() => handleRespondGoalAction(false)}>
+              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('goal', false)} onKeyDown={semRepetir} onClick={() => handleRespondGoalAction(false)}>
                 {saying('goal', false, 'Recusar objetivos')}
               </button>
             </div>
@@ -314,7 +319,7 @@ export function PlanProposalBottomSheet({
             {/* "Aceitar plano" igual a "Aceitar objetivos" (2026-10-05,
                 convenção única dos botões da Carol). */}
             <div className="v2-fol-actions is-row">
-              <button type="button" className="v2-fol-btn is-coach" {...busyProps('plan', true)} onClick={() => handleRespondPlanAction(true)}>
+              <button type="button" className="v2-fol-btn is-coach" {...busyProps('plan', true)} onKeyDown={semRepetir} onClick={() => handleRespondPlanAction(true)}>
                 {busy?.kind === 'plan' && busy.accept ? 'A guardar…' : (
                   <>
                     <Check size={18} aria-hidden="true" />
@@ -325,7 +330,7 @@ export function PlanProposalBottomSheet({
                   </>
                 )}
               </button>
-              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('plan', false)} onClick={() => handleRespondPlanAction(false)}>
+              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('plan', false)} onKeyDown={semRepetir} onClick={() => handleRespondPlanAction(false)}>
                 {saying('plan', false, partInfo ? 'Recusar todas as partes' : 'Recusar plano')}
               </button>
             </div>
