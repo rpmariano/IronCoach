@@ -49,12 +49,12 @@ describe('StatusCard — "O que a Carol sugere comer hoje"', () => {
 describe('StatusCard — um anel neon por macro', () => {
   it('quatro anéis, cada um com o nome, o comido e o objetivo do dia', () => {
     render(<StatusCard gauges={gauges} />);
-    for (const [key, label, alvo] of [['calories', 'Calorias', '/ 2100 kcal'], ['protein', 'Proteína', '/ 130 g'], ['carbs', 'Hidratos', '/ 260 g'], ['fat', 'Gordura', '/ 70 g']]) {
+    for (const [key, label, alvo] of [['calories', 'Calorias', '/ 2 100 kcal'], ['protein', 'Proteína', '/ 130 g'], ['carbs', 'Hidratos', '/ 260 g'], ['fat', 'Gordura', '/ 70 g']]) {
       const ring = screen.getByTestId(`ring-${key}`);
       expect(ring).toHaveTextContent(label);
       expect(ring).toHaveTextContent(alvo);
     }
-    expect(screen.getByTestId('ring-calories')).toHaveTextContent('1460');
+    expect(screen.getByTestId('ring-calories')).toHaveTextContent('1 460');
     expect(screen.getByTestId('status-card-water')).toHaveTextContent('0,8 / 2,0 L');
   });
 

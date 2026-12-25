@@ -20,12 +20,14 @@
    possa comparar, não há veredicto — fica o que foi feito, sem nota. */
 
 import { formatPace } from '../../utils/run';
+import { fmtNumber } from '../../utils/verdicts/shared';
 import { computeSessionVolumeKg } from '@formulas/sessionVolumeKg.ts';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
 import { GYM_SHORT_RATIO } from '@formulas/prescriptionAdherence.ts';
 
 const km = (v) => String(Math.round(Number(v) * 10) / 10).replace('.', ',');
-const milhares = (n) => Math.round(n).toLocaleString('pt-PT');
+/* Bloco C, formatos: milhares com espaço («1 500»), como o resto da app. O toLocaleString('pt-PT') não agrupa quatro algarismos. */
+const milhares = (n) => fmtNumber(Math.round(n), 0);
 const juntar = (xs) => (xs.length <= 1 ? (xs[0] || '') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 
 /* ── A corrida: o tipo que o plano pedia contra o que ficou registado ──────

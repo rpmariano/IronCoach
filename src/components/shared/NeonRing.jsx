@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useCountUpDisplay } from '../../utils/useCountUp';
+import { fmtNumber } from '../../utils/verdicts/shared';
 
 /* Um anel neon por macro (bug #51, 2026-10-03: «um círculo por cada macro e
    as cores têm de ser apelativas, neon»). O "Como estou" do Início passou da
@@ -42,6 +43,6 @@ export default function NeonRing({ value, target, color, size = 64, stroke = 6, 
 
 /** O número ao centro, a contar (animação 2 do ponto 9). */
 export function NeonRingValue({ value, animate }) {
-  const text = useCountUpDisplay(value, { animate, decimals: 0, display: Math.round(value).toLocaleString('pt-PT') });
+  const text = useCountUpDisplay(value, { animate, decimals: 0, display: fmtNumber(Math.round(value), 0) });
   return <>{text}</>;
 }

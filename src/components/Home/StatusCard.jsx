@@ -6,6 +6,7 @@ import NeonRing, { NeonRingValue } from '../shared/NeonRing';
 import { useRevealAnimation } from '../../utils/useRevealAnimation';
 import { useFeature } from '../../utils/features';
 import '../../styles/v2-inicio-pecas.css';
+import { fmtNumber } from '../../utils/verdicts/shared';
 
 /* "Como estou" — a órbita de nutrição do dia, só leitura (mock "Início").
    O registo de água saiu daqui para o FAB. `empty` é o primeiro dia: anéis
@@ -57,7 +58,7 @@ export default function StatusCard({ gauges, empty = false, onRegisterMeal, meal
                 </span>
               </NeonRing>
               <span className="text-[12px] font-semibold mt-1.5 whitespace-nowrap" style={{ color: 'var(--text-3)' }}>{m.label}</span>
-              <span className="text-[11px] font-bold whitespace-nowrap" style={{ color: 'var(--text-4)', fontVariantNumeric: 'tabular-nums' }}>/ {m.target.toLocaleString('pt-PT')} {m.unit}</span>
+              <span className="text-[11px] font-bold whitespace-nowrap" style={{ color: 'var(--text-4)', fontVariantNumeric: 'tabular-nums' }}>/ {fmtNumber(m.target, 0)} {m.unit}</span>
             </div>
           ))}
         </div>

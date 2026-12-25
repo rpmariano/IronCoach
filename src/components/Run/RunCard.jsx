@@ -10,6 +10,7 @@ import { formatDuration } from '../../utils/run';
 import { clockText } from '../../utils/startTime';
 import RunCardV2 from './RunCardV2';
 import { sameAccount } from '../../utils/accountScope';
+import { fmtNumber } from '../../utils/verdicts/shared';
 
 function paceSecPerKm(run) {
   if (!run.distance_km || !run.duration_seconds) return null;
@@ -144,7 +145,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
   // As pílulas das métricas do relógio (a distância e o ritmo já estão no cabeçalho do cartão).
   const chips = [
     sweatLoss ? { key: 'sweat', label: `${sweatLoss} ml transpiração` } : null,
-    totalSteps ? { key: 'steps', label: `${totalSteps.toLocaleString('pt-PT')} passos` } : null,
+    totalSteps ? { key: 'steps', label: `${fmtNumber(totalSteps, 0)} passos` } : null,
     elevation ? { key: 'elev', label: `${elevation} m de subida` } : null,
     cadence ? { key: 'cad', label: `${cadence} spm méd` } : null,
     maxCadence ? { key: 'maxcad', label: `${maxCadence} spm máx` } : null,
