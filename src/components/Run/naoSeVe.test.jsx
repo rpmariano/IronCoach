@@ -173,13 +173,15 @@ describe('corrida: o que ele escreveu fora dos números também conta (2)', () =
     await waitFor(() => expect(envios()).toHaveLength(1));
     noPedido[k](envios()[0]);
   });
-  it('o contrário: sem escrever nada, tirar o print lido volta ao passo do print, com o «Guardar» inativo', async () => {
+  /* Com a releitura falhada, o formulário inteiro abre; depois fica aberto (revisão de fbad03ca, b), com os campos
+     vazios, e o «Guardar» continua a não enviar. */
+  it('o contrário: sem escrever nada, tirar o print lido deixa os campos vazios à vista, e o «Guardar» não envia', async () => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValueOnce({ data: null, error: 'x', status: 500 }).mockResolvedValue(gravada);
     montar();
     await juntar(1);
     await ler(1);
     await tirarTudo();
-    expect(document.getElementById('rr-distancia')).toBeNull();
+    expect(document.getElementById('rr-distancia').value).toBe('');
     fireEvent.click(guardar());
     await T(50);
     expect(envios()).toHaveLength(0);
@@ -212,5 +214,80 @@ describe('corrida: a secção fechada abre se tiver um alvo do plano que vai no 
     await juntar(1);
     await ler(1);
     expect(screen.getByTestId('v2-reg-more')).not.toHaveAttribute('open');
+  });
+});
+
+/* Revisão de fbad03ca, a (bloqueava): aberta e fechada à mão, «Mais dados do relógio» não abria com o D+ do plano ou da
+   prova que chegava a seguir, e o D+ ia no pedido sem se ver. Um alvo novo no D+ abre-a outra vez. */
+describe('corrida: um alvo novo no D+ abre outra vez a secção fechada à mão (a)', () => {
+  afterEach(() => useAppStore.setState({ planItemPrefill: null, coachPlanItems: [], raceEvents: [] }));
+  const abrirEFechar = async () => {
+    const s = within(screen.getByTestId('v2-reg-more')).getByText(/Mais dados do relógio|lidos? do relógio/);
+    const d = screen.getByTestId('v2-reg-more');
+    d.open = true; fireEvent(d, new Event('toggle')); await T(10);
+    d.open = false; fireEvent(d, new Event('toggle')); await T(10);
+    expect(s).toBeTruthy();
+    expect(d).not.toHaveAttribute('open');
+  };
+  it('treino: ler, abrir e fechar, «Usar o plano» com D+ 123: a secção abre, e o D+ que vai no pedido está à vista', async () => {
+    const ITEM = { id: 'it-d', plan_id: 'p1', kind: 'corrida', planned_date: todayISO(), target_distance_km: 10, training_type: 'continuo', status: 'pendente', title: 'Serra', elevation_gain_m: 123 };
+    useAppStore.setState({ coachPlanItems: [ITEM], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }] });
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValue(gravada);
+    montar();
+    await juntar(1);
+    await ler(1);
+    await abrirEFechar();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano: / })[0]); await T(20);
+    expect(screen.getByTestId('v2-reg-more')).toHaveAttribute('open');
+    expect(document.getElementById('rr-desnivel-subida-m').value).toBe('123');
+    fireEvent.click(guardar());
+    await waitFor(() => expect(envios()).toHaveLength(1));
+    expect(campo(envios()[0], 'elevation_gain_m')).toBe(123);
+  });
+  it('prova: ler, abrir e fechar, escolher a prova com D+ 123: a secção abre', async () => {
+    const PROVA = { id: 'race-d', name: 'Trail', date: todayISO(), distance_km: 10, elevation_gain_m: 123, race_type: 'trail', status: 'agendada' };
+    useAppStore.setState({ raceEvents: [PROVA] });
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000, calories: 600 })).mockResolvedValue(gravada);
+    montar();
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/ })); await T(10);
+    await abrirEFechar();
+    fireEvent.change(document.getElementById('rr-qual-prova'), { target: { value: 'race-d' } }); await T(20);
+    expect(screen.getByTestId('v2-reg-more')).toHaveAttribute('open');
+    expect(document.getElementById('rr-desnivel-subida-m').value).toBe('123');
+  });
+  it('o contrário: fechada outra vez à mão depois do alvo, fica fechada', async () => {
+    const ITEM = { id: 'it-d', plan_id: 'p1', kind: 'corrida', planned_date: todayISO(), target_distance_km: 10, training_type: 'continuo', status: 'pendente', title: 'Serra', elevation_gain_m: 123 };
+    useAppStore.setState({ coachPlanItems: [ITEM], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }] });
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 }));
+    montar();
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano: / })[0]); await T(20);
+    await abrirEFechar();
+    expect(screen.getByTestId('v2-reg-more')).not.toHaveAttribute('open');
+  });
+});
+
+/* Revisão de fbad03ca, b: depois de o formulário inteiro abrir, fica aberto até fechar o registo. Apagar o único valor
+   para o reescrever voltava ao passo do print, e o que se escrevia a seguir perdia-se. */
+describe('corrida: o formulário inteiro, uma vez aberto, fica aberto (b)', () => {
+  it('ler, a releitura falha, tirar os prints, escrever a distância, apagá-la e reescrever: os campos ficam e vai no pedido', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValueOnce({ data: null, error: 'x', status: 500 }).mockResolvedValue(gravada);
+    montar();
+    await juntar(1);
+    await ler(1);
+    fireEvent.change(document.getElementById('rr-observacoes-opcional'), { target: { value: 'x' } }); await T(10);
+    await juntar(2);
+    await ler(2);
+    for (let i = 0; i < 2; i++) { fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' })); await T(30); }
+    fireEvent.change(document.getElementById('rr-observacoes-opcional'), { target: { value: '' } }); await T(20);
+    expect(document.getElementById('rr-distancia')).not.toBeNull();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '9' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(guardar());
+    await waitFor(() => expect(envios()).toHaveLength(1));
+    expect(campo(envios()[0], 'distance_km')).toBe(9);
   });
 });

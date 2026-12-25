@@ -50,6 +50,15 @@ describe('registo de corrida ao acaso: sementes fixas', () => {
 });
 
 describe('registo de corrida: sequências escritas à mão', () => {
+  /* Revisão de fbad03ca, a (bloqueava): abrir e fechar «Mais dados do relógio» à mão, e o D+ do plano que chega a seguir
+     ia no pedido sem se ver. */
+  it('ler, abrir e fechar «Mais dados do relógio», «Usar o plano» com D+, guardar: o D+ está à vista', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 10, dur: 3000 } }, { t: 'ler', ja: true }, { t: 'secao', id: 'v2-reg-more' }, { t: 'secao', id: 'v2-reg-more' },
+      { t: 'plano', q: 'A' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   /* Revisão de b3283fdb (bloqueava): o «Anular» sai quando a imagem entra, e não ao escolher o ficheiro. Um 3.º print
      a comprimir, «Seguir sem os prints» logo a seguir, o 3.º entra: o «Anular» já não está. */
   it('ler 2 prints, a gravação falha, um 3.º a comprimir, «Seguir sem os prints», o 3.º entra: o «Anular» sai', async () => {

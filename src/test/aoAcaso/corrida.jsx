@@ -69,6 +69,8 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   mocks.updates.length = 0; mocks.invoke.mockReset(); mocks.lento = false; if (mocks.lentos) mocks.lentos.length = 0;
   // Prints escolhidos com a compressão pendente (revisão de b3283fdb): entram em «entra», ou antes de uma op que não os espera.
   const espera = [];
+  // As secções que ele fechou à mão: o que lá está é escolha dele. Um alvo novo esquece-as (o D+ abre outra vez).
+  let fechadasAMao = new WeakSet();
   let pend = null; let modoFalha = false; const envios = [];
   mocks.invoke.mockImplementation((fn, o) => {
     if (fn === 'analyze-diploma') return Promise.resolve({ data: { reading: mocks.diploma }, error: null });
@@ -96,6 +98,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   let m = novo(); let sujo = false; let prints = 0; let anula = null; let desfaz = null;
   const larga = (keys) => { for (const f of keys) { if (m.c[f].o !== 'lido') continue; const a = m.alvos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null }; } };
   const troca = (n) => {
+    fechadasAMao = new WeakSet();
     const novos = { dist: '', dur: '', dplus: '', hora: '', tipo: '', ...n };
     for (const f of ['dist', 'dur', 'dplus', 'hora', 'tipo']) {
       const o = m.c[f].o; if (o !== 'alvo' && o !== 'vazio') continue;
@@ -299,6 +302,14 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       if (fotosNoEcra() !== m.fotos.length) return `Anular do print: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
       const c = compara('Anular do print'); if (c) return c;
     }
+    /* Abrir e fechar uma secção à mão (revisão de fbad03ca, c): um alvo que chega depois abre-a outra vez, e o que vai
+       no pedido tem de estar à vista. */
+    if (op.t === 'secao') {
+      const ds = op.id ? [document.querySelector(`[data-testid="${op.id}"]`)].filter(Boolean) : [...document.querySelectorAll('details.v2-runreg-more')]; if (!ds.length) continue;
+      const d = ds[(op.i || 0) % ds.length]; d.open = !d.open; fireEvent(d, new Event('toggle')); await T(5);
+      if (d.open) fechadasAMao.delete(d); else fechadasAMao.add(d);
+      continue;
+    }
     if (op.t === 'diploma') {
       if (!m.prova) continue;
       mocks.diploma = { chip_time_seconds: op.of, position: op.pos };
@@ -314,6 +325,11 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       const ecra = Object.fromEntries(visiveis().map((f) => [f, ver(f)]));
       // Nunca se envia o que não se vê (revisão de e3847db8): sem campos à vista, o «Guardar» não envia.
       if (!el('dist')) {
+        /* No passo do print, também com alvos do plano ou da prova (revisão de fbad03ca, c): o «Guardar» está inativo e
+           diz porquê, fora da prova sem prints e dos prints por ler. */
+        const inativo = screen.queryAllByRole('button', { name: /^Guardar (corrida|resultado)$/ }).find((b) => b.disabled || b.getAttribute('aria-disabled') === 'true');
+        const temAlvos = Object.keys(IDS).some((f) => m.c[f].o === 'alvo');
+        if (temAlvos && m.fotos.length && (m.lida || m.tentou) && !inativo) return `guarda: no passo do print, com alvos, o «Guardar» não está inativo`;
         const g0 = btn(/^Guardar (corrida|resultado)$/);
         if (g0 && !g0.disabled && !(m.fotos.length && !m.lida && !m.tentou)) {
           const n0 = envios.length; fireEvent.click(g0); await T(60);
@@ -327,8 +343,10 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       if (!g) { if (m.fotos.length && !m.lida && !m.tentou) return null; return `guarda: sem botão (${[...document.querySelectorAll('button')].map((b) => b.textContent).filter((x) => /Guardar|Tentar/.test(x))}) lida ${m.lida}`; }
       /* À vista quando ele carrega. Um lido na secção fechada que o conta («1 dado lido do relógio») conta como visto:
          o desenho fecha-a por omissão e o resumo diz-o (P2a). Um alvo ali não (revisão de e3847db8, 3). */
-      const contado = (f) => m.c[f].o === 'lido' && /lidos? do relógio/.test(el(f)?.closest('details')?.querySelector('summary')?.textContent || '');
-      const vistos = Object.fromEntries(Object.keys(IDS).map((f) => [f, aVista(f) || contado(f)]));
+      // «N preenchidos» também anuncia o valor (revisão de fbad03ca, c: a semente 700000, «livre», falhava sempre).
+      const contado = (f) => m.c[f].o === 'lido' && /lidos? do relógio|preenchidos?\b/.test(el(f)?.closest('details')?.querySelector('summary')?.textContent || '');
+      const aMao = (f) => { const d = el(f)?.closest('details:not([open])'); return !!d && fechadasAMao.has(d); };
+      const vistos = Object.fromEntries(Object.keys(IDS).map((f) => [f, aVista(f) || contado(f) || aMao(f)]));
       const n = envios.length; mocks.updates.length = 0; concluidos.length = 0; fireEvent.click(g); await T(60);
       const segue = btn(/Prosseguir sem estas métricas/); if (segue) { fireEvent.click(segue); await T(60); }
       const e = envios[n]; if (!e) return `guarda: não enviou (${[...document.querySelectorAll('[role=alert]')].map((x) => x.textContent.slice(0, 90))})`;
@@ -380,7 +398,7 @@ export function gera(R, cenario, n, { sem = [] } = {}) {
   const F = ['dist', 'dur', 'dplus', 'fc', 'hora', 'tipo', ...(cenario === 'hub' || cenario === 'provas' ? ['of', 'pos'] : [])];
   const pick = (a) => a[Math.floor(R() * a.length)];
   const cont = () => { const c = {}; for (const f of F) if (R() < 0.55) c[f] = LID[f](R); if (R() < 0.3) c.parc = LID.parc(R); return c; };
-  const pesos = [['escreve', 4], ['apaga', 1], ['mesmo', 1.5], ['junta', 4], ['tira', 3], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 0.8], ['anula', 1], ['desfaz', 1.5], ['lenta', 1.5], ['entra', 1.5],
+  const pesos = [['escreve', 4], ['apaga', 1], ['mesmo', 1.5], ['junta', 4], ['tira', 3], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 0.8], ['anula', 1], ['desfaz', 1.5], ['lenta', 1.5], ['entra', 1.5], ['secao', 1.5],
     ...(cenario === 'planos' ? [['plano', 3]] : cenario === 'provas' ? [['prova', 3]] : cenario === 'livre' ? [['plano', 1.5], ['prova', 1.5], ['treino', 1]] : cenario === 'inicio' ? [['prova', 1]] : []),
     ...(cenario === 'hub' ? [['diploma', 1.5]] : [])].filter(([t]) => !sem.includes(t));
   const tot = pesos.reduce((a, b) => a + b[1], 0); const out = [];
@@ -394,6 +412,7 @@ export function gera(R, cenario, n, { sem = [] } = {}) {
     else if (t === 'junta') out.push({ t, c: cont() });
     else if (t === 'lenta') out.push({ t: 'junta', c: cont(), lento: true });
     else if (t === 'entra') out.push({ t });
+    else if (t === 'secao') out.push({ t, i: Math.floor(R() * 4) });
     else if (t === 'tira') out.push({ t, i: Math.floor(R() * 4) });
     else if (t === 'ler') { const o = { t, ja: R() < 0.7 }; if (R() < 0.35) o.menos = F.filter(() => R() < 0.4); if (!sem.includes('vazia') && R() < 0.06) o.vazia = true; if (!sem.includes('erro') && R() < 0.06) o.erro = true; out.push(o); }
     else if (t === 'plano') out.push({ t, q: pick(['A', 'B', 'livre', null]) });

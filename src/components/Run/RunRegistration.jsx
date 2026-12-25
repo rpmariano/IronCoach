@@ -694,6 +694,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // O passo 5 no v2: null = segue os dados (aberto se houver); depois, o que o atleta escolheu.
   const [step5OpenV2, setStep5OpenV2] = useState(null);
   const [moreOpenV2, setMoreOpenV2] = useState(null);
+  /* Depois de o formulário inteiro abrir, fica aberto até fechar o registo (revisão de fbad03ca, b): apagar o único
+     valor para o reescrever voltava ao passo do print, e o que se escrevia a seguir perdia-se. */
+  const [cheioV2, setCheioV2] = useState(false);
   // O tipo e a data que o atleta escolheu à mão não se trocam pelo que a leitura trouxer.
   const dateTouchedRef = useRef(false);
   /* "Do plano": o treino de corrida que a Carol marcou para o dia, escolhido
@@ -3404,7 +3407,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     : ['lido', 'escrito'].includes(origemDe(origens, k, v))))
     || ['lido', 'escrito'].includes(origemDe(origens, 'runStartTime', runStartTime)) || tipoContaV2
     || !!String(runNotes || '').trim() || runEffortRpe > 0 || !nomeDeOmissao(runName) || !!shoeId;
-  const v2Stage = !v2 || !showToggle || manualOpenV2 || (!readOut && temValoresV2) ? 'full' : (readOut ? 'confirm' : 'shot');
+  const v2StageAgora = !v2 || !showToggle || manualOpenV2 || (!readOut && temValoresV2) ? 'full' : (readOut ? 'confirm' : 'shot');
+  const v2Stage = cheioV2 ? 'full' : v2StageAgora;
+  useEffect(() => { if (v2 && showToggle && v2StageAgora === 'full') setCheioV2(true); }, [v2, showToggle, v2StageAgora]);
+  /* Um alvo novo no D+ (o plano ou a prova) abre outra vez «Mais dados do relógio» (revisão de fbad03ca, a; bloqueava):
+     aberta e fechada à mão, o D+ que chegava a seguir ia no pedido sem se ver. Se ele a fechar depois, é escolha dele. */
+  const alvoDplus = origemDe(origens, 'elevationGain', elevationGain) === 'alvo' ? String(elevationGain ?? '') : null;
+  useEffect(() => { if (alvoDplus) setMoreOpenV2(null); }, [alvoDplus]);
   /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
      da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
      menos que já esteja num campo. */
