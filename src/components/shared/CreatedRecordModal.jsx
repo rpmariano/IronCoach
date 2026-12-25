@@ -14,6 +14,7 @@ import { Check, CheckCircle2, Trash2 } from 'lucide-react';
 import { useDesignV2 } from '../../utils/designV2';
 import CarolLineV2 from './CarolLineV2';
 import { savedAnalysisText, withoutAnalysis } from '../../utils/savedAnalysis';
+import { abrirMaisDados } from '../../utils/runMoreData';
 
 import RunCard from '../Run/RunCard';
 import GymSessionCard from '../Gym/GymSessionCard';
@@ -240,6 +241,10 @@ export default function CreatedRecordModal() {
         {type === 'meal' && !v2 && <SaveAsMealButton meal={record} />}
         {v2 ? (
           <div className="pt-1">
+            {/* A corrida com métricas em falta (revisão do 52a8f006, 4): «Juntar mais dados» aqui, discreto, em vez do visto. */}
+            {type === 'run' && newlyCreatedRecord.more && (
+              <button type="button" className="v2-link" data-testid="created-record-more" onClick={() => { const more = newlyCreatedRecord.more; clearNewlyCreatedRecord(); abrirMaisDados(record, more.missing); }}>Juntar mais dados</button>
+            )}
             {type === 'meal' && <SaveAsMealButton meal={record} quiet />}
             <button type="button" onClick={() => setShowDeleteConfirm(true)} className="v2-link v2-crm-delete">Eliminar</button>
           </div>

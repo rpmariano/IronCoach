@@ -867,11 +867,13 @@ describe('O registo à mão · a análise ao guardar', () => {
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
   };
 
-  it('com análise: depois de «Continuar», a folha leva a análise e «Corrida registada» ao Calendário', async () => {
+  /* Revisão do 52a8f006, 4: a corrida à mão passava sempre pelo visto com «Continuar · Juntar mais dados» antes da
+     folha. Com a análise, a folha abre logo, com «Juntar mais dados» lá dentro. */
+  it('com análise: sem o visto, a folha leva a análise, «Corrida registada» e «Juntar mais dados», ao Calendário', async () => {
     guardar(gravada({ coach_notes: 'No ritmo certo.' }));
-    fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
-    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' } });
+    expect(screen.queryByTestId('record-confirmation')).toBeNull();
+    expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' }, more: { missing: expect.any(Array) } });
   });
 
   it('sem análise: a folha não leva análise', async () => {
@@ -879,5 +881,32 @@ describe('O registo à mão · a análise ao guardar', () => {
     fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
     expect(useAppStore.getState().newlyCreatedRecord?.analysis).toBeUndefined();
+  });
+
+  it('«Juntar mais dados» da folha: a corrida abre em edição com a folha das métricas em falta; «Prosseguir» fecha sem gravar', async () => {
+    const run = gravada({ id: 'run-mais' });
+    const onClose = vi.fn();
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-mais', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={onClose} runIdToEdit="run-mais" />);
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/ });
+    expect(useAppStore.getState().runMoreData).toBeNull();
+    mocks.invoke.mockClear();
+    fireEvent.click(prosseguir);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it('o caminho contrário: uma edição sem o pedido abre sem a folha das métricas em falta', async () => {
+    useAppStore.setState({ runs: [gravada({ id: 'run-mais' })], runMoreData: { runId: 'outra', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-mais" />);
+    await screen.findByTestId('v2-reg-step5');
+    expect(screen.queryByRole('button', { name: /Prosseguir sem estas métricas/ })).toBeNull();
+    useAppStore.setState({ runMoreData: null });
+  });
+
+  it('o caminho contrário: sem análise, o visto continua com «Juntar mais dados»', async () => {
+    guardar(gravada({ coach_notes: null }));
+    const visto = await screen.findByTestId('record-confirmation');
+    expect(within(visto).getByRole('button', { name: 'Juntar mais dados' })).toBeInTheDocument();
   });
 });

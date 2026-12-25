@@ -5,6 +5,7 @@ import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStan
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
 import { opensSavedAnalysis, reanalisou } from '../../utils/savedAnalysis';
+import { tirarPedidoMaisDados } from '../../utils/runMoreData';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -903,16 +904,19 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (first) firstMomentShownRef.current = true;
     const offerMore = missing.length > 0 && !offeredMoreRef.current && !hadPendingNav && createdRecord?.id && runKind === 'treino';
     if (offerMore) offeredMoreRef.current = true;
-    const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
     /* A análise ao guardar: com a análise da Carol, a folha dela é a confirmação (o RegistrationShell salta o
        visto) e abre no destino. A caminho de outro separador, não (regra 7); numa edição, só se passou pela Carol. */
     const analysis = !hadPendingNav && isDesignV2() && opensSavedAnalysis('run', createdRecord, { editing: !!runIdToEdit, reanalyzed: /reanalisad/.test(label) });
+    /* Com a análise, «Juntar mais dados» vai na folha dela, discreto, e o visto não aparece (revisão do 52a8f006, 4:
+       a corrida, por print ou à mão, passava sempre pelo visto com «Continuar · Juntar mais dados» antes da folha). */
+    const maisNaFolha = offerMore && analysis;
+    const action = offerMore && !analysis ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
     setConfirmation({ label, first, analysis, action, done: () => {
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord && (!runIdToEdit || analysis)) {
-          useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord, ...(analysis ? { analysis: true, label } : {}) });
+          useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord, ...(analysis ? { analysis: true, label } : {}), ...(maisNaFolha ? { more: { missing } } : {}) });
         }
         useAppStore.getState().setPendingCalendarDate(runDate);
         useAppStore.getState().setActiveTab('calendario');
@@ -923,6 +927,17 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Estado do Bottom Sheet de métricas em falta
   const [showMissingMetricsSheet, setShowMissingMetricsSheet] = useState(false);
   const [missingKeysList, setMissingKeysList] = useState([]);
+  /* «Juntar mais dados» da folha da análise (revisão do 52a8f006, 4): a corrida abre-se aqui, em edição, com a folha das
+     métricas em falta. «Prosseguir sem estas métricas» fecha, sem gravar outra vez. */
+  const maisDadosRef = useRef(null);
+  useEffect(() => {
+    const pedido = tirarPedidoMaisDados(runIdToEdit);
+    if (!pedido) return;
+    maisDadosRef.current = pedido;
+    setMissingKeysList(pedido.missing || []);
+    setShowMissingMetricsSheet(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /* A app de onde vieram os prints (details.source_app, gravado pela
      extração — ver supabase/functions/_shared/sourceApps.ts). Serve duas
      coisas: dizer ao painel de métricas em falta QUE ecrã traz o que falta, e
@@ -2567,6 +2582,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const handleProceedAnyway = async () => {
     if (savingRef.current) return;
     setShowMissingMetricsSheet(false);
+    // Vindo da folha da análise, a corrida já está gravada: sem nada mexido, fecha.
+    if (maisDadosRef.current && !isFormDirty) { exit.close({ saved: true }); return; }
     setUserBypassedMissingSheet(true);
     // Vindo do formulário (o aviso também aparece aí), o que o atleta
     // escreveu grava-se — em cima da corrida já criada, se a houver.

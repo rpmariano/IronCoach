@@ -177,3 +177,25 @@ describe('a folha da análise: o arrasto, o «Fechar» fixo, as margens', () => 
     expect(caixa).not.toHaveClass('px-1');
   });
 });
+
+/* Revisão do 52a8f006, 4: a corrida com métricas em falta leva «Juntar mais dados» na folha, discreto; o toque reabre
+   a corrida no registo, em edição, com a folha das métricas em falta. */
+describe('a folha da análise: «Juntar mais dados» da corrida', () => {
+  afterEach(() => useAppStore.setState({ runMoreData: null, editingRunId: null, openCreationMode: null, runRegistrationReturn: null }));
+
+  it('na corrida com métricas em falta: o toque fecha a folha e pede a corrida em edição, com o que falta', () => {
+    abrir('run', { more: { missing: ['avg_heart_rate_bpm'] } });
+    const folha = screen.getByRole('dialog', { name: REGISTO.run.label });
+    const mais = within(folha.querySelector('.data-form')).getByRole('button', { name: 'Juntar mais dados' });
+    expect(mais).toHaveClass('v2-link');
+    fireEvent.click(mais);
+    const st = useAppStore.getState();
+    expect(st.newlyCreatedRecord).toBeNull();
+    expect(st).toMatchObject({ editingRunId: 'r1', openCreationMode: 'run', runMoreData: { runId: 'r1', missing: ['avg_heart_rate_bpm'] } });
+  });
+
+  it('o caminho contrário: sem métricas em falta, não há «Juntar mais dados»', () => {
+    abrir('run');
+    expect(screen.queryByRole('button', { name: 'Juntar mais dados' })).toBeNull();
+  });
+});
