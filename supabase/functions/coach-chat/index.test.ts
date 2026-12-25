@@ -6311,8 +6311,8 @@ Deno.test("plano partido: a continuação propõe a parte 2 dentro da semana del
   const turn = buildPlanContinuationTurn(c);
   assertStringIncludes(turn, "parte 2 de 2");
   assertStringIncludes(turn, "só os treinos de 2026-11-02 a 2026-11-08");
-  assertStringIncludes(turn, "o plano todo fica em vigor");
-  assertEquals(turn.includes("plan_until"), false);
+  assertStringIncludes(turn, "as semanas propostas ficam todas em vigor");
+  assertStringIncludes(turn, "sem plan_until");
   // Fora da semana da continuação, recusa.
   const fora = await runProposeTrainingPlan(makePlanSbWithRaces([]).sb, "user-1", {
     period_start: "2026-10-26", period_end: "2026-11-08", summary: "x", items: dayItems("2026-10-30", 5),
@@ -6323,14 +6323,8 @@ Deno.test("plano partido: a continuação propõe a parte 2 dentro da semana del
   assertEquals(nextPlanContinuation(args, c), null);
 });
 
-Deno.test("plano partido: 17 dias são três partes, a última mais curta; continuações inválidas não contam", () => {
-  const p1 = { period_start: "2026-10-26", period_end: "2026-11-01", items: dayItems("2026-10-26", 7), plan_until: "2026-11-11" };
-  const c2 = nextPlanContinuation(p1, null)!;
-  assertEquals(c2, { from: "2026-11-02", to: "2026-11-08", part: 2, of: 3, until: "2026-11-11" });
-  assertStringIncludes(buildPlanContinuationTurn(c2), "plan_until=2026-11-11");
-  const c3 = nextPlanContinuation({ items: dayItems("2026-11-02", 7) }, c2)!;
-  assertEquals(c3, { from: "2026-11-09", to: "2026-11-11", part: 3, of: 3, until: "2026-11-11" });
-  assertEquals(nextPlanContinuation({ items: dayItems("2026-11-09", 3) }, c3), null);
+// Os dias pedidos e as cadeias antigas: planChain.test.ts.
+Deno.test("plano partido: continuações inválidas não contam", () => {
   for (const bad of [null, "x", { from: "2026-11-02", to: "2026-11-12", part: 2, of: 2, until: "2026-11-12" }, { from: "2026-11-02", to: "2026-11-08", part: 1, of: 2, until: "2026-11-08" }, { from: "x", to: "2026-11-08", part: 2, of: 2, until: "2026-11-08" }]) {
     assertEquals(parsePlanContinuation(bad), null, JSON.stringify(bad));
   }
@@ -6347,6 +6341,7 @@ Deno.test("handler: plano partido — o pedido de continuação, o guião, a jan
   const sys = sysCarol();
   assertStringIncludes(sys, "PLANOS COM MAIS DE 7 DIAS");
   assertStringIncludes(sys, "Faço-te isto em partes, 7 dias de cada vez");
+  assertStringIncludes(sys, "NO MÁXIMO DUAS SEMANAS À FRENTE");
   assertStringIncludes(JSON.stringify(buildTools(allowedToolsFor("E"))), '"plan_until"');
 });
 
@@ -6495,7 +6490,7 @@ Deno.test("cadeia de partes: o guião da continuação diz que as partes anterio
   const turn = buildPlanContinuationTurn({ from: "2026-11-09", to: "2026-11-11", part: 3, of: 3, until: "2026-11-11" });
   assertStringIncludes(turn, "As partes anteriores (de 2026-10-26 a 2026-11-08) estão ACEITES PROVISORIAMENTE");
   assertStringIncludes(turn, "não as trates como recusadas nem por decidir, não as repitas");
-  assertStringIncludes(turn, "ao aceitar esta, o plano todo fica em vigor");
+  assertStringIncludes(turn, "ao aceitar esta, as semanas propostas ficam todas em vigor");
 });
 
 Deno.test("plan_continuation fica na linha da mensagem (a sondagem lê-a); sem a coluna, grava-se sem ela", async () => {

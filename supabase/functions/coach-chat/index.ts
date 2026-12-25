@@ -88,7 +88,7 @@ import {
 // Só a chave no header (x-goog-api-key); o coach-chat continua no alias.
 import { GEMINI_BUSY_FALLBACK_MODEL, GEMINI_FALLBACK_MODEL, GEMINI_MODEL as SHARED_GEMINI_MODEL, geminiHeaders, geminiWithFallback, thinkingConfig, withBusyFallback } from "../_shared/geminiModel.ts";
 import {
-  isPlanRequest, PLAN_RESUME_LATER, PLAN_RESUME_LATER_REPLY, PLAN_RESUME_SEND, type PlanGap, planGapFacts, type PlanResumeCandidate, planResumeFacts,
+  capPlanContinuation, isPlanRequest, MAX_PLAN_PARTS, PLAN_PART_DAYS, type PlanContinuationData, PLAN_RESUME_LATER, PLAN_RESUME_LATER_REPLY, PLAN_RESUME_SEND, type PlanGap, planGapFacts, type PlanResumeCandidate, planResumeFacts,
 } from "../_shared/formulas/planResume.ts";
 import { planGapKey } from "../_shared/formulas/planGap.ts";
 import { currentPlanGap, currentPlanResume } from "../_shared/planResumeData.ts";
@@ -935,8 +935,8 @@ const PROPOSE_PLAN_TOOL = {
       plan_until: {
         type: "STRING",
         description:
-          "Só quando o atleta pediu mais de 7 dias: o último dia que ele pediu (YYYY-MM-DD). Os items desta " +
-          "chamada cobrem no máximo 7 dias; a app pede-te a parte seguinte depois de ele aceitar esta.",
+          "Só quando o atleta pediu mais de 7 dias: o último dia que ele pediu (YYYY-MM-DD), no máximo o 14.º dia a contar " +
+          "do period_start (duas semanas). Os items desta chamada cobrem no máximo 7 dias; a app pede-te a parte seguinte depois de ele aceitar esta.",
       },
       replace_active_plan: {
         type: "BOOLEAN",
@@ -1854,7 +1854,8 @@ export function buildPlanGapTurn(g: PlanGap): string {
     `e a prova (${g.raceName}) é a ${g.raceDate}. O atleta pediu-te agora a semana seguinte. ` +
     `Propõe JÁ, com propose_training_plan, só os treinos de ${g.from} a ${g.to}, com period_start=${g.from}, period_end=${g.to} e ` +
     `race_id=${g.raceId} — uma semana só, sem plan_until; ${weekDaysText(g.from, g.to)}. Segue o perfil de carga que ele escolheu para a prova, o estado de dor ` +
-    `ou lesão e as regras de carga (estão no contexto). No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
+    `ou lesão, as regras de carga e o que ele fez do que lhe prescreveste nos últimos 14 dias (estão no contexto): adapta a semana ` +
+    `a isso. No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
     `semana de … a …») e que a seguinte vem quando esta estiver a acabar. Não cumprimentes nem repitas o que já disseste.`;
 }
 
@@ -4262,24 +4263,28 @@ const MAX_PLAN_ITEMS = 14;
    avisa e propõe a primeira semana com plan_until (o último dia pedido); a
    resposta do turno traz plan_continuation com a semana seguinte, e o cliente
    pede-a (sem texto do atleta) DEPOIS de ele aceitar a parte — a regra de uma
-   só proposta pendente fica como está. */
-export const MAX_PLAN_SPAN_DAYS = 7;
+   só proposta pendente fica como está. No máximo duas semanas (planResume.ts,
+   MAX_PLAN_PARTS), venha o plan_until de onde vier. */
+export const MAX_PLAN_SPAN_DAYS = PLAN_PART_DAYS;
+const MAX_PLAN_CHAIN_DAYS = MAX_PLAN_PARTS * MAX_PLAN_SPAN_DAYS;
 /** O que falta de um plano partido: a próxima parte (from..to), o número dela
  *  e de quantas, e o último dia que o atleta pediu (until). */
-export type PlanContinuation = { from: string; to: string; part: number; of: number; until: string };
-// Um plano partido não vai além disto (13 semanas), venha o until de onde vier.
-const MAX_PLAN_UNTIL_DAYS = 92;
+export type PlanContinuation = PlanContinuationData;
 
-/** A continuação que o cliente devolve, validada; null se não serve. */
+/** A continuação que o cliente devolve, validada; null se não serve. É sempre a
+ *  última parte. Uma app antiga ainda pede a parte 3 em diante de uma cadeia que
+ *  ia até à prova: essa semana faz-se e acaba a cadeia. Recusá-la deixava-a a
+ *  pedir a mesma parte sem fim, e ele sem poder aceitar as que já tinha. */
 export function parsePlanContinuation(raw: unknown): PlanContinuation | null {
   if (!raw || typeof raw !== "object") return null;
   // deno-lint-ignore no-explicit-any
   const r = raw as any;
   const part = Number(r.part), of = Number(r.of);
   if (![r.from, r.to, r.until].every((d) => typeof d === "string" && ISO_DATE_RE.test(d))) return null;
-  if (!Number.isInteger(part) || !Number.isInteger(of) || part < 2 || part > of || of > 13) return null;
+  if (!Number.isInteger(part) || !Number.isInteger(of) || part < 2 || part > of) return null;
   if (r.from > r.to || r.to > r.until || daysBetweenISO(r.from, r.to) + 1 > MAX_PLAN_SPAN_DAYS) return null;
-  return { from: r.from, to: r.to, part, of, until: r.until };
+  const c = { from: r.from, to: r.to, part, of, until: r.until };
+  return capPlanContinuation(c) ?? { ...c, of: part, until: c.to };
 }
 
 /** Os dias dos treinos da proposta, por ordem. O dia de uma prova não é um treino. */
@@ -4303,27 +4308,25 @@ const trainingDates = (args: any): string[] =>
 export function planPart(args: any, current: PlanContinuation | null): { period_start: string; period_end: string; next: PlanContinuation | null } | null {
   const iso = (v: unknown) => (typeof v === "string" && ISO_DATE_RE.test(v) ? v : null);
   let start = current?.from ?? iso(args?.period_start), end = current?.to ?? iso(args?.period_end);
-  const asked = current?.until ?? iso(args?.plan_until);
-  if (!start || !end || !asked) return null;
-  if (!current) {
-    // A semana conta do period_start; se os treinos não cabem nela, do primeiro treino.
-    const dates = trainingDates(args);
-    if (dates.length && dates[dates.length - 1] > addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1)) start = dates[0];
-    const weekEnd = addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1);
-    if (end > weekEnd) end = weekEnd;
-  }
-  const maxDay = addDaysISO(start, MAX_PLAN_UNTIL_DAYS - 1);
-  const until = asked < maxDay ? asked : maxDay;
-  if (until <= end) return current ? { period_start: start, period_end: end, next: null } : null;
+  if (!start || !end) return null;
+  // Uma continuação é sempre a última parte.
+  if (current) return { period_start: start, period_end: end, next: null };
+  const until = iso(args?.plan_until);
+  if (!until) return null;
+  // A semana conta do period_start; se os treinos não cabem nela, do primeiro treino.
+  const dates = trainingDates(args);
+  if (dates.length && dates[dates.length - 1] > addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1)) start = dates[0];
+  const thisWeekEnd = addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1);
+  if (end > thisWeekEnd) end = thisWeekEnd;
+  if (until <= end) return null;
   // No dia a seguir ao fim desta: é por esse dia que as partes se ligam.
   const from = addDaysISO(end, 1);
   const weekEnd = addDaysISO(from, MAX_PLAN_SPAN_DAYS - 1);
-  const part = (current?.part ?? 1) + 1;
-  const of = current?.of ?? 1 + Math.ceil((daysBetweenISO(from, until) + 1) / MAX_PLAN_SPAN_DAYS);
-  return { period_start: start, period_end: end, next: { from, to: weekEnd < until ? weekEnd : until, part, of: Math.max(of, part), until } };
+  const to = until < weekEnd ? until : weekEnd;
+  return { period_start: start, period_end: end, next: { from, to, part: 2, of: 2, until: to } };
 }
 
-/** Depois de uma parte proposta: a seguinte, ou null se o plano ficou completo. */
+/** Depois da primeira parte proposta: a segunda, ou null se o plano ficou completo. */
 // deno-lint-ignore no-explicit-any
 export function nextPlanContinuation(args: any, current: PlanContinuation | null): PlanContinuation | null {
   return planPart(args, current)?.next ?? null;
@@ -4340,9 +4343,9 @@ export function weekDaysText(from: string, to: string): string {
   return `os dias da semana: ${days.join(", ")}; as notes e o texto dizem estes`;
 }
 
-/** O turno da continuação: o que a Carol recebe no lugar da mensagem dele. */
+/** O turno da continuação, que é sempre a última parte: o que a Carol recebe no
+ *  lugar da mensagem dele. */
 export function buildPlanContinuationTurn(c: PlanContinuation, resume: { applied: boolean } | null = null): string {
-  const last = c.part >= c.of;
   // As partes anteriores têm 7 dias cada: começaram 7 × (parte − 1) dias antes desta.
   const chainStart = addDaysISO(c.from, -MAX_PLAN_SPAN_DAYS * (c.part - 1));
   const prev = `As partes anteriores (de ${chainStart} a ${addDaysISO(c.from, -1)})`;
@@ -4361,10 +4364,10 @@ export function buildPlanContinuationTurn(c: PlanContinuation, resume: { applied
   return before +
     `Propõe JÁ, com propose_training_plan, só os treinos de ${c.from} a ${c.to}, com period_start=${c.from} e period_end=${c.to} — ` +
     `${weekDaysText(c.from, c.to)} — ` +
-    `o mesmo objetivo e a mesma prova (race_id) da parte anterior, sem repetir os dias dela${last ? "" : `, e com plan_until=${c.until}`}. ` +
-    `No texto, uma frase curta de ligação que diga os dias desta parte (ex.: «Aqui tens a semana de … a …») — nunca o período até à prova` +
-    (last ? " e diz-lhe que, ao aceitar esta, o plano todo fica em vigor." : ", e diz-lhe que a seguinte vem depois de aceitar esta.") +
-    ` Não cumprimentes nem repitas o que já disseste.`;
+    `o mesmo objetivo e a mesma prova (race_id) da parte anterior, sem repetir os dias dela e sem plan_until. ` +
+    `No texto, uma frase curta de ligação que diga os dias desta parte (ex.: «Aqui tens a semana de … a …») — nunca o período até à prova — ` +
+    `e diz-lhe que, ao aceitar esta, as semanas propostas ficam todas em vigor. Se a prova é depois de ${c.to}, diz-lhe também que ` +
+    `as semanas até lá combinam depois («as semanas até à meia combinamos depois»). Não cumprimentes nem repitas o que já disseste.`;
 }
 
 // Executa a function call propose_training_plan: grava o plano com estado
@@ -4628,11 +4631,13 @@ export async function runProposeTrainingPlan(
       const first = itemDates[0], last = itemDates[itemDates.length - 1];
       const span = daysBetweenISO(first, last) + 1;
       if (span > MAX_PLAN_SPAN_DAYS) {
+        const maxDay = addDaysISO(first, MAX_PLAN_CHAIN_DAYS - 1);
         return `Erro: no máximo ${MAX_PLAN_SPAN_DAYS} dias de treinos por proposta — estes vão de ${first} a ${last} (${span} dias). ` +
-          `Parte o plano em semanas: propõe agora só os treinos de ${first} a ${addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1)}, com plan_until=${last}, ` +
+          `Parte o plano em semanas: propõe agora só os treinos de ${first} a ${addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1)}, com plan_until=${last < maxDay ? last : maxDay}, ` +
           `e avisa o atleta no texto deste turno de que o plano vem em partes (ex.: «Faço-te isto em partes, 7 dias de cada vez: primeiro a semana de …, ` +
           `logo a seguir a de …»). A parte seguinte faz-se depois de ele aceitar esta. ` +
-          `Nesta, ${weekDaysText(first, addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1))}.`;
+          `Nesta, ${weekDaysText(first, addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1))}.` +
+          (span > MAX_PLAN_CHAIN_DAYS ? ` No máximo duas semanas à frente: diz-lhe que as outras combinam depois.` : "");
       }
       if (partWindow && (first < partWindow.from || last > partWindow.to)) {
         return `Erro: esta é a continuação do plano — só os treinos de ${partWindow.from} a ${partWindow.to} (estes vão de ${first} a ${last}).`;
@@ -7412,9 +7417,13 @@ function planDoctrineDetail(): string {
       `PLANOS COM MAIS DE 7 DIAS: cada propose_training_plan leva no máximo 7 dias de treinos (do primeiro ao último ` +
       `planned_date; o período pode ir até à prova). Se o atleta pedir mais (ex.: 14 dias), AVISA-O PRIMEIRO no texto ` +
       `deste turno — «Faço-te isto em partes, 7 dias de cada vez: primeiro a semana de 26/10 a 1/11, logo a seguir a de 2 a 8/11.» — e ` +
-      `propõe só a primeira semana, com plan_until = o último dia que ele pediu. Numa parte, period_start/period_end são os ` +
+      `propõe só a primeira semana, com plan_until = o último dia que ele pediu, no máximo o 14.º dia. Numa parte, period_start/period_end são os ` +
       `da semana dela (com o mesmo race_id, se o plano é para uma prova). A parte seguinte pede-ta a app depois ` +
-      `de ele aceitar esta: não a proponhas antes.\n\n` +
+      `de ele aceitar esta: não a proponhas antes.\n` +
+      `NO MÁXIMO DUAS SEMANAS À FRENTE: se ele pedir mais do que 14 dias, ou um plano «até à prova», propõe só as duas primeiras ` +
+      `semanas, uma de cada vez como acima, e diz-lhe que as seguintes combinam depois («as semanas até à meia combinamos ` +
+      `depois»), porque até lá o plano vai ter de se adaptar ao que ele fizer. A prova continua a ser o objetivo: o mesmo ` +
+      `race_id, e a carga e a fase que ela pede.\n\n` +
       `O QUE O PLANO COBRE: no texto e no summary, fala dos dias que os items cobrem — «os próximos 14 dias», «esta semana» —, ` +
       `nunca do período inteiro: um plano que vai até à prova mas só tem treinos nas primeiras semanas NÃO é «um plano de 35 dias ` +
       `até à meia». Se há semanas sem treinos até à prova, diz-lhe que essas combinam depois («as semanas até à meia combinamos ` +

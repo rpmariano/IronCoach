@@ -69,7 +69,7 @@ describe('repro pssmartins 25/10', () => {
 
   const ITENS = Array.from({ length: 7 }, (_, n) => ({ id: 'i' + n, plan_id: 'p1', kind: 'corrida', planned_date: '2026-10-2' + (6 + n) }));
 
-  it('sem cadeia em memória (sondagem desistiu / página recarregada): abrir a folha pelo botão vai buscar o plan_continuation à base → «Parte 1 de 5»', async () => {
+  it('sem cadeia em memória (sondagem desistiu / página recarregada): abrir a folha pelo botão vai buscar o plan_continuation à base → «Parte 1 de 2», também numa cadeia guardada até à prova', async () => {
     supabase.from.mockImplementation((table) => {
       if (table !== 'coach_messages') return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
       // select().eq(user).eq(role).not(plan_continuation).order().limit()
@@ -79,7 +79,7 @@ describe('repro pssmartins 25/10', () => {
     useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [] });
     render(<ToastProvider><Coach /></ToastProvider>);
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
-    expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de 5');
+    expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de 2');
     expect(screen.getByRole('button', { name: 'Aceitar e ver próximos 7 dias' })).toBeInTheDocument();
     expect(useAppStore.getState().respondToPlan).not.toHaveBeenCalled();
   });

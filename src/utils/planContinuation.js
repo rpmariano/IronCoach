@@ -2,9 +2,12 @@
    quando o turno de uma parte chega por sondagem (mais de 45 s) a resposta não
    traz plan_continuation, mas o cliente sabe o que pediu — e a seguinte deriva-se
    dele com a mesma regra do servidor: a semana a seguir a `to`, de 7 dias, sem
-   passar o `until` (o dia da prova); acaba quando `until` <= `to`. */
+   passar o `until`; acaba quando `until` <= `to`, ou no teto de duas partes
+   (capPlanContinuation): as de uma cadeia antiga, que ia até à prova, não se pedem. */
 
-export const PLAN_PART_DAYS = 7;
+import { capPlanContinuation, MAX_PLAN_PARTS, PLAN_PART_DAYS } from '@formulas/planResume.ts';
+
+export { PLAN_PART_DAYS };
 
 const addDaysISO = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -22,7 +25,7 @@ export function nextPlanContinuation(current) {
   const from = addDaysISO(current.to, 1);
   const lastDay = addDaysISO(from, PLAN_PART_DAYS - 1);
   const to = lastDay < current.until ? lastDay : current.until;
-  return { from, to, part: part + 1, of: Math.max(of, part + 1), until: current.until };
+  return capPlanContinuation({ from, to, part: part + 1, of: Math.max(of, part + 1), until: current.until });
 }
 
 const validCont = (c) => !!c && typeof c.from === 'string' && typeof c.to === 'string'
@@ -32,12 +35,12 @@ export const dayAfter = (iso) => addDaysISO(String(iso).slice(0, 10), 1);
 
 /** A continuação que uma mensagem do modelo prometeu para a semana a seguir a
  *  este plano (o `from` dela é o dia a seguir ao period_end), ou null. A mais
- *  recente ganha. */
+ *  recente ganha. Fora do teto de duas partes, null: esta parte é a última. */
 export function findPromisedContinuation(modelMessages, plan) {
   if (!plan?.period_end) return null;
   const from = dayAfter(plan.period_end);
   const m = [...(modelMessages || [])].reverse().find((x) => validCont(x?.plan_continuation) && x.plan_continuation.from === from);
-  return m ? m.plan_continuation : null;
+  return m ? capPlanContinuation({ ...m.plan_continuation, part: Number(m.plan_continuation.part) }) : null;
 }
 
 /** Falta uma semana na cadeia a que esta proposta pertence? Aceitá-la gravava um plano com um buraco: a
@@ -98,9 +101,9 @@ const hasTraining = (planId, items) => (items || []).some((i) => i?.plan_id === 
  * normais. Uma só pendente conta se uma mensagem prometer a semana a seguir
  * (parte 1 de N, continuação por pedir).
  *
- * O total vem do `of` das continuações ligadas; se a última promessa ainda não
- * está pendente, o total conta com ela e devolve-se a continuação (desarmada,
- * atada à última parte).
+ * O total são as partes que há, mais a prometida que ainda se possa pedir: a
+ * continuação devolve-se com ela (desarmada, atada à última parte). Uma cadeia
+ * antiga («parte 5 de 9») acaba na última parte que há, com todas as anteriores.
  *
  * @returns {null | { of: number, parts: {planId: string, part: number}[],
  *   latestPlanId: string, continuation: null | object }}
@@ -117,8 +120,7 @@ export function rebuildPlanChain(plans, modelMessages = [], planItems = []) {
   }
   let best = null;
   const consider = (run) => {
-    const promised = starts.has(dayAfter(run.at(-1).period_end));
-    if (run.length < 2 && !promised) return;
+    if (run.length < 2 && !findPromisedContinuation(modelMessages, run.at(-1))) return;
     if (!best || String(run.at(-1).period_start) > String(best.at(-1).period_start)) best = [...run];
   };
   for (const list of groups.values()) {
@@ -135,23 +137,12 @@ export function rebuildPlanChain(plans, modelMessages = [], planItems = []) {
   if (!best) return null;
   const n = best.length;
   const latest = best.at(-1);
-  const promise = findPromisedContinuation(modelMessages, latest);
-  // O total só conta as continuações ligadas a ESTA cadeia (o from de cada uma é
-  // o início de uma das partes ou o da semana prometida): as de planos antigos no
-  // histórico não inflam o «parte 2 de 8».
-  const deste = new Set([...best.map((p) => String(p.period_start).slice(0, 10)), dayAfter(latest.period_end)]);
-  let of = Math.max(n, ...conts.filter((c) => deste.has(c.from)).map((c) => Number(c.of)));
-  if (promise) of = Math.max(of, n + 1, Number(promise.of));
+  const promise = n < MAX_PLAN_PARTS ? findPromisedContinuation(modelMessages, latest) : null;
+  const of = promise ? n + 1 : n;
   return {
     of,
     parts: best.map((p, i) => ({ planId: p.id, part: i + 1 })),
     latestPlanId: latest.id,
-    continuation: promise
-      ? {
-        from: promise.from, to: promise.to, part: Number(promise.part), of,
-        ...(typeof promise.until === 'string' ? { until: promise.until } : null),
-        planId: latest.id, armed: false,
-      }
-      : null,
+    continuation: promise ? { ...promise, of, planId: latest.id, armed: false } : null,
   };
 }

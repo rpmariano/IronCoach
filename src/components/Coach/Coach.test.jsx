@@ -2695,16 +2695,15 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       expect(respondToPlan.mock.calls.map(([id, ok]) => [id, ok]).sort()).toEqual([['p1', false], ['p2', false]]);
     });
 
-    it('a última mensagem ainda promete a parte 3: «Parte 2 de 3», o botão pede os dias seguintes e a parte 3 sai sem aplicar nada', async () => {
+    it('a última mensagem ainda promete a parte 3 (cadeia antiga): não se pede; a 2 é a última e aplica as duas', async () => {
       useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2de3, 'm1'), modelo(C3, 'm2')] });
       script(() => reply('a3', 'Terceira semana.'));
       renderCoach();
       await abrir();
-      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 3');
-      await clicar('Aceitar e ver próximos 7 dias');
-      await waitFor(() => expect(continuations()).toHaveLength(1));
-      expect(continuations()[0]).toMatchObject({ message: '', plan_continuation: C3 });
-      expect(respondToPlan).not.toHaveBeenCalled();
+      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
+      await clicar('Aceitar plano');
+      await waitFor(() => expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]));
+      expect(continuations()).toEqual([]);
     });
 
     it('R2: uma só pendente cuja mensagem promete a semana seguinte: «Parte 1 de N» e o botão pede a seguinte', async () => {
@@ -2712,7 +2711,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       script(() => reply('a2', 'Segunda semana.'));
       renderCoach();
       await abrir(1);
-      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de 3');
+      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de 2');
       await clicar('Aceitar e ver próximos 7 dias');
       await waitFor(() => expect(continuations()).toHaveLength(1));
       expect(continuations()[0].plan_continuation).toMatchObject({ from: '2026-11-02', part: 2 });
@@ -2737,7 +2736,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       script(() => reply('ok', 'Boa.'));
       renderCoach();
       await abrir(2);
-      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 3');
+      expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2');
       expect(screen.getByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]));

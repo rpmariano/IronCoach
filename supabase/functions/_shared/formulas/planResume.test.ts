@@ -40,25 +40,23 @@ Deno.test("plano a meio: a parte 2 prometida e nunca pedida é retomada (uma vez
   assertEquals([c.trigger, c.key], ["plan_resume", `plan_resume:${MSG_ID}`]);
   // A parte 1 (26/10–1/11) está no calendário: a variante (a) do texto dela.
   assertEquals(c.resume, {
-    from: "2026-11-02", to: "2026-11-08", part: 2, of: 5, until: "2026-11-29", message_id: MSG_ID,
+    // Guardada como parte 2 de 5 até à prova: retoma-se só essa semana (MAX_PLAN_PARTS).
+    from: "2026-11-02", to: "2026-11-08", part: 2, of: 2, until: "2026-11-08", message_id: MSG_ID,
     prevFrom: "2026-10-26", prevTo: "2026-11-01", applied: true, raceName: null,
   });
   assertEquals(messageIdOfPlanResumeKey(c.key), MSG_ID);
   assertEquals(planResumeKey(MSG_ID), c.key);
   assertEquals(planResumeFacts({ ...c.resume, raceName: "Meia de Lisboa" }),
-    "semana anterior: 26/10 a 1/11; a semana anterior está no calendário: sim; semana que falta: 2 a 8/11 (parte 2 de 5); o plano vai até 29/11; prova: Meia de Lisboa");
+    "semana anterior: 26/10 a 1/11; a semana anterior está no calendário: sim; semana que falta: 2 a 8/11 (parte 2 de 2); o plano vai até 8/11; prova: Meia de Lisboa");
   assertEquals([weekText("2026-10-26", "2026-11-01"), weekText("2026-11-02", "2026-11-08")], ["26/10 a 1/11", "2 a 8/11"]);
   // Uma mensagem dele que não pede plano não a cala.
   assertEquals(!!detectPlanResume(base({ userMessagesAfter: [{ content: "Como correu a minha semana?", created_at: "2026-10-26T09:00:00Z" }] }), NOW, TODAY), true);
 });
 
-Deno.test("plano a meio: a notificação diz se falta uma semana ou várias; as frases dela passam na voz", () => {
+Deno.test("plano a meio: a notificação diz a semana que falta; as frases dela passam na voz", () => {
   const c = detectPlanResume(base(), NOW, TODAY)!;
-  assertEquals(planResumePushMessage(c).body, "O teu plano ficou a meio. Faltam a semana de 2 a 8/11 e as seguintes, e eu preparo-tas quando abrires a conversa.");
-  const last = { ...c, resume: { ...c.resume, part: 5, of: 5 } };
-  assertEquals(planResumePushMessage(last).body, "O teu plano ficou a meio. Falta a semana de 2 a 8/11, e eu preparo-ta quando abrires a conversa.");
+  assertEquals(planResumePushMessage(c).body, "O teu plano ficou a meio. Falta a semana de 2 a 8/11, e eu preparo-ta quando abrires a conversa.");
   assertCarolVoice(planResumePushMessage(c).body);
-  assertCarolVoice(planResumePushMessage(last).body);
   assertCarolVoice(PLAN_RESUME_LATER_REPLY);
 });
 
@@ -73,6 +71,11 @@ Deno.test("plano a meio: não se retoma com proposta pendente, treinos aceites n
   assertEquals(detectPlanResume(base({ userMessagesAfter: [{ content: "Faz-me um plano novo para a semana", created_at: "2026-10-26T09:00:00Z" }] }), NOW, TODAY), null);
   assertEquals(detectPlanResume(base({ lastContinuation: null }), NOW, TODAY), null);
   assertEquals(detectPlanResume(base({ lastContinuation: { ...MSG, plan_continuation: { from: "x" } } }), NOW, TODAY), null);
+});
+
+Deno.test("plano a meio: a parte 3 em diante de uma cadeia antiga não se retoma (duas semanas à frente, no máximo)", () => {
+  const parte3 = { ...MSG, plan_continuation: { from: "2026-11-09", to: "2026-11-15", part: 3, of: 5, until: "2026-11-29" } };
+  assertEquals(detectPlanResume(base({ lastContinuation: parte3 }), Date.parse("2026-11-03T10:00:00Z"), "2026-11-03"), null);
 });
 
 Deno.test("plano a meio: a cadeia recusada, ou um plano criado depois da mensagem, não se retoma (B1)", () => {

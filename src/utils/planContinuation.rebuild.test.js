@@ -38,17 +38,25 @@ describe('rebuildPlanChain — recarregar com partes pendentes', () => {
     expect(rebuildPlanChain([{ ...p1, race_id: null }, refeicoes], [msg(C2)], [{ plan_id: 'p1', kind: 'refeicao' }, { plan_id: 'p2', kind: 'refeicao' }])).toBeNull();
   });
 
-  it('a última mensagem ainda promete a parte 3 (2 pendentes): total 3 e a continuação por pedir, atada à parte 2', () => {
+  it('a última mensagem ainda promete a parte 3 (2 pendentes): não se pede, e a 2 é a última', () => {
     const r = rebuildPlanChain([p1, p2], [msg(C2de3), msg(C3)], treino('p1', 'p2'));
-    expect(r).toMatchObject({ of: 3, latestPlanId: 'p2' });
-    expect(r.continuation).toMatchObject({ from: '2026-11-09', to: '2026-11-15', part: 3, of: 3, until: '2026-11-15', planId: 'p2', armed: false });
+    expect(r).toMatchObject({ of: 2, latestPlanId: 'p2', continuation: null });
+  });
+
+  it('duas pendentes: nem outra «parte 2» prometida para a semana a seguir faz uma terceira', () => {
+    const outra = { from: '2026-11-09', to: '2026-11-15', part: 2, of: 2, until: '2026-11-15' };
+    expect(rebuildPlanChain([p1, p2], [msg(C2), msg(outra)], treino('p1', 'p2'))).toMatchObject({ of: 2, continuation: null });
+  });
+
+  it('uma só pendente a seguir a partes já aceites, com a parte 3 prometida: proposta normal', () => {
+    expect(rebuildPlanChain([{ ...p1, status: 'aceite' }, p2], [msg(C2de3), msg(C3)], treino('p1', 'p2'))).toBeNull();
   });
 
   it('uma só pendente cuja mensagem promete a semana seguinte: «Parte 1 de N» com a continuação desarmada', () => {
     const r = rebuildPlanChain([p1], [msg({ ...C2, of: 3, until: '2026-11-15' })], treino('p1'));
-    expect(r).toMatchObject({ of: 3, latestPlanId: 'p1' });
+    expect(r).toMatchObject({ of: 2, latestPlanId: 'p1' });
     expect(r.parts).toEqual([{ planId: 'p1', part: 1 }]);
-    expect(r.continuation).toMatchObject({ part: 2, of: 3, planId: 'p1', armed: false });
+    expect(r.continuation).toMatchObject({ part: 2, of: 2, planId: 'p1', armed: false });
   });
 
   it('uma só pendente sem promessa: proposta normal', () => {
@@ -70,7 +78,7 @@ describe('rebuildPlanChain — recarregar com partes pendentes', () => {
     const r = rebuildPlanChain([p1, p2], [...antigas, msg(C2)], treino('p1', 'p2'));
     expect(r.of).toBe(2);
     // Uma só pendente com promessa, também.
-    expect(rebuildPlanChain([p1], [...antigas, msg({ ...C2, of: 3 })], treino('p1')).of).toBe(3);
+    expect(rebuildPlanChain([p1], [...antigas, msg({ ...C2, of: 3 })], treino('p1')).of).toBe(2);
   });
 
   it('provas diferentes ou só as pendentes: não são uma cadeia', () => {
@@ -90,7 +98,7 @@ describe('rebuildPlanChain — recarregar com partes pendentes', () => {
 describe('findPromisedContinuation', () => {
   const C = { from: '2026-11-02', to: '2026-11-08', part: 2, of: 3 };
   it('a continuação cujo from é o dia a seguir ao fim do plano', () => {
-    expect(findPromisedContinuation([{ role: 'model', plan_continuation: C }], { period_end: '2026-11-01' })).toEqual(C);
+    expect(findPromisedContinuation([{ role: 'model', plan_continuation: C }], { period_end: '2026-11-01' })).toEqual({ ...C, of: 2, until: '2026-11-08' });
     expect(findPromisedContinuation([{ role: 'model', plan_continuation: C }], { period_end: '2026-11-08' })).toBeNull();
     expect(findPromisedContinuation([], { period_end: '2026-11-01' })).toBeNull();
     expect(findPromisedContinuation([{ plan_continuation: C }], null)).toBeNull();

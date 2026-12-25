@@ -105,6 +105,22 @@ Deno.test("planGap: o item da prova, os cancelados e os descansos não contam co
   assertEquals([none.lastTraining, none.planEnd, none.from], [null, null, "2026-12-08"]);
 });
 
+Deno.test("planGap: depois das duas semanas de uma cadeia (planResume.ts, MAX_PLAN_PARTS), dispara no dia do último treino", () => {
+  // Duas partes aceites, de 26/10 a 8/11: o último treino é no sábado, 7/11, e domingo é descanso.
+  const dias = Array.from({ length: 14 }, (_, n) => new Date(Date.parse("2026-10-26") + n * 86400000).toISOString().slice(0, 10));
+  const semanas = (raceDate: string): PlanGapInput => ({
+    races: [{ ...CASCAIS, date: raceDate }],
+    acceptedPlans: [{ race_id: RACE, period_end: "2026-11-08", items: dias.map((d, n) => item(d, n === 13 ? "descanso" : "corrida")) }],
+    pendingTrainingPlans: 0,
+  });
+  for (const d of ["2026-10-26", "2026-11-01", "2026-11-06"]) assertEquals(detectPlanGap(semanas("2026-12-24"), d), null, d);
+  const g = detectPlanGap(semanas("2026-12-24"), "2026-11-07")!;
+  assertEquals([g.lastTraining, g.planEnd, g.from, g.to], ["2026-11-07", "2026-11-08", "2026-11-09", "2026-11-15"]);
+  // A prova tem de estar a 8 dias ou mais do último treino: a 15/11 sim, a 14/11 já não se oferece nada.
+  assertEquals(detectPlanGap(semanas("2026-11-15"), "2026-11-07")?.to, "2026-11-14");
+  assertEquals(detectPlanGap(semanas("2026-11-14"), "2026-11-07"), null);
+});
+
 Deno.test("planGap: a semana acaba na véspera da prova", () => {
   const input = { ...RUI, races: [{ ...CASCAIS, date: "2026-12-18" }], acceptedPlans: [{ ...RUI.acceptedPlans[0], period_end: "2026-12-18" }] };
   const g = detectPlanGap(input, "2026-12-07")!;

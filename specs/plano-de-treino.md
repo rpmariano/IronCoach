@@ -175,6 +175,32 @@ aceitou o plano todo e a primeira semana não ficou). Três regras:
 depois dela, a proposta não leva o item da prova, porque ao aceitar apaga-se do
 bloco tudo até ao último item.
 
+**No máximo duas semanas de treinos à frente, uma de cada vez** (pedido do Rui,
+2026-12-25: «o objetivo é a meia, mas no máximo deve de apresentar duas semanas
+de treino, uma de cada vez»). A regra está em `_shared/formulas/planResume.ts`
+(`MAX_PLAN_PARTS`, `capPlanContinuation`), que o coach-chat, a retoma e a app
+(`src/utils/planContinuation.js`) usam:
+
+- Um pedido de mais de 7 dias parte-se em duas partes de 7, no máximo. Com 15 ou
+  60 dias pedidos, ou «até à prova», os treinos param no 14.º dia. A prova
+  continua a ser o objetivo (`race_id`, fase, carga).
+- Cada parte grava só o período da semana dela, e a segunda começa no dia a
+  seguir ao `period_end` da primeira. Aceitar a segunda aplica as duas.
+- Uma cadeia antiga, que ia até à prova, acaba na parte à vista: a app não pede
+  a terceira em diante, nem a Carol a retoma, e aceitar aplica todas as que há.
+  A uma app antiga, que ainda pede a seguinte, o servidor dá essa semana como a
+  última. Se essa resposta chegar por sondagem (mais de 45 s), a app antiga
+  pede outra, e a cadeia só acaba depois de recarregar.
+- As semanas seguintes vêm da falha de plano (`planGap.ts`): no dia do último
+  treino aceite a Carol oferece a semana a seguir ao fim do plano, uma de cada
+  vez, adaptada ao que ele fez (o cruzamento de 14 dias, a carga, a dor).
+
+⚠️ **Por decidir:** a falha de plano não oferece nada com a prova a menos de 8
+dias. Com a prova entre o 15.º e o 21.º dia da cadeia, os dias entre o fim da
+segunda semana e a prova podem ficar sem plano e sem oferta.
+
+Casos: `_shared/formulas/planChain.golden.json`.
+
 ### 5.2. Concluir um treino
 
 É este passo que resolve o problema mais difícil — saber se o treino acordado
