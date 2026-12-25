@@ -70,7 +70,7 @@ const severityRank = (insight) => SEVERITY_RANK[noticeSeverity(insight.severity)
 
 /* No máximo um aviso aberto (20.ª crítica, área 5, P3 14: três avisos empilhados davam 9 ações antes de «As
    tuas áreas»). Os outros ficam recolhidos: só o título, num botão que abre esse e recolhe o que estava aberto. */
-function InsightV2({ insight, actions, collapsed = false, onExpand, onFocusIn, onFocusOut }) {
+function InsightV2({ insight, actions, collapsed = false, onExpand, sectionRef }) {
   const severity = noticeSeverity(insight.severity);
   const { Icon } = noticeTone(severity);
   const titleId = useId();
@@ -90,8 +90,7 @@ function InsightV2({ insight, actions, collapsed = false, onExpand, onFocusIn, o
       aria-labelledby={titleId}
       className="v2-geral-panel v2-geral-insight"
       data-testid={`banner-insight-${insight.id}`}
-      onFocus={() => onFocusIn?.()}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onFocusOut?.(); }}
+      ref={sectionRef}
     >
       <h3 className="v2-geral-insight-t">
         <span aria-hidden="true" style={{ color: V2_ICON_COLOR[severity] || 'var(--coach)' }}><Icon size={15} /></span>
@@ -178,29 +177,47 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   // `maxItems` (2026-10-04): o Geral pedia 3 e o banner ignorava-o (cortava
   // sempre a 2). Por omissão continua a ser 2.
   const limit = Number.isFinite(Number(maxItems)) && Number(maxItems) > 0 ? Math.floor(Number(maxItems)) : 2;
-  const topInsights = useMemo(() => (insights || []).slice(0, limit), [insights, limit]);
+  /* O foco dentro do aviso aberto (Geral, curtos, 1; revisão de 7b979e11, b): vê-se no momento, em cada render, e não
+     se guarda (guardado, ficava preso quando o aviso saía e voltava). */
+  const secoesRef = useRef(new Map());
+  const abertoAntesRef = useRef(null);
+  const vistosAntesRef = useRef([]);
+  const idAntes = abertoAntesRef.current;
+  const secaoAntes = idAntes ? secoesRef.current.get(idAntes) : null;
+  const focado = secaoAntes && typeof document !== 'undefined' && secaoAntes.contains(document.activeElement)
+    && (insights || []).some((i) => i.id === idAntes) ? idAntes : null;
+  /* O aberto com o foco fica na lista (revisão de 7b979e11, c): com três avisos e o foco no último, o grave que chegava
+     empurrava-o para fora e o foco perdia-se. Sai outro, o menos grave. */
+  const topInsights = useMemo(() => {
+    const lista = insights || [];
+    const base = lista.slice(0, limit);
+    if (!focado || base.some((i) => i.id === focado)) return base;
+    const outros = lista.filter((i) => i.id !== focado).slice(0, limit - 1);
+    return lista.filter((i) => i.id === focado || outros.includes(i));
+  }, [insights, limit, focado]);
   const shownKey = topInsights.map((i) => i.id).join('|');
   // O aviso aberto (v2): o escolhido, enquanto está à vista; senão o primeiro.
   // Um aviso mais grave que chega depois da escolha abre-se e recolhe o escolhido (bloco C, revisão, 7); se ele
   // escolheu com o mais grave já à vista, fica a escolha dele.
-  const [escolha, setEscolha] = useState(null);
+  const [escolhaGuardada, setEscolha] = useState(null);
+  /* Com o foco dentro do aviso aberto, os que chegam entram recolhidos, por cima, e não o recolhem (Geral, curtos, 1):
+     contam como vistos, com ele escolhido. Só quando chega um novo: tocar noutro aviso abre-o sempre, esteja o foco
+     onde estiver (revisão de 7b979e11, a; o Safari não dá o foco aos botões ao tocar). */
+  const idsAgora = topInsights.map((i) => i.id);
+  const chegouNovo = idsAgora.some((id) => !vistosAntesRef.current.includes(id));
+  const comFoco = focado && chegouNovo ? { id: focado, visiveis: idsAgora } : null;
+  const escolha = comFoco || escolhaGuardada;
   const escolhido = escolha ? topInsights.find((i) => i.id === escolha.id) : null;
   const maisGraveNovo = escolhido
     ? topInsights.find((i) => !escolha.visiveis.includes(i.id) && severityRank(i) > severityRank(escolhido))
     : null;
-  /* Com o foco dentro do aviso aberto, um mais grave que chega entra recolhido, por cima, e não recolhe o aberto
-     (Geral, curtos, 1): o aviso fechava-se com ele a ler ou a meio de um botão. Sem o foco lá dentro, como antes. */
-  const [foco, setFoco] = useState(null);
-  const focoAberto = foco && topInsights.some((i) => i.id === foco) ? foco : null;
-  const aberto = focoAberto
-    ?? (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
-  // Os que chegaram com o foco lá dentro contam como já vistos: ao sair o foco, o aberto fica.
+  const aberto = (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
+  // O que ficou à vista e aberto, para o próximo render; a escolha com o foco fica, para depois de o foco sair.
   useEffect(() => {
-    if (!focoAberto) return;
-    const ids = topInsights.map((i) => i.id);
-    setEscolha((e) => (e && e.id === focoAberto && ids.every((id) => e.visiveis.includes(id)) ? e : { id: focoAberto, visiveis: ids }));
-    // `shownKey` resume os ids; `topInsights` muda de referência a cada render.
-  }, [focoAberto, shownKey]);
+    abertoAntesRef.current = aberto;
+    vistosAntesRef.current = idsAgora;
+    if (comFoco) setEscolha(comFoco);
+  });
 
   useEffect(() => {
     publishShown(topInsights.length ? { ids: topInsights.map((i) => i.id), page } : NO_SHOWN);
@@ -223,8 +240,7 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
             actions={actions}
             collapsed={insight.id !== aberto}
             onExpand={() => setEscolha({ id: insight.id, visiveis: topInsights.map((i) => i.id) })}
-            onFocusIn={() => { if (insight.id === aberto) setFoco(insight.id); }}
-            onFocusOut={() => setFoco((f) => (f === insight.id ? null : f))}
+            sectionRef={(el) => { if (el) secoesRef.current.set(insight.id, el); else secoesRef.current.delete(insight.id); }}
           />
         ))}
         {/* O que cada resposta faz, à vista (10.ª crítica). */}

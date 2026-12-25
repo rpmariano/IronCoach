@@ -224,4 +224,50 @@ describe('SmartInsightsBanner (v2): um aviso grave que chega com o foco no abert
     expect(aberto('acwr_danger')).toBe(true);
     expect(aberto('sono_leve')).toBe(false);
   });
+
+  /* Revisão de 7b979e11, a: tocar num aviso recolhido abre-o sempre, esteja o foco onde estiver (um clique que não move
+     o foco, como no Safari, não o abria). */
+  it('com o foco no aberto, tocar no recolhido (sem mover o foco) abre-o', () => {
+    detectCoachInsights.mockImplementation(() => [GRAVE, LEVE]);
+    render(<SmartInsightsBanner data={{ n: 2 }} profile={{}} />);
+    const botao = within(screen.getByTestId('banner-insight-acwr_danger')).getAllByRole('button')[0];
+    act(() => botao.focus());
+    fireEvent.click(screen.getByTestId('banner-insight-open-sono_leve'));
+    expect(aberto('sono_leve')).toBe(true);
+    expect(aberto('acwr_danger')).toBe(false);
+  });
+
+  /* Revisão de 7b979e11, b: o foco vê-se quando o grave chega. Guardado, ficava preso se o aviso saísse e voltasse. */
+  it('o leve com o foco sai e volta com o grave, sem o foco lá: o grave abre-se', () => {
+    const view = render(<SmartInsightsBanner data={{ n: 1 }} profile={{}} />);
+    act(() => within(screen.getByTestId('banner-insight-sono_leve')).getAllByRole('button')[0].focus());
+    detectCoachInsights.mockImplementation(() => []);
+    view.rerender(<SmartInsightsBanner data={{ n: 0 }} profile={{}} />);
+    chega(view);
+    expect(aberto('acwr_danger')).toBe(true);
+    expect(aberto('sono_leve')).toBe(false);
+  });
+
+  /* Revisão de 7b979e11, c: com três avisos e o foco no último, o grave empurrava-o para fora da lista. */
+  it('três avisos, o foco no último aberto: o grave entra, o aberto fica na lista e com o foco; sai outro leve', () => {
+    const L = (n) => ({ id: `leve_${n}`, severity: 'info', title: `Leve ${n}`, message: 'x', module: 'geral' });
+    detectCoachInsights.mockImplementation(() => [L(1), L(2), L(3)]);
+    const view = render(<SmartInsightsBanner data={{ n: 3 }} profile={{}} maxItems={3} />);
+    fireEvent.click(screen.getByTestId('banner-insight-open-leve_3'));
+    const foco = document.activeElement;
+    expect(screen.getByTestId('banner-insight-leve_3').contains(foco)).toBe(true);
+    detectCoachInsights.mockImplementation(() => [GRAVE, L(1), L(2), L(3)]);
+    view.rerender(<SmartInsightsBanner data={{ n: 4 }} profile={{}} maxItems={3} />);
+    expect(ordem()).toEqual(['acwr_danger', 'leve_1', 'leve_3']);
+    expect(aberto('leve_3')).toBe(true);
+    expect(document.activeElement).toBe(foco);
+  });
+  it('o contrário: sem o foco no último, o grave entra e o último sai, como antes', () => {
+    const L = (n) => ({ id: `leve_${n}`, severity: 'info', title: `Leve ${n}`, message: 'x', module: 'geral' });
+    detectCoachInsights.mockImplementation(() => [L(1), L(2), L(3)]);
+    const view = render(<SmartInsightsBanner data={{ n: 3 }} profile={{}} maxItems={3} />);
+    detectCoachInsights.mockImplementation(() => [GRAVE, L(1), L(2), L(3)]);
+    view.rerender(<SmartInsightsBanner data={{ n: 4 }} profile={{}} maxItems={3} />);
+    expect(ordem()).toEqual(['acwr_danger', 'leve_1', 'leve_2']);
+  });
 });
