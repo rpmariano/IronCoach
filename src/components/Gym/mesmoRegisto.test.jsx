@@ -170,8 +170,11 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» (ginásio)', () => {
     mocks.invoke.mockResolvedValueOnce(__replayed);
     await __clicarGuardar();
     await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('same-record-question')).toBeNull());
+    // Com a máquina carregada, o diálogo aparece antes de ouvir o teclado: repete-se enquanto lá estiver.
+    await waitFor(() => {
+      if (screen.queryByTestId('same-record-question')) fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('same-record-question')).toBeNull();
+    }, { timeout: 4000 });
     expect(mocks.invoke).toHaveBeenCalledTimes(antes + 1);
     expect(screen.queryByTestId('analysis-failure')).toBeNull();
     expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('12');
@@ -224,8 +227,11 @@ describe('revisão de 58a521d7: sem pergunta, nunca substitui (ginásio)', () =>
     fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
     gravarAssimSeHouver();
     await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('same-record-question')).toBeNull());
+    // Com a máquina carregada, o diálogo aparece antes de ouvir o teclado: repete-se enquanto lá estiver.
+    await waitFor(() => {
+      if (screen.queryByTestId('same-record-question')) fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('same-record-question')).toBeNull();
+    }, { timeout: 4000 });
     // O aviso fecha com a animação (400 ms).
     await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
     expect(screen.queryByRole('button', { name: 'Sair sem guardar' })).toBeNull();

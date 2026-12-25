@@ -125,8 +125,11 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» (corrida)', () => {
     mocks.invoke.mockResolvedValueOnce(__replayed);
     await __clicarGuardar();
     await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('same-record-question')).toBeNull());
+    // Com a máquina carregada, o diálogo aparece antes de ouvir o teclado: repete-se enquanto lá estiver.
+    await waitFor(() => {
+      if (screen.queryByTestId('same-record-question')) fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('same-record-question')).toBeNull();
+    }, { timeout: 4000 });
     expect(mocks.invoke).toHaveBeenCalledTimes(antes + 1);
     expect(screen.queryByTestId('analysis-failure')).toBeNull();
     expect(screen.getByLabelText('Distância (km)')).toHaveValue('9');

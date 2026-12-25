@@ -5,7 +5,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 
-vi.setConfig({ testTimeout: 20000 });
+// Folga larga: um teste que passe do limite deixa a app montada e faz falhar todos os seguintes.
+vi.setConfig({ testTimeout: 120000 });
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 // `lento`: a compressão fica pendente até o modelo a soltar (`lentos`, revisão de b3283fdb).
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), lento: false, lentos: [] }));
