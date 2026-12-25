@@ -4595,6 +4595,23 @@ function secondWeekError(second: any, starts: boolean, items: any[], todayISO: s
     `Os treinos atuais dessa semana:\n${current.map(planItemLine).join("\n")}`;
 }
 
+/** Lê duas vezes, se a primeira falhar. Só para o que decide que propostas se
+ *  recusam: sem o saber, não se recusa nem se grava nada. */
+// deno-lint-ignore no-explicit-any
+async function readTwice(read: () => any): Promise<{ data: any[]; error: string | null }> {
+  let error = "";
+  for (let n = 0; n < 2; n++) {
+    try {
+      const r = await read();
+      if (!r.error) return { data: r.data || [], error: null };
+      error = r.error.message;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+  return { data: [], error };
+}
+
 /** Uma proposta com accepted_at e ainda 'proposto' foi aceite a meio (answerPlan,
  *  src/store/index.js): o plano antigo já perdeu treinos, e os novos ainda estão
  *  nela. Recusá-la deixava o atleta sem uns e sem os outros. */
@@ -4679,13 +4696,13 @@ export async function runProposeTrainingPlan(
   // As propostas por decidir. Uma aceite a meio trava tudo, antes das outras
   // regras: não se propõe por cima dela (halfAcceptedError). Sem as ler não se
   // sabe se há uma, e não se propõe.
-  const { data: pendingPlans, error: pendingErr } = await sb
+  const { data: pendingPlans, error: pendingErr } = await readTwice(() => sb
     .from("coach_plans")
     .select("id, race_id, period_start, period_end, accepted_at, created_at, " +
       "coach_plan_items(kind, planned_date, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription)")
     .eq("user_id", userId)
-    .eq("status", "proposto");
-  if (pendingErr) return `Erro ao ler as propostas por decidir: ${pendingErr.message}`;
+    .eq("status", "proposto"));
+  if (pendingErr) return `Erro ao ler as propostas por decidir: ${pendingErr}. Nada foi gravado.`;
   // deno-lint-ignore no-explicit-any
   const halfAccepted = (pendingPlans || []).find((p: any) => p.accepted_at);
   if (halfAccepted) return halfAcceptedError(halfAccepted);
@@ -4762,28 +4779,25 @@ export async function runProposeTrainingPlan(
      Carol a deu como parte (2.ª revisão do lote, R4): a plan_continuation dela
      começa no dia a seguir ao fim dessa parte. A primeira conhece-se também pelo
      início (o da parte 2, menos 7 dias), porque há partes 1 gravadas com o período
-     até à prova. Uma falha a ler (ou a coluna por criar) não isenta nada. */
+     até à prova. Sem conseguir ler não se sabe quais são, e recusá-las perdia a
+     semana que ele já aceitou: não se recusa nem se grava nada. */
   // deno-lint-ignore no-explicit-any
   let chainParts: any[] = pair && swap ? [pair.first] : [];
-  if (partWindow && !swap) {
+  if (partWindow && !swap && (pendingPlans || []).some(isTrainingPlanRow)) {
     const froms = new Set<string>(), secondFroms = new Set<string>();
-    try {
-      const { data: msgs, error: msgErr } = await sb.from("coach_messages")
-        .select("plan_continuation")
-        .eq("user_id", userId)
-        .not("plan_continuation", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      if (msgErr) console.warn("coach_messages.plan_continuation não lida:", msgErr.message);
-      // deno-lint-ignore no-explicit-any
-      for (const m of (msgs ?? []) as any[]) {
-        const c = m?.plan_continuation;
-        if (typeof c?.from !== "string" || !ISO_DATE_RE.test(c.from)) continue;
-        froms.add(c.from);
-        if (Number(c.part) === 2) secondFroms.add(c.from);
-      }
-    } catch (e) {
-      console.warn("coach_messages.plan_continuation não lida:", e instanceof Error ? e.message : e);
+    const { data: msgs, error: msgErr } = await readTwice(() => sb.from("coach_messages")
+      .select("plan_continuation")
+      .eq("user_id", userId)
+      .not("plan_continuation", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(30));
+    if (msgErr) return `Erro ao ler as partes deste plano: ${msgErr}. Nada foi gravado, e a parte que ele já aceitou continua à espera. ` +
+      `Diz-lhe que esta não saiu, e que toque outra vez em aceitar na anterior: é assim que se pede a seguinte.`;
+    for (const m of msgs) {
+      const c = m?.plan_continuation;
+      if (typeof c?.from !== "string" || !ISO_DATE_RE.test(c.from)) continue;
+      froms.add(c.from);
+      if (Number(c.part) === 2) secondFroms.add(c.from);
     }
     const isDay = (d: unknown): d is string => typeof d === "string" && ISO_DATE_RE.test(d);
     // deno-lint-ignore no-explicit-any

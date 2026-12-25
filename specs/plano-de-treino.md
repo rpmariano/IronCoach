@@ -175,6 +175,8 @@ aceitou o plano todo e a primeira semana não ficou). Quatro regras:
   estica: só com alguns dias dessa semana, a ferramenta devolve um erro com os
   treinos atuais, sem recusar nem gravar nada, e a Carol propõe a semana inteira
   (`secondWeekError`).
+- Sem conseguir ler, à segunda, o que decide que propostas se recusam, não se
+  recusa nem se grava nada.
 - Grava-se exatamente o que a folha mostrou. `answerPlan(planId, accept,
   { partes })` confere na base, antes da primeira escrita, que as pendentes são
   `partes` e que não há outra prometida por pedir; se não bater certo, aceitar

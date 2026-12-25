@@ -117,6 +117,39 @@ Deno.test("um plano para outra prova na segunda semana não é troca: recusa as 
   }
 });
 
+/** A base com as primeiras `vezes` leituras de uma tabela a falhar. */
+// deno-lint-ignore no-explicit-any
+const comFalhas = (sb: any, tabela: string, vezes: number) => {
+  let n = 0;
+  return new Proxy(sb, {
+    get: (alvo, k) => k !== "from" ? Reflect.get(alvo, k) : (t: string) => {
+      const q = alvo.from(t);
+      if (t !== tabela || n >= vezes) return q;
+      n += 1;
+      // deno-lint-ignore no-explicit-any
+      const falha: any = new Proxy({}, { get: (_o, m) => m === "then" ? (ok: (r: unknown) => void) => ok({ data: null, error: { message: "rede" } }) : () => falha });
+      return falha;
+    },
+  });
+};
+
+Deno.test("uma leitura que decide o que se recusa: falha uma vez e segue; falha duas e não recusa nem grava nada", async () => {
+  const CONT = { from: "2099-01-01", to: "2099-01-07", part: 2, of: 2, until: "2099-01-07" };
+  for (const tabela of ["coach_messages", "coach_plans"]) for (const vezes of [1, 2]) {
+    const sb = mundo({ p2: { status: "recusado" } });
+    sb.tables.coach_messages.push({ id: "m1", user_id: U, role: "model", created_at: "2098-12-24T10:00:00Z", plan_continuation: CONT });
+    const antes = structuredClone(sb.tables);
+    const r = await runProposeTrainingPlan(comFalhas(sb, tabela, vezes), U, pedido(S2, { period_end: "2099-01-07" }), null, CONT);
+    if (vezes === 1) {
+      assertStringIncludes(r, "Plano criado");
+      assertEquals(estado(sb), { p1: "proposto", p2: "recusado", nova: "proposto" });
+    } else {
+      assertStringIncludes(r, "Nada foi gravado");
+      assertEquals(sb.tables, antes);
+    }
+  }
+});
+
 Deno.test("a começar no dia da segunda sem um dos dias dela: diz qual falta, e não recusa nada", async () => {
   const sb = mundo();
   for (const dias of [["2099-01-03", "2099-01-05", "2099-01-07"], ["2099-01-03", "2099-01-09"]]) {
