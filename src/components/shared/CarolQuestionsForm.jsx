@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { CAROL_TALK_CLASS, CAROL_TALK_STYLE, CAROL_SECONDARY_CLASS, CAROL_SECONDARY_STYLE } from './CarolActions';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { FieldInput } from './registration/Field';
 import '../../styles/v2-partilhadas.css';
+
+/* O tempo de o teclado abrir antes de levar o «Responder» à vista. */
+export const KEYBOARD_MS = 350;
 
 /* As perguntas da Carol — só a apresentação, para servir qualquer registo (bug #106: as leituras
    do treino, da corrida e do corporal vão trazer perguntas no MESMO formato das da refeição).
@@ -48,7 +51,7 @@ export function learnedLine({ topic, value, status }) {
 
 /** Uma pergunta: as opções em pílulas, «Outro…» com texto livre (até 60) e o que ela assumiu.
  *  Controlado: `picked` (a opção, ou OUTRO) e `other` (o texto) vêm de quem a usa. */
-export function QuestionCard({ q, picked, other, onPick, onOther, impact = '' }) {
+export function QuestionCard({ q, picked, other, onPick, onOther, impact = '', onFieldFocus }) {
   // Numa quantidade (fase B dos #58/#66), com gramas a resposta aplica-se logo; sem gramas a
   // Carol volta a estimar a porção. As perguntas de contexto (leituras dos prints, #106) não.
   const placeholder = q.kind === 'quantidade' ? 'ex.: 20 g, ou «duas fatias grossas»' : undefined;
@@ -82,6 +85,7 @@ export function QuestionCard({ q, picked, other, onPick, onOther, impact = '' })
           autoFocus
           placeholder={placeholder}
           onChange={(e) => onOther(e.target.value)}
+          onFocus={onFieldFocus}
           className="v2-sh-q-other mt-2.5"
         />
       )}
@@ -113,6 +117,12 @@ export default function CarolQuestionsForm({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [learned, setLearned] = useState(null);
+  /* Com o campo focado, o «Responder» vem à vista (revisão da análise ao guardar, 5): a 320 px com o teclado aberto saía
+     da vista, e o que ficava logo por baixo do campo era o «Fechar». Espera pelo teclado antes de rolar. */
+  const submitRef = useRef(null);
+  const responderAVista = () => {
+    setTimeout(() => submitRef.current?.scrollIntoView?.({ block: 'nearest' }), KEYBOARD_MS);
+  };
 
   if (learned) {
     return (
@@ -163,6 +173,7 @@ export default function CarolQuestionsForm({
           onPick={(opt) => setPicked((p) => ({ ...p, [q.id]: opt }))}
           onOther={(text) => setOther((o) => ({ ...o, [q.id]: text }))}
           impact={impactText ? impactText(q) : ''}
+          onFieldFocus={responderAVista}
         />
       ))}
 
@@ -174,6 +185,7 @@ export default function CarolQuestionsForm({
           quando quem mostra as perguntas sabe fechá-las (onLater). */}
       <button
         type="button"
+        ref={submitRef}
         data-testid={`${testid}-submit`}
         onClick={submit}
         disabled={!answers.length || sending}

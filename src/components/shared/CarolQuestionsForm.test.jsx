@@ -25,6 +25,32 @@ describe('CarolQuestionsForm', () => {
     expect(screen.getByText(/Guardei: máquina, Prensa 45°/)).toBeInTheDocument();
   });
 
+  /* Revisão da análise ao guardar, 5: a 320 px com o teclado aberto, o «Responder» saía da vista. Com o campo focado,
+     vem à vista (depois de o teclado abrir). */
+  it('com o campo de «Outro…» focado, o «Responder» vem à vista', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o) { vistos.push([this.dataset?.testid, o]); };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Outro…' })[0]);
+      fireEvent.focus(screen.getByLabelText('Outra resposta: Que máquina era?'));
+      await waitFor(() => expect(vistos).toContainEqual(['carol-questions-submit', { block: 'nearest' }]));
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
+
+  it('o contrário: escolher uma opção (sem campo) não rola nada', async () => {
+    const vistos = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { vistos.push(this.dataset?.testid); };
+    try {
+      render(<CarolQuestionsForm questions={QS} onSubmit={vi.fn()} impactText={() => ''} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Prensa 45°' }));
+      await new Promise((r) => setTimeout(r, 500));
+      expect(vistos).not.toContain('carol-questions-submit');
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
+
   it('um erro de onSubmit aparece e deixa tentar outra vez', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('O Coach está ocupado.'));
     render(<CarolQuestionsForm questions={QS} onSubmit={onSubmit} />);
