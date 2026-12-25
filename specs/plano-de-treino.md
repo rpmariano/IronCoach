@@ -160,6 +160,17 @@ planos para a proposta aparecer no Início sem refrescar a página.
 **Enquanto `proposto`, os itens não contam para nada** — não aparecem como
 treinos a fazer nem ajustam objetivos de nutrição. Só depois de `aceite`.
 
+**Um plano em partes aceita-se inteiro ou não se aceita** (2026-12-24: ele
+aceitou o plano todo e a primeira semana não ficou). Três regras:
+
+- Uma proposta que promete outra é uma parte, e grava o período da semana dela,
+  peça ela o que pedir. A mesma função (`planPart`, coach-chat) decide as duas
+  coisas.
+- O turno de uma parte nunca recusa as anteriores da mesma cadeia, e fica com a
+  prova delas.
+- Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
+  aceitar não grava nada e a proposta fica por rever.
+
 ### 5.2. Concluir um treino
 
 É este passo que resolve o problema mais difícil — saber se o treino acordado

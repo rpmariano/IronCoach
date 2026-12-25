@@ -6324,7 +6324,7 @@ Deno.test("plano partido: a continuação propõe a parte 2 dentro da semana del
 });
 
 Deno.test("plano partido: 17 dias são três partes, a última mais curta; continuações inválidas não contam", () => {
-  const p1 = { items: dayItems("2026-10-26", 7), plan_until: "2026-11-11" };
+  const p1 = { period_start: "2026-10-26", period_end: "2026-11-01", items: dayItems("2026-10-26", 7), plan_until: "2026-11-11" };
   const c2 = nextPlanContinuation(p1, null)!;
   assertEquals(c2, { from: "2026-11-02", to: "2026-11-08", part: 2, of: 3, until: "2026-11-11" });
   assertStringIncludes(buildPlanContinuationTurn(c2), "plan_until=2026-11-11");
@@ -6386,9 +6386,9 @@ Deno.test("plano partido para uma prova: períodos por semana, e só a parte que
   // Uma parte nunca passa do dia da prova.
   const past = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, period_start: "2026-11-05", period_end: "2026-11-10", plan_until: "2026-11-15", items: dayItems("2026-11-05", 3) });
   assertStringIncludes(past, "passa do dia dela — period_end tem de ser no máximo 2026-11-08");
-  // A primeira parte com o período da prova inteira é recusada (a aceitação apagaria a semana 1).
+  // A primeira parte com o período da prova inteira grava-se com o da semana dela (planPart).
   const wholeBlock = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, period_end: "2026-11-08", plan_until: "2026-11-15" });
-  assertStringIncludes(wholeBlock, "numa parte de um plano partido, o período é o da semana dela");
+  assertStringIncludes(wholeBlock, "Plano criado com 6 treino(s), de 2026-10-26 a 2026-11-01");
   // Sem partes, a regra de sempre: o plano da prova acaba no dia dela.
   const noParts = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, plan_until: undefined });
   assertStringIncludes(noParts, "tem de acabar no dia dela. period_end tem de ser 2026-11-08");

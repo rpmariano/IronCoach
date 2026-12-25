@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
+import { planChainHasGap } from '../utils/planContinuation';
 import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { absorbMeals, acceptMeals, carryMeals, dropKept } from './planMealsFlow';
@@ -1367,6 +1368,23 @@ export const useAppStore = create((set, get) => ({
       if (outcome) {
         if (!('done' in outcome)) return outcome;
         return outcome.done ? finish() : failed();
+      }
+    }
+
+    /* Uma parte de um plano em partes só se aceita com a cadeia inteira: com uma semana em falta não se
+       grava nada, e a proposta fica por rever. Sem conseguir ler, também não se grava. */
+    if (!run.started && isTrainingPlan(newPlan)) {
+      const [plansRes, messagesRes] = await Promise.all([
+        supabase.from('coach_plans').select('id, status, accepted_at, period_start, created_at, coach_plan_items(kind)')
+          .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
+        supabase.from('coach_messages').select('role, created_at, plan_continuation')
+          .eq('user_id', userId).order('created_at', { ascending: false }).limit(80),
+      ]);
+      const chainErr = plansRes.error || messagesRes.error;
+      if (chainErr) { console.error('Error reading the parts of the plan:', chainErr); return failed(); }
+      if (planChainHasGap(planId, (plansRes.data || []).filter(isTrainingPlan), messagesRes.data)) {
+        console.error('The plan has a missing week: nothing was accepted.');
+        return failed();
       }
     }
 

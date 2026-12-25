@@ -17,7 +17,7 @@ const MS = 500;
 const db = { plans: [], items: [], races: [], auth: 'u1', log: [], sent: [], fail: null, throwOn: null, late: null };
 
 function rowsOf(table) {
-  return { coach_plans: db.plans, coach_plan_items: db.items, race_events: db.races }[table] || [];
+  return { coach_plans: db.plans, coach_plan_items: db.items, race_events: db.races, coach_messages: db.messages }[table] || [];
 }
 
 function builder(table) {
@@ -161,7 +161,7 @@ const avanca = (ms) => vi.advanceTimersByTimeAsync(ms);
 beforeAll(() => import('./index'), 120000);
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(db, { races: [], auth: 'u1', log: [], sent: [], fail: null, throwOn: null, late: null });
+  Object.assign(db, { messages: [], races: [], auth: 'u1', log: [], sent: [], fail: null, throwOn: null, late: null });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });

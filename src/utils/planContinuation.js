@@ -40,6 +40,50 @@ export function findPromisedContinuation(modelMessages, plan) {
   return m ? m.plan_continuation : null;
 }
 
+/** Falta uma semana na cadeia a que esta proposta pertence? Aceitá-la gravava um plano com um buraco: a
+ *  2026-12-24 a parte 1 tinha sido recusada no servidor, a cadeia refez-se sem ela ao voltar ao Coach, e a
+ *  Carol ouviu «Aceitei o plano.» sem a primeira semana.
+ *
+ *  As partes ligam-se pelas mensagens: a que trouxe uma parte promete o início da seguinte, e a app pede-a sem
+ *  texto do atleta. A anterior tem de já estar aceite (ou fundida: a proposta apaga-se), porque se aceitam por
+ *  ordem; nenhuma das seguintes pode ter sido recusada.
+ *  `plans`: os de treino, com created_at; `messages`: as dele e as dela, com created_at e plan_continuation. */
+export function planChainHasGap(planId, plans, messages) {
+  const at = (x) => Date.parse(x?.created_at);
+  const day = (d) => String(d || '').slice(0, 10);
+  const byTime = (list) => (list || []).filter((x) => Number.isFinite(at(x))).sort((a, b) => at(a) - at(b));
+  const msgs = byTime(messages);
+  const all = byTime(plans);
+  const plan = all.find((p) => p.id === planId);
+  if (!plan) return false;
+  const lost = (p) => p.status === 'recusado' && !p.accepted_at;
+  // A mensagem que prometeu esta parte: nada escrito por ele entre as duas.
+  const promiseOf = (p) => {
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      if (at(msgs[i]) >= at(p)) continue;
+      if (msgs[i].role === 'user') return null;
+      if (validCont(msgs[i].plan_continuation)) return day(msgs[i].plan_continuation.from) === day(p.period_start) ? msgs[i] : null;
+    }
+    return null;
+  };
+  // A mensagem do turno que propôs p, e a última proposta do turno de m.
+  const replyOf = (p) => msgs.find((m) => m.role !== 'user' && at(m) >= at(p));
+  const planOf = (m) => all.filter((p) => replyOf(p) === m).at(-1);
+
+  const promise = promiseOf(plan);
+  const before = promise && planOf(promise);
+  if (before && (lost(before) || before.status === 'proposto')) return true;
+  let last = plan;
+  for (let n = 0; n < 15; n += 1) {
+    const reply = replyOf(last);
+    const next = reply && all.filter((p) => at(p) > at(reply) && promiseOf(p) === reply).at(-1);
+    if (!next) return false;
+    if (lost(next)) return true;
+    last = next;
+  }
+  return false;
+}
+
 const hasTraining = (planId, items) => (items || []).some((i) => i?.plan_id === planId && (i.kind === 'corrida' || i.kind === 'ginasio'));
 
 /**

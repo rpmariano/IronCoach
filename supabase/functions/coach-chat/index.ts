@@ -1853,7 +1853,7 @@ export function buildPlanGapTurn(g: PlanGap): string {
   return `Falta plano até à prova: o plano aceite ${g.lastTraining ? `tem treinos até ${g.lastTraining}` : "não tem treinos marcados"}, ` +
     `e a prova (${g.raceName}) é a ${g.raceDate}. O atleta pediu-te agora a semana seguinte. ` +
     `Propõe JÁ, com propose_training_plan, só os treinos de ${g.from} a ${g.to}, com period_start=${g.from}, period_end=${g.to} e ` +
-    `race_id=${g.raceId} — uma semana só, sem plan_until. Segue o perfil de carga que ele escolheu para a prova, o estado de dor ` +
+    `race_id=${g.raceId} — uma semana só, sem plan_until; ${weekDaysText(g.from, g.to)}. Segue o perfil de carga que ele escolheu para a prova, o estado de dor ` +
     `ou lesão e as regras de carga (estão no contexto). No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
     `semana de … a …») e que a seguinte vem quando esta estiver a acabar. Não cumprimentes nem repitas o que já disseste.`;
 }
@@ -4282,26 +4282,62 @@ export function parsePlanContinuation(raw: unknown): PlanContinuation | null {
   return { from: r.from, to: r.to, part, of, until: r.until };
 }
 
-/** Depois de uma parte proposta: a seguinte, ou null se o plano ficou completo. */
+/** Os dias dos treinos da proposta, por ordem. O dia de uma prova não é um treino. */
 // deno-lint-ignore no-explicit-any
-export function nextPlanContinuation(args: any, current: PlanContinuation | null): PlanContinuation | null {
-  const dates = (Array.isArray(args?.items) ? args.items : [])
+const trainingDates = (args: any): string[] =>
+  (Array.isArray(args?.items) ? args.items : [])
+    // deno-lint-ignore no-explicit-any
+    .filter((i: any) => i?.training_type !== "prova")
     // deno-lint-ignore no-explicit-any
     .map((i: any) => i?.planned_date)
     .filter((d: unknown): d is string => typeof d === "string" && ISO_DATE_RE.test(d))
     .sort();
-  if (!dates.length) return null;
-  const first = current?.from ?? dates[0];
-  const rawUntil = current?.until ?? (typeof args?.plan_until === "string" && ISO_DATE_RE.test(args.plan_until) ? args.plan_until : null);
-  if (!rawUntil) return null;
-  const until = rawUntil < addDaysISO(first, MAX_PLAN_UNTIL_DAYS) ? rawUntil : addDaysISO(first, MAX_PLAN_UNTIL_DAYS - 1);
-  const thisTo = current?.to ?? addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1);
-  if (until <= thisTo) return null;
-  const from = addDaysISO(thisTo, 1);
-  const to = addDaysISO(from, MAX_PLAN_SPAN_DAYS - 1) < until ? addDaysISO(from, MAX_PLAN_SPAN_DAYS - 1) : until;
+
+/** Esta proposta é uma PARTE de um plano partido? null se não é. Senão, o período
+ *  que se grava (a semana dela, venha o que vier no pedido) e a parte seguinte.
+ *  Uma só regra para as duas coisas: a 2026-12-24 o pedido era até 6/2 e a prova
+ *  a 7/2; a parte 1 gravou-se com o período até à prova, como plano normal, e a
+ *  continuação prometeu-se na mesma. A parte 2 recusou-a, e ele aceitou o plano
+ *  todo sem a primeira semana. */
+// deno-lint-ignore no-explicit-any
+export function planPart(args: any, current: PlanContinuation | null): { period_start: string; period_end: string; next: PlanContinuation | null } | null {
+  const iso = (v: unknown) => (typeof v === "string" && ISO_DATE_RE.test(v) ? v : null);
+  let start = current?.from ?? iso(args?.period_start), end = current?.to ?? iso(args?.period_end);
+  const asked = current?.until ?? iso(args?.plan_until);
+  if (!start || !end || !asked) return null;
+  if (!current) {
+    // A semana conta do period_start; se os treinos não cabem nela, do primeiro treino.
+    const dates = trainingDates(args);
+    if (dates.length && dates[dates.length - 1] > addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1)) start = dates[0];
+    const weekEnd = addDaysISO(start, MAX_PLAN_SPAN_DAYS - 1);
+    if (end > weekEnd) end = weekEnd;
+  }
+  const maxDay = addDaysISO(start, MAX_PLAN_UNTIL_DAYS - 1);
+  const until = asked < maxDay ? asked : maxDay;
+  if (until <= end) return current ? { period_start: start, period_end: end, next: null } : null;
+  // No dia a seguir ao fim desta: é por esse dia que as partes se ligam.
+  const from = addDaysISO(end, 1);
+  const weekEnd = addDaysISO(from, MAX_PLAN_SPAN_DAYS - 1);
   const part = (current?.part ?? 1) + 1;
-  const of = current?.of ?? Math.ceil((daysBetweenISO(first, until) + 1) / MAX_PLAN_SPAN_DAYS);
-  return { from, to, part, of: Math.max(of, part), until };
+  const of = current?.of ?? 1 + Math.ceil((daysBetweenISO(from, until) + 1) / MAX_PLAN_SPAN_DAYS);
+  return { period_start: start, period_end: end, next: { from, to: weekEnd < until ? weekEnd : until, part, of: Math.max(of, part), until } };
+}
+
+/** Depois de uma parte proposta: a seguinte, ou null se o plano ficou completo. */
+// deno-lint-ignore no-explicit-any
+export function nextPlanContinuation(args: any, current: PlanContinuation | null): PlanContinuation | null {
+  return planPart(args, current)?.next ?? null;
+}
+
+const WEEK_DAYS_PT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+/** O dia da semana de cada data: sem isto ela contava-os de cabeça, e a partir da
+ *  terceira semana pôs os treinos um dia depois do que escreveu nas notas. */
+export function weekDaysText(from: string, to: string): string {
+  const days: string[] = [];
+  for (let d = from; d <= to && days.length < MAX_PLAN_SPAN_DAYS; d = addDaysISO(d, 1)) {
+    days.push(`${d} é ${WEEK_DAYS_PT[new Date(`${d}T00:00:00Z`).getUTCDay()]}`);
+  }
+  return `os dias da semana: ${days.join(", ")}; as notes e o texto dizem estes`;
 }
 
 /** O turno da continuação: o que a Carol recebe no lugar da mensagem dele. */
@@ -4324,6 +4360,7 @@ export function buildPlanContinuationTurn(c: PlanContinuation, resume: { applied
       `decidir, não as repitas nem as voltes a propor. `;
   return before +
     `Propõe JÁ, com propose_training_plan, só os treinos de ${c.from} a ${c.to}, com period_start=${c.from} e period_end=${c.to} — ` +
+    `${weekDaysText(c.from, c.to)} — ` +
     `o mesmo objetivo e a mesma prova (race_id) da parte anterior, sem repetir os dias dela${last ? "" : `, e com plan_until=${c.until}`}. ` +
     `No texto, uma frase curta de ligação que diga os dias desta parte (ex.: «Aqui tens a semana de … a …») — nunca o período até à prova` +
     (last ? " e diz-lhe que, ao aceitar esta, o plano todo fica em vigor." : ", e diz-lhe que a seguinte vem depois de aceitar esta.") +
@@ -4569,8 +4606,9 @@ export async function runProposeTrainingPlan(
   // guarda no servidor e não só texto no prompt (revisão de 93a81625).
   weekWindow: { from: string; to: string; raceId: string | null } | null = null,
 ): Promise<string> {
-  const { period_start, period_end, summary, items, replace_active_plan } = args || {};
-  const raceId = typeof args?.race_id === "string" && args.race_id.trim() ? args.race_id.trim() : null;
+  const { summary, replace_active_plan } = args || {};
+  let { period_start, period_end, items } = args || {};
+  let raceId = typeof args?.race_id === "string" && args.race_id.trim() ? args.race_id.trim() : null;
 
   if (!period_start || !period_end || !ISO_DATE_RE.test(period_start) || !ISO_DATE_RE.test(period_end)) {
     return "Erro: period_start e period_end têm de ser datas no formato YYYY-MM-DD.";
@@ -4585,15 +4623,7 @@ export async function runProposeTrainingPlan(
   // No máximo 7 dias de treinos por proposta (MAX_PLAN_SPAN_DAYS): recusado
   // antes de qualquer leitura, com a instrução para partir o plano.
   {
-    // O dia de uma prova não é um treino: um item training_type=prova (o dia
-    // da prova-objetivo, lá no fim do período) não conta para os 7 dias.
-    const itemDates = items
-      // deno-lint-ignore no-explicit-any
-      .filter((i: any) => i?.training_type !== "prova")
-      // deno-lint-ignore no-explicit-any
-      .map((i: any) => i?.planned_date)
-      .filter((d: unknown): d is string => typeof d === "string" && ISO_DATE_RE.test(d))
-      .sort();
+    const itemDates = trainingDates(args);
     if (itemDates.length) {
       const first = itemDates[0], last = itemDates[itemDates.length - 1];
       const span = daysBetweenISO(first, last) + 1;
@@ -4601,7 +4631,8 @@ export async function runProposeTrainingPlan(
         return `Erro: no máximo ${MAX_PLAN_SPAN_DAYS} dias de treinos por proposta — estes vão de ${first} a ${last} (${span} dias). ` +
           `Parte o plano em semanas: propõe agora só os treinos de ${first} a ${addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1)}, com plan_until=${last}, ` +
           `e avisa o atleta no texto deste turno de que o plano vem em partes (ex.: «Faço-te isto em partes, 7 dias de cada vez: primeiro a semana de …, ` +
-          `logo a seguir a de …»). A parte seguinte faz-se depois de ele aceitar esta.`;
+          `logo a seguir a de …»). A parte seguinte faz-se depois de ele aceitar esta. ` +
+          `Nesta, ${weekDaysText(first, addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1))}.`;
       }
       if (partWindow && (first < partWindow.from || last > partWindow.to)) {
         return `Erro: esta é a continuação do plano — só os treinos de ${partWindow.from} a ${partWindow.to} (estes vão de ${first} a ${last}).`;
@@ -4611,10 +4642,13 @@ export async function runProposeTrainingPlan(
   /* Uma PARTE de um plano partido (Frontend, opção A, 2026-10-25): a aceitação
      com o mesmo race_id funde no bloco e apaga os itens do alvo DENTRO do
      período da proposta — por isso cada parte grava como período só a sua
-     semana. Parte = a continuação (partWindow) ou a primeira, com plan_until
-     para lá do fim dela. O bloco cresce na aceitação (finalStart/finalEnd). */
+     semana. O bloco cresce na aceitação (finalStart/finalEnd). Na primeira o
+     período acerta-se aqui (planPart), com o dia da prova que ela lá tenha posto
+     fora da semana: devolvido como erro, um plan_until na véspera da prova
+     passava por plano normal. */
   const planUntil = typeof args?.plan_until === "string" && ISO_DATE_RE.test(args.plan_until) ? args.plan_until : null;
-  const isPart = !!partWindow || (planUntil !== null && planUntil > period_end);
+  const part = weekWindow ? null : planPart(args, partWindow);
+  const isPart = !!part;
   if (partWindow && (period_start !== partWindow.from || period_end !== partWindow.to)) {
     return `Erro: esta parte é a semana de ${partWindow.from} a ${partWindow.to} — period_start=${partWindow.from} e period_end=${partWindow.to} ` +
       `(estão ${period_start} e ${period_end}); o bloco junta as partes sozinho quando o atleta as aceita.`;
@@ -4638,9 +4672,12 @@ export async function runProposeTrainingPlan(
       return `Erro: esta semana é da preparação da prova — race_id=${weekWindow.raceId} (está ${raceId ?? "vazio"}).`;
     }
   }
-  if (isPart && !partWindow && daysBetweenISO(period_start, period_end) + 1 > MAX_PLAN_SPAN_DAYS) {
-    return `Erro: numa parte de um plano partido, o período é o da semana dela — period_end tem de ser no máximo ` +
-      `${addDaysISO(period_start, MAX_PLAN_SPAN_DAYS - 1)} (está ${period_end}). Mantém o race_id e o plan_until; o bloco junta as partes sozinho quando o atleta as aceita.`;
+  if (part) {
+    ({ period_start, period_end } = part);
+    const outside = (d: unknown) => typeof d === "string" && (d < period_start || d > period_end);
+    // deno-lint-ignore no-explicit-any
+    items = items.filter((i: any) => !(i?.training_type === "prova" && outside(i?.planned_date)));
+    if (items.length === 0) return "Erro: esta semana do plano tem de ter pelo menos um treino em items.";
   }
 
   // As propostas por decidir. Uma aceite a meio trava tudo, antes das outras
@@ -4648,13 +4685,63 @@ export async function runProposeTrainingPlan(
   // sabe se há uma, e não se propõe.
   const { data: pendingPlans, error: pendingErr } = await sb
     .from("coach_plans")
-    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind)")
+    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind, planned_date)")
     .eq("user_id", userId)
     .eq("status", "proposto");
   if (pendingErr) return `Erro ao ler as propostas por decidir: ${pendingErr.message}`;
   // deno-lint-ignore no-explicit-any
   const halfAccepted = (pendingPlans || []).find((p: any) => p.accepted_at);
   if (halfAccepted) return halfAcceptedError(halfAccepted);
+
+  /* As partes anteriores desta cadeia, ainda por aceitar (pedido do Rui,
+     2026-10-25: o plano só se aplica quando ele aceita a última). Não é preciso
+     um id de cadeia: a primeira parte não é continuação e recusou todas as
+     pendentes que havia. Uma pendente só é parte da cadeia se uma mensagem da
+     Carol a deu como parte (2.ª revisão do lote, R4): a plan_continuation dela
+     começa no dia a seguir ao fim dessa parte. A primeira conhece-se também pelo
+     início (o da parte 2, menos 7 dias), porque há partes 1 gravadas com o período
+     até à prova. Uma falha a ler (ou a coluna por criar) não isenta nada. */
+  // deno-lint-ignore no-explicit-any
+  let chainParts: any[] = [];
+  if (partWindow) {
+    const froms = new Set<string>(), secondFroms = new Set<string>();
+    try {
+      const { data: msgs, error: msgErr } = await sb.from("coach_messages")
+        .select("plan_continuation")
+        .eq("user_id", userId)
+        .not("plan_continuation", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (msgErr) console.warn("coach_messages.plan_continuation não lida:", msgErr.message);
+      // deno-lint-ignore no-explicit-any
+      for (const m of (msgs ?? []) as any[]) {
+        const c = m?.plan_continuation;
+        if (typeof c?.from !== "string" || !ISO_DATE_RE.test(c.from)) continue;
+        froms.add(c.from);
+        if (Number(c.part) === 2) secondFroms.add(c.from);
+      }
+    } catch (e) {
+      console.warn("coach_messages.plan_continuation não lida:", e instanceof Error ? e.message : e);
+    }
+    const isDay = (d: unknown): d is string => typeof d === "string" && ISO_DATE_RE.test(d);
+    // deno-lint-ignore no-explicit-any
+    chainParts = (pendingPlans || []).filter((p: any) => {
+      // deno-lint-ignore no-explicit-any
+      const training = (p.coach_plan_items || []).filter((i: any) => i.kind === "corrida" || i.kind === "ginasio");
+      if (!training.length) return false;
+      if (isDay(p.period_end) && p.period_end < partWindow.from && froms.has(addDaysISO(p.period_end, 1))) return true;
+      // deno-lint-ignore no-explicit-any
+      const firstItem = (p.coach_plan_items || []).map((i: any) => i.planned_date).filter(isDay).sort()[0];
+      return [p.period_start, firstItem].some((d) => {
+        const second = isDay(d) ? addDaysISO(d, MAX_PLAN_SPAN_DAYS) : null;
+        return !!second && second <= partWindow.from && secondFroms.has(second);
+      });
+    });
+    // A prova é a das partes anteriores: com outra (ou sem nenhuma), a cadeia
+    // partia-se em duas e a app aplicava só um dos bocados.
+    const chainRace = chainParts.find((p) => p.race_id)?.race_id ?? null;
+    if (chainRace) raceId = chainRace;
+  }
 
   // As provas agendadas no período (e até 2 dias depois — 3 com uma jornada
   // para atacar —, para a véspera de uma prova logo a seguir ao plano): o dia
@@ -5082,43 +5169,11 @@ export async function runProposeTrainingPlan(
   // supersedes_plan_id; uma proposta de só-refeições não bloqueia nem é
   // bloqueada por esta.
   //
-  // A exceção são as partes de um plano partido (pedido do Rui, 2026-10-25): o
-  // plano só se aplica quando ele aceita a última, por isso as anteriores
-  // ficam pendentes na BD («aceites provisoriamente») enquanto a cadeia
-  // corre. Um turno de continuação (partWindow) não recusa as partes da
-  // MESMA cadeia: as pendentes com o mesmo race_id (ou ambas sem) que acabam
-  // antes da semana desta parte. Não é preciso um id de cadeia: a primeira
-  // parte não é continuação e recusou todas as pendentes que havia, por isso
-  // o que fica pendente antes da semana desta é a cadeia. Uma proposta que
-  // não é continuação recusa tudo, as partes incluídas.
-  // Uma pendente só é parte da cadeia se uma mensagem da Carol a deu como
-  // parte (2.ª revisão do lote, R4): a coach_messages.plan_continuation dessa
-  // parte começa no dia a seguir ao fim dela. Sem isso — uma pendente qualquer
-  // da mesma prova —, recusa-se como sempre. Uma falha a ler (ou a coluna por
-  // criar) não isenta nada.
-  const chainFroms = new Set<string>();
-  if (partWindow) {
-    try {
-      const { data: msgs, error: msgErr } = await sb.from("coach_messages")
-        .select("plan_continuation")
-        .eq("user_id", userId)
-        .not("plan_continuation", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      if (msgErr) console.warn("coach_messages.plan_continuation não lida:", msgErr.message);
-      // deno-lint-ignore no-explicit-any
-      for (const m of (msgs ?? []) as any[]) {
-        const from = m?.plan_continuation?.from;
-        if (typeof from === "string" && ISO_DATE_RE.test(from)) chainFroms.add(from);
-      }
-    } catch (e) {
-      console.warn("coach_messages.plan_continuation não lida:", e instanceof Error ? e.message : e);
-    }
-  }
+  // A exceção são as partes anteriores da mesma cadeia (chainParts), que ficam
+  // pendentes na BD («aceites provisoriamente») enquanto ela corre. Uma proposta
+  // que não é continuação recusa tudo, as partes incluídas.
   // deno-lint-ignore no-explicit-any
-  const inThisChain = (p: any) =>
-    !!partWindow && (p.race_id ?? null) === raceId && typeof p.period_end === "string" && ISO_DATE_RE.test(p.period_end) &&
-    p.period_end < partWindow.from && chainFroms.has(addDaysISO(p.period_end, 1));
+  const inThisChain = (p: any) => chainParts.some((c) => c.id === p.id);
   const stalePendingIds = (pendingPlans || [])
     // deno-lint-ignore no-explicit-any
     .filter((p: any) => (p.coach_plan_items || []).some((i: any) => i.kind === "corrida" || i.kind === "ginasio"))
