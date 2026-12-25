@@ -65,7 +65,13 @@ export function onCloseStackChange(fn) {
 }
 
 /* `escape: false`: só o «voltar» do telemóvel fecha (um formulário aberto por cima do Calendário). */
-export function pushCloseStack(requestClose, { escape = true } = {}) {
+/* As camadas cujo «voltar» deixa o ecrã onde estava (revisão da navegação, F, e a revisão dela): só o menu do «+»
+   e a folha da água, marcadas por `keepScroll`. As outras (a confirmação de guardado, o hub da prova…) não. */
+const keepsScroll = new WeakSet();
+/** A camada de cima pediu para o «voltar» deixar o ecrã onde estava? */
+export const topOverlayKeepsScroll = () => keepsScroll.has(closeStack[closeStack.length - 1]);
+export function pushCloseStack(requestClose, { escape = true, keepScroll = false } = {}) {
+  if (keepScroll) keepsScroll.add(requestClose);
   closeStack.push(requestClose);
   notifyCloseStack();
   const onKey = (e) => {
@@ -109,10 +115,11 @@ export function useEscapeClose(onClose, active = true, options) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const escape = options?.escape !== false;
-  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape }) : undefined), [active, escape]);
+  const keepScroll = options?.keepScroll === true;
+  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape, keepScroll }) : undefined), [active, escape, keepScroll]);
 }
 
-function useEnterExit(onClose, closeMs) {
+function useEnterExit(onClose, closeMs, keepScroll = false) {
   const [visible, setVisible] = useState(false);
   const closingRef = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -128,7 +135,7 @@ function useEnterExit(onClose, closeMs) {
     const ms = prefersReducedMotion() ? 120 : closeMs;
     setTimeout(() => onCloseRef.current?.(), ms);
   }, [closeMs]);
-  useEffect(() => pushCloseStack(requestClose), [requestClose]);
+  useEffect(() => pushCloseStack(requestClose, { keepScroll }), [requestClose, keepScroll]);
   return { visible, requestClose };
 }
 
@@ -188,9 +195,9 @@ function useLayerAbove() {
 }
 
 /* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»). */
-export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null }) {
+export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null, keepScrollOnBack = false }) {
   const layer = useLayerAbove();
-  const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS);
+  const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS, keepScrollOnBack);
   const panelRef = useRef(null);
   useDialogFocus(panelRef, requestClose);
   const bodyRef = useRef(null);

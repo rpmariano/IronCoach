@@ -663,7 +663,7 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title, onPick })
   /* O foco (revisão de 2026-11-25): ao abrir vai para a primeira linha; fica preso dentro da folha
      (aria-modal) enquanto está aberta; o Escape e o «voltar» do telemóvel fecham-na, pela pilha das
      outras folhas (Sheet.jsx); ao fechar volta ao «+». */
-  useEscapeClose(onClose);
+  useEscapeClose(onClose, true, { keepScroll: true }); // o «voltar» que fecha o «+» deixa o ecrã onde estava
   useEffect(() => {
     /* Quem a abriu (14.ª crítica, P3): o «Registar neste dia» do Calendário também, e não só o «+». */
     const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;

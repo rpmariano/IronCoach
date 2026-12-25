@@ -58,9 +58,10 @@ describe('useAppNavigationHistory', () => {
     afterEach(() => { vi.restoreAllMocks(); });
     const frames = (n) => { for (let i = 0; i < n && raf.length; i += 1) raf.shift()(); };
 
+    const marcada = () => useEscapeClose(() => {}, true, { keepScroll: true }); // o menu do «+» e a folha da água
     it('a última camada fechada pelo «voltar»: o ecrã volta aos 500 px', () => {
       setup();
-      const folha = renderHook(() => useEscapeClose(() => {}));
+      const folha = renderHook(marcada);
       act(() => { firePopState(); });
       y = 0; // o browser repôs o scroll da entrada
       frames(3);
@@ -70,7 +71,7 @@ describe('useAppNavigationHistory', () => {
 
     it('o caminho contrário: se ele tocar no ecrã, o scroll fica onde ele o pôs', () => {
       setup();
-      const folha = renderHook(() => useEscapeClose(() => {}));
+      const folha = renderHook(marcada);
       act(() => { firePopState(); });
       window.dispatchEvent(new Event('touchstart'));
       y = 120;
@@ -81,13 +82,35 @@ describe('useAppNavigationHistory', () => {
 
     it('com duas camadas, fechar a de cima não mexe no scroll', () => {
       setup();
-      const a = renderHook(() => useEscapeClose(() => {}));
-      const b = renderHook(() => useEscapeClose(() => {}));
+      const a = renderHook(marcada);
+      const b = renderHook(marcada);
       act(() => { firePopState(); });
       y = 0;
       frames(3);
       expect(y).toBe(0);
       b.unmount(); a.unmount();
+    });
+
+    /* Revisão de af2294dc: o reporScroll corria em qualquer camada; com a confirmação de guardado, o Calendário
+       centrava o cartão e saltava, e o hub da prova abria a meio. */
+    it('uma camada sem a marca (a confirmação de guardado) não repõe o scroll', () => {
+      setup();
+      const folha = renderHook(() => useEscapeClose(() => {}));
+      act(() => { firePopState(); });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
+    });
+    it('o separador mudou entretanto: o scroll de antes já não se repõe', () => {
+      const { rerender } = setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
     });
   });
 
