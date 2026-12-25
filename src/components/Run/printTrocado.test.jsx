@@ -696,29 +696,6 @@ describe('corrida: reler que falha', () => {
     expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
     expect(dist()).toBe('21,1');
   });
-  /* Bloco C, curtos: reler que responde sem nada também mantém a leitura, a pergunta e a resposta. */
-  it('reler que responde sem valores: a distância lida, a pergunta e a resposta ficam, com «Fica a leitura de antes.»', async () => {
-    mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 21.1, duration_seconds: 6000 }, questions: [Q] }, error: null }).mockResolvedValueOnce({ data: { preview: {} }, error: null });
-    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    await juntar(1);
-    await ler(1);
-    fireEvent.click(within(await screen.findByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' }));
-    reler();
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
-    await act(() => new Promise((r) => setTimeout(r, 80)));
-    expect(screen.getByText(/Fica a leitura de antes\./)).toBeInTheDocument();
-    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
-    expect(dist()).toBe('21,1');
-  });
-  it('o contrário: a primeira leitura sem valores não diz «Fica a leitura de antes.»', async () => {
-    mocks.invoke.mockResolvedValueOnce({ data: { preview: {} }, error: null });
-    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    await juntar(1);
-    await ler(1);
-    await act(() => new Promise((r) => setTimeout(r, 80)));
-    expect(screen.queryByText(/Fica a leitura de antes/)).toBeNull();
-    expect(screen.getByText(/Não consegui ler valores nestes prints/)).toBeInTheDocument();
-  });
   it('o contrário: a primeira leitura que falha não deixa pergunta nenhuma', async () => {
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'x', status: 500 });
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);

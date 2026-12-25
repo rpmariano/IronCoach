@@ -3140,12 +3140,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (horaLida) trazidos.add('runStartTime');
       // A hora e o tipo contam como os outros valores: uma leitura só com a hora é uma leitura (o print dela é lido).
       const algumValor = algumNumero || !!tipoLido || !!horaLida;
-      /* Reler que responde sem nada mantém a leitura, a pergunta e a resposta, como nas refeições (bloco C, curtos):
-         saíam a pergunta e a resposta. */
-      if (!algumValor && haviaLeitura) {
-        setReadNote({ text: 'Não consegui ler valores nestes prints. Fica a leitura de antes.', tone: 'warn' });
-        return;
-      }
       let marks = origensRef.current;
       /* Com um print da leitura anterior saído, os lidos que esta não traz saem (voltam ao alvo ou a vazios).
          Uma leitura sem nada não mexe em nada. */
