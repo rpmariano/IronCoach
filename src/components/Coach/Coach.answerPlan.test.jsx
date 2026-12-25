@@ -196,6 +196,35 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     expect(screen.queryByRole('button', { name: 'Aceitar plano' })).toBeNull();
   });
 
+  /* Revisão do bloco B, folha da proposta: responder antes de a cadeia ser encontrada aplicava uma parte sozinha.
+     Enquanto a procura corre, os botões ficam travados; soltam-se no fim, também se a procura falhar. */
+  const procuraPendente = () => {
+    let fim;
+    const promessa = new Promise((res, rej) => { fim = { res, rej }; });
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => promessa }) }) }) }) }) }));
+    return fim;
+  };
+  it.each([
+    ['chega', (fim) => fim.res({ data: [], error: null })],
+    ['falha', (fim) => fim.rej(new Error('rede'))],
+  ])('enquanto a cadeia se procura, os botões estão travados; a procura %s e soltam-se', async (_n, acabar) => {
+    const fim = procuraPendente();
+    const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: 'aceite' });
+    useAppStore.setState({ answerPlan });
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    const aceitar = await screen.findByRole('button', { name: 'Aceitar plano' });
+    expect(aceitar).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => { fireEvent.click(aceitar); });
+    expect(answerPlan).not.toHaveBeenCalled();
+    await act(async () => { acabar(fim); await new Promise((r) => setTimeout(r, 0)); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aceitar plano' })).not.toHaveAttribute('aria-disabled'));
+    aviso.mockRestore();
+  });
+
   it('o caminho contrário: sem nenhuma resposta em curso, a folha está livre', async () => {
     render(<ToastProvider><Coach /></ToastProvider>);
     await abre();

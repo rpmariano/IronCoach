@@ -2429,6 +2429,21 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
   });
 
+  /* O espelho, ao recusar: a parte 1 já aceite noutro aparelho sai da cadeia, e a 2.ª fica por rever (fechava). */
+  it('recusar com a parte 1 já aceite noutro aparelho: a 1.ª sai da cadeia, e a 2.ª pode ser recusada', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    const answerPlan = vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: false, reason: 'aceite' } : { ok: true, reason: 'recusada' }));
+    useAppStore.setState({ answerPlan });
+    await clicar('Recusar todas as partes');
+    expect(await screen.findByText('Este plano já estava aceite.')).toBeInTheDocument();
+    await clicar('Recusar todas as partes');
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', false], ['p2', false]]));
+  });
+
   it('todas as partes já aceites noutro aparelho: «Este plano já estava aceite.», sem mensagem nova à Carol', async () => {
     turnos();
     renderCoach();
