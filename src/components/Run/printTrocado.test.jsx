@@ -680,6 +680,54 @@ describe('corrida: o alvo do plano no tempo oficial, ao escolher uma prova', () 
   });
 });
 
+/* Bloco C, revisão, D4: o «Anular» do «Seguir sem os prints», com outro print lido entretanto, junta também o que só
+   os prints sabem (read_details) e as perguntas da Carol. A app, a temperatura e a pergunta do 1.º perdiam-se. */
+describe('corrida: o «Anular» do «Seguir sem os prints» junta os detalhes e as perguntas', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const Q = { id: 'r1', kind: 'contexto', topic: 'local', item_name: null, question: 'Foi na passadeira?', options: ['Sim', 'Não'], assumed: 'Não', answer: null, answered_at: null };
+  const Q2 = { ...Q, id: 'r2', question: 'Foi com calor?' };
+  const guardar = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
+    const p = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+    if (p) fireEvent.click(p);
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(4));
+    return mocks.invoke.mock.calls[3][1].body;
+  };
+  const percurso = async (segunda) => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { distance_km: 21.1, duration_seconds: 6000, source_app: 'Garmin', temperature_c: 18, regularity_score: 80 }, questions: [Q] }, error: null })
+      .mockResolvedValueOnce({ data: null, error: 'x', status: 500 }) // guardar falha: oferece «Seguir sem os prints»
+      .mockResolvedValueOnce(segunda)
+      .mockResolvedValue({ data: { run: { id: 'run-d4', kind: 'treino', distance_km: 21.1, duration_seconds: 6000, date: '2026-12-25' } }, error: null });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(within(await screen.findByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await T(30);
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p9'], 'p9.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
+    await ler(3);
+    await T(30);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await T(30);
+  };
+  it('a temperatura, a app e a regularidade do 1.º print e a pergunta dele, com a resposta, voltam e seguem ao guardar', async () => {
+    await percurso({ data: { preview: { avg_heart_rate_bpm: 150, temperature_c: 20 }, questions: [Q2] }, error: null });
+    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('carol-question-r2')).toBeInTheDocument();
+    const body = await guardar();
+    // A leitura nova ganha no que as duas trazem (a temperatura); o resto do 1.º fica.
+    expect(body.read_details).toEqual(expect.objectContaining({ source_app: 'Garmin', regularity_score: 80, temperature_c: 20 }));
+  });
+  it('a releitura do print novo falha: volta a pergunta do 1.º, com a resposta, e nenhuma outra', async () => {
+    await percurso({ data: null, error: 'x', status: 500 });
+    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('carol-question-r2')).toBeNull();
+  });
+});
+
 /* Revisão da ligação ao plano, 3: reler que falha (429, rede) mantém o que estava lido, a pergunta e a resposta, como
    nas refeições. Os números saíam do ecrã e «Guardar corrida» enviava-os sem se verem. */
 describe('corrida: reler que falha', () => {

@@ -1639,7 +1639,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      entretanto fica. */
   const seguirSemOsPrints = () => {
     const novos = runPhotos.filter((p) => p.base64);
-    const antes = { fotos: runPhotos, origens: origensRef.current, valores: valoresAgora(), readState, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk };
+    const antes = { fotos: runPhotos, origens: origensRef.current, valores: valoresAgora(), readState, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, printQuestions, printAnswers, sourceApp: runSourceApp };
     readSeqRef.current += 1;
     if (reading) setReading(false);
     const levados = largarOsLidos();
@@ -1668,8 +1668,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (levados.zonas && !(agora.hrZones || []).length) { setHrZones(levados.zonas.lista); zonasLidasRef.current = levados.zonas.sig; }
       if (lidosAgora.length) {
         readPhotosRef.current = [...lidosAntes, ...lidosAgora.filter((p) => !lidosAntes.includes(p))];
-        setReadState((cur) => (cur ? { ...cur, count: (cur.count || 0) + (antes.readState?.count || 0) } : antes.readState));
+        /* O que só os prints sabem e as perguntas da Carol juntam-se também (bloco C, revisão, D4): a app, a temperatura,
+           a regularidade e a hidratação lidas do 1.º print perdiam-se, e a pergunta dele com a resposta. A leitura
+           nova ganha no que as duas trazem. */
+        setReadState((cur) => (cur ? { ...cur, count: (cur.count || 0) + (antes.readState?.count || 0), details: { ...(antes.readState?.details || {}), ...(cur.details || {}) } } : antes.readState));
       } else { setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; }
+      // Com ou sem leitura entretanto (uma leitura que falha tira as perguntas).
+      setPrintQuestions((cur) => [...(cur || []), ...(antes.printQuestions || []).filter((q) => !(cur || []).some((c) => c.id === q.id))]);
+      setPrintAnswers((cur) => ({ ...(antes.printAnswers || {}), ...(cur || {}) }));
+      setRunSourceApp((cur) => cur || antes.sourceApp);
       readGoneRef.current = antes.readGone;
       setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
       return true;
