@@ -22,6 +22,22 @@ export function trainingTodayOf(coachPlans, coachPlanItems, today = todayISO()) 
 
 const NIVEL = { high: 'alta', medium: 'média', low: 'baixa' };
 
+/* O pilar da energia sem «EA», «Subótima» nem «RED-S» na app (20.ª crítica, bloco C; textos aprovados pelo Rui a
+   2026-12-25). O texto da fórmula (readinessIndex.ts) fica como está, porque a Carol também o lê; aqui só se mostra
+   outro, a partir do número e do período que ele já diz e do estado (o score: 100, 60, 10 ou 0). Os outros pilares, e
+   os sem dados, ficam como vêm. */
+const EA_DESC = /^EA de (-?[\d.,]+) kcal\/kg (.+?)\. /;
+export function pillarDescV2(pillar) {
+  if (!pillar || pillar.key !== 'ea' || !pillar.hasData) return pillar?.desc ?? '';
+  const m = String(pillar.desc || '').match(EA_DESC);
+  if (!m) return pillar.desc;
+  const [, valor, periodo] = m;
+  const estado = pillar.score >= 100 ? 'Energia adequada para o treino.'
+    : pillar.score >= 60 ? 'Abaixo do ideal: come mais para sustentar o volume.'
+      : 'Muito baixa, com risco para a saúde: come mais.';
+  return `Disponibilidade energética: ${valor} kcal/kg ${periodo}. ${estado}`;
+}
+
 /** A frase única: «Prontidão alta, 72%», ou «Prontidão a calibrar» quando ainda não há dados. */
 export function readinessTextV2(readiness) {
   if (!readiness || readiness.calibrating || !Number.isFinite(Number(readiness.score))) return 'Prontidão a calibrar';
