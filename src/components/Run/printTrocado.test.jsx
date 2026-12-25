@@ -528,6 +528,25 @@ describe('corrida: «Seguir sem os prints»', () => {
     expect(dist()).toBe('21,1');
     expect(fc()).toBe('160');
   });
+  /* Revisão da ligação ao plano, 4: com os prints juntados entretanto, o «Anular» pode passar de 6; o limite diz-se logo. */
+  it.each([[6, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    const juntaN = async (n, de) => {
+      const files = Array.from({ length: n }, (_, i) => new File([`p${de + i}`], `p${de + i}.jpg`, { type: 'image/jpeg' }));
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(n));
+    };
+    await juntaN(4, 0);
+    await ler(1);
+    await seguir();
+    await juntaN(novos, 10);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(4 + novos));
+    await T(20);
+    if (diz) expect(screen.getByText('Já tens 6 prints, o máximo. Tira um para juntar outro.')).toBeInTheDocument();
+    else expect(screen.queryByText(/Já tens 6 prints/)).toBeNull();
+  });
   it('o caminho contrário: a distância que ele escreveu fica, e o «Anular» não lha tira', async () => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, duration_seconds: 6000, avg_heart_rate_bpm: 160 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);

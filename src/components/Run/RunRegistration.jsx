@@ -1634,7 +1634,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); setIsFormDirty(true);
     if (!novos.length || !toast?.showToast) return;
     showUndoToast(toast?.showToast, novos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-      setRunPhotos((agora) => antes.fotos.filter((p) => p.base64 || agora.includes(p)).concat(agora.filter((p) => !antes.fotos.includes(p))));
+      /* Com mais de MAX_PHOTOS, o limite diz-se logo, e não só ao enviar (revisão da ligação ao plano, 4). */
+      setRunPhotos((agora) => {
+        const voltam = antes.fotos.filter((p) => p.base64 || agora.includes(p)).concat(agora.filter((p) => !antes.fotos.includes(p)));
+        if (voltam.length > MAX_PHOTOS) setTimeout(() => setErrorMsg(printsFull(MAX_PHOTOS, 'prints')), 0);
+        return voltam;
+      });
+      /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): repor só os de antes deixava
+         o print juntado e lido entretanto por ler, e se depois saía, o valor dele gravava-se. */
+      const lidosAgora = readPhotosRef.current || [];
+      const lidosAntes = antes.readPhotos || (antes.readState ? antes.fotos : []);
       const agora = valoresAgora();
       let marks = origensRef.current;
       for (const [k, ficou] of Object.entries(levados.sets)) {
@@ -1645,7 +1654,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       setOrigens(marks);
       if (levados.parciais && !(agora.splits || []).length) { setSplits(levados.parciais.lista); parciaisLidasRef.current = levados.parciais.sig; }
       if (levados.zonas && !(agora.hrZones || []).length) { setHrZones(levados.zonas.lista); zonasLidasRef.current = levados.zonas.sig; }
-      setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone;
+      if (lidosAgora.length) {
+        readPhotosRef.current = [...lidosAntes, ...lidosAgora.filter((p) => !lidosAntes.includes(p))];
+        setReadState((cur) => (cur ? { ...cur, count: (cur.count || 0) + (antes.readState?.count || 0) } : antes.readState));
+      } else { setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; }
+      readGoneRef.current = antes.readGone;
       setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
       return true;
     });

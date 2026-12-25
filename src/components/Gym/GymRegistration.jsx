@@ -1146,8 +1146,21 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
                 showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
                   // Os prints juntados entretanto ficam, a seguir aos que voltam (como na corrida; a prova ao acaso).
-                  setPhotos((agoraFotos) => [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))]); setReviewedPhotos(antes.reviewedPhotos);
+                  // Com mais de MAX_PHOTOS, o limite diz-se logo (revisão da ligação ao plano, 4).
+                  setPhotos((agoraFotos) => {
+                    const voltam = [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))];
+                    if (voltam.length > MAX_PHOTOS) setTimeout(() => setErrorMsg(printsFull(MAX_PHOTOS, 'prints')), 0);
+                    return voltam;
+                  });
+                  /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): o print juntado e lido
+                     entretanto continua lido. */
+                  const lidosAgora = readPhotosRef.current || [];
+                  const lidosAntes = antes.readPhotos || (antes.reviewedPhotos !== null && antes.reviewedPhotos === antes.photos.length ? antes.photos : []);
                   reporLidos(antes, levados);
+                  if (lidosAgora.length) {
+                    readPhotosRef.current = [...lidosAntes, ...lidosAgora.filter((p) => !lidosAntes.includes(p))];
+                    setReviewedPhotos((cur) => (cur || 0) + (antes.reviewedPhotos || 0));
+                  } else setReviewedPhotos(antes.reviewedPhotos);
                   return true;
                 });
               }

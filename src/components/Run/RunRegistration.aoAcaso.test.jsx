@@ -57,6 +57,15 @@ describe('registo de corrida: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Revisão da ligação ao plano, 3: o «Anular» do «Seguir sem os prints» junta os lidos de antes aos lidos entretanto.
+     Um print juntado e lido entretanto continua lido: tirado depois, o que veio dele sai com ele. */
+  it('«Seguir sem os prints», juntar e ler outro print, «Anular» e tirar esse: o valor dele sai', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 12.3, dur: 4000 } }, { t: 'ler', ja: true }, { t: 'segue' }, { t: 'junta', c: { fc: 150 } }, { t: 'ler', ja: true },
+      { t: 'anula' }, { t: 'tira', i: 1 }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   /* Achado pela prova ao acaso (semente 5197): uma prova fora da agenda concluía o treino do dia com 'auto'. */
   it('«Prova» sem escolher prova, ler e guardar: nenhum treino do plano se conclui', async () => {
     const f = await corre(mocks, 'provas', [{ t: 'junta', c: { dist: 12.6, of: 4960 } }, { t: 'prova', q: null }, { t: 'ler', ja: true }, { t: 'guarda' }]);

@@ -71,6 +71,14 @@ describe('registo de ginásio: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Revisão da ligação ao plano, 3: o print juntado e lido entre o «Seguir» e o «Anular» continua lido. */
+  it('«Seguir sem os prints», juntar e ler outro print, «Anular» e tirar esse: o que veio dele sai', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { cal: 300 }, ex: [10] }, { t: 'ler', ja: true }, { t: 'segue' }, { t: 'junta', c: { fcm: 130 }, ex: [5] }, { t: 'ler', ja: true },
+      { t: 'anula' }, { t: 'tira', i: 1 }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   it('«Seguir sem os prints» e «Anular», com um bloco mudado', async () => {
     const f = await corre(mocks, 'livre', [
       { t: 'junta', c: { cal: 300, nome: 'Peito' }, ex: [10, 5] }, { t: 'ler', ja: true }, { t: 'bloco', i: 0, v: 11 }, { t: 'segue' }, { t: 'anula' },

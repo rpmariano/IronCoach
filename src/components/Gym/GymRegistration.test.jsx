@@ -420,6 +420,31 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
   });
 
+  /* Revisão da ligação ao plano, 4: com os prints juntados entretanto, o «Anular» pode passar de 6; o limite diz-se
+     logo, com a frase de sempre, e não só ao enviar. */
+  it.each([[6, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    const juntaN = async (n, de) => {
+      const files = Array.from({ length: n }, (_, i) => new File([`p${de + i}`], `p${de + i}.jpg`, { type: 'image/jpeg' }));
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(n));
+    };
+    await juntaN(4, 0);
+    await passarLeitura();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await juntaN(novos, 10);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(4 + novos));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    if (diz) expect(screen.getByText('Já tens 6 prints, o máximo. Tira um para juntar outro.')).toBeInTheDocument();
+    else expect(screen.queryByText(/Já tens 6 prints/)).toBeNull();
+  });
+
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar
      de novo» repete a gravação com o MESMO client_request_id (a idempotência não a duplica). */
   it('#116: falha de rede — frase clara e «Tentar de novo» com o mesmo client_request_id', async () => {

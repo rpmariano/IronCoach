@@ -241,7 +241,10 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       fireEvent.click(a); await T(10); const A = anula; anula = null;
       // Volta só o que saiu e continua como ficou; os prints voltam.
       for (const [f, v] of A.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito' && m.c[f].o !== 'lido') m.c[f] = { ...A.antes.c[f] };
-      m.fotos = [...A.antes.fotos, ...m.fotos]; m.lidos = A.antes.lidos; m.lida = A.antes.lida; m.tentou = A.antes.tentou; m.leitura = null; m.parc = A.antes.parc;
+      const lidosJa = m.lidos && m.lidos.length ? m.lidos : null; const lidosAntes = A.antes.lidos || (A.antes.lida ? A.antes.fotos.map((x) => x.pid) : []);
+      // Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3).
+      m.lidos = lidosJa ? [...lidosAntes, ...lidosJa.filter((x) => !lidosAntes.includes(x))] : A.antes.lidos; m.lida = lidosJa ? A.antes.lida && m.lida : A.antes.lida;
+      m.fotos = [...A.antes.fotos, ...m.fotos]; m.tentou = lidosJa ? m.lida : A.antes.tentou; m.leitura = null; m.parc = A.antes.parc;
       if (fotosNoEcra() !== m.fotos.length) return `Anular: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
     }
     if (op.t === 'diploma') {

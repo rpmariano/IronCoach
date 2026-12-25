@@ -246,7 +246,10 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       // Volta só o que saiu e continua como ficou.
       for (const [f, v] of A.foi) if (String(m.c[f].v) === String(v) && m.c[f].o !== 'escrito' && m.c[f].o !== 'lido') m.c[f] = { ...A.antes.c[f] };
       m.b.push(...A.bs);
-      m.fotos = [...A.antes.fotos, ...m.fotos]; m.lidos = A.antes.lidos; m.gone = A.antes.gone; m.lida = A.antes.lida; m.leitura = null;
+      const lidosJa = m.lidos && m.lidos.length ? m.lidos : null; const lidosAntes = A.antes.lidos || (A.antes.lida ? A.antes.fotos.map((x) => x.pid) : []);
+      // Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3).
+      m.lidos = lidosJa ? [...lidosAntes, ...lidosJa.filter((x) => !lidosAntes.includes(x))] : A.antes.lidos; m.lida = lidosJa ? A.antes.lida && m.lida : A.antes.lida;
+      m.fotos = [...A.antes.fotos, ...m.fotos]; m.gone = A.antes.gone; m.leitura = null;
       if (nf() !== m.fotos.length) return `Anular: prints ${nf()} em vez de ${m.fotos.length}`;
     }
     if (op.t === 'guarda') {
