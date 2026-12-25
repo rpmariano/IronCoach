@@ -1344,6 +1344,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         : null;
       if (chosen && !completingPlanItemRef.current) completingPlanItemRef.current = chosen;
     }
+    // A ligação volta como ficou no rascunho: desligada fica desligada, mesmo com o pedido do Início no store.
+    if (Object.prototype.hasOwnProperty.call(persisted, 'planLinkId')) {
+      const id = persisted.planLinkId;
+      if (!id) completingPlanItemRef.current = null;
+      else if (completingPlanItemRef.current?.id !== id) {
+        completingPlanItemRef.current = (useAppStore.getState().coachPlanItems || []).find((i) => i.id === id && i.status === 'pendente') || null;
+      }
+    }
     if (persisted.runKind) setRunKind(persisted.runKind);
     if (persisted.runTrainingType) setRunTrainingType(persisted.runTrainingType);
     if (persisted.runDate) setRunDate(persisted.runDate);
@@ -1448,6 +1456,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
     raceId, racePickedHere, raceBroughtName: trazidoDaProvaRef.current.name,
+    /* A ligação ao treino do plano como ficou (revisão do print trocado, bloqueia): escolher uma prova desliga-a, e
+       recarregar voltava a ligá-la pelo planItemPrefill; o treino ficava concluído com a corrida da prova. */
+    planLinkId: completingPlanItemRef.current?.id ?? null,
     readState, planChoice, origens, alvos: alvosRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
     runDistance, runDuration, runEffortRpe, runNotes,
     elevationGain, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate,
