@@ -65,6 +65,8 @@ function InsightWarning({ insight, actions }) {
    ciano, «Carol.», «Ler mais» quando não cabe); os botões são os mesmos (CarolActions). */
 const V2_ICON_COLOR = { critical: 'var(--danger)', warning: 'var(--warn)', info: 'var(--coach)' };
 const V2_ROLE = { critical: 'alert', warning: 'status', info: 'status' };
+const SEVERITY_RANK = { critical: 3, warning: 2, info: 1 };
+const severityRank = (insight) => SEVERITY_RANK[noticeSeverity(insight.severity)] || 0;
 
 /* No máximo um aviso aberto (20.ª crítica, área 5, P3 14: três avisos empilhados davam 9 ações antes de «As
    tuas áreas»). Os outros ficam recolhidos: só o título, num botão que abre esse e recolhe o que estava aberto. */
@@ -177,8 +179,14 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const topInsights = useMemo(() => (insights || []).slice(0, limit), [insights, limit]);
   const shownKey = topInsights.map((i) => i.id).join('|');
   // O aviso aberto (v2): o escolhido, enquanto está à vista; senão o primeiro.
-  const [abertoId, setAbertoId] = useState(null);
-  const aberto = topInsights.some((i) => i.id === abertoId) ? abertoId : topInsights[0]?.id;
+  // Um aviso mais grave que chega depois da escolha abre-se e recolhe o escolhido (bloco C, revisão, 7); se ele
+  // escolheu com o mais grave já à vista, fica a escolha dele.
+  const [escolha, setEscolha] = useState(null);
+  const escolhido = escolha ? topInsights.find((i) => i.id === escolha.id) : null;
+  const maisGraveNovo = escolhido
+    ? topInsights.find((i) => !escolha.visiveis.includes(i.id) && severityRank(i) > severityRank(escolhido))
+    : null;
+  const aberto = (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
 
   useEffect(() => {
     publishShown(topInsights.length ? { ids: topInsights.map((i) => i.id), page } : NO_SHOWN);
@@ -195,7 +203,7 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     return (
       <div className="v2-geral-insights" data-testid="banner-insights-v2">
         {topInsights.map((insight) => (
-          <InsightV2 key={insight.id} insight={insight} actions={actions} collapsed={insight.id !== aberto} onExpand={() => setAbertoId(insight.id)} />
+          <InsightV2 key={insight.id} insight={insight} actions={actions} collapsed={insight.id !== aberto} onExpand={() => setEscolha({ id: insight.id, visiveis: topInsights.map((i) => i.id) })} />
         ))}
         {/* O que cada resposta faz, à vista (10.ª crítica). */}
         <p className="v2-geral-insights-help" data-testid="banner-insights-help">«Percebi» tira o aviso de vez. «Agora não» guarda-o até amanhã.</p>

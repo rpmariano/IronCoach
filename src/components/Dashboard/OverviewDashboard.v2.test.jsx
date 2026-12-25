@@ -219,6 +219,31 @@ describe('SmartInsightsBanner v2 — o «Dia da Prova» como secção plana com 
     } finally { detectCoachInsights.mockImplementation(() => INSIGHTS); }
   });
 
+  /* Bloco C, revisão, 7: um aviso grave que chega com um leve aberto abre-se e recolhe o leve; se ele abriu o leve
+     com o grave à vista, fica a escolha dele. */
+  it.each([
+    ['o grave chega depois de ele abrir o leve: abre o grave', false, 'g1'],
+    ['o contrário, ele abriu o leve com o grave à vista: fica o leve', true, 'l2'],
+  ])('%s', async (_n, graveAntes, abertoEsperado) => {
+    const { detectCoachInsights } = await import('../../utils/biEngine');
+    const LEVE = [
+      { id: 'l1', severity: 'info', title: 'Sono curto', message: 'Deita-te mais cedo.', module: 'corpo' },
+      { id: 'l2', severity: 'info', title: 'Água a menos', message: 'Bebe mais.', module: 'corpo' },
+    ];
+    const GRAVE = { id: 'g1', severity: 'critical', title: 'Carga a subir', message: 'Abranda esta semana.', module: 'corrida' };
+    detectCoachInsights.mockImplementation(() => (graveAntes ? [GRAVE, ...LEVE] : LEVE));
+    try {
+      on();
+      const { rerender } = render(<SmartInsightsBanner data={{ v: 1 }} profile={{}} maxItems={3} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Água a menos' }));
+      expect(screen.getByTestId('banner-insight-say-l2')).toBeInTheDocument();
+      detectCoachInsights.mockImplementation(() => [GRAVE, ...LEVE]);
+      rerender(<SmartInsightsBanner data={{ v: 2 }} profile={{}} maxItems={3} />);
+      expect(screen.getByTestId(`banner-insight-say-${abertoEsperado}`)).toBeInTheDocument();
+      expect(screen.getAllByTestId(/^banner-insight-say-/)).toHaveLength(1);
+    } finally { detectCoachInsights.mockImplementation(() => INSIGHTS); }
+  });
+
   it('o contrário: com um só aviso, fica aberto, sem botão no título', () => {
     on();
     render(<SmartInsightsBanner data={{}} profile={{}} maxItems={3} />);
