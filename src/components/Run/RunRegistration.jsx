@@ -65,7 +65,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts, useRowKeys, shiftDraftTexts } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts, useRowKeys, shiftDraftTexts, badFieldIn } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -447,11 +447,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
   const durationProblem = () => raceTimeProblem(runDuration, runDistance);
   // A primeira das duas, para o diálogo de gravar.
-  // Os outros campos d'«O resultado» com erro (as posições e os participantes), para o ✓ do passo.
-  const resultadoComErro = () => !!(positionProblem(position, isRaceMode ? participants : null, savedForm)
-    || positionProblem(ageGroupPosition, participants, { position: savedForm?.ageGroupPosition, participants: savedForm?.participants })
-    || positionProblem(genderPosition, participants, { position: savedForm?.genderPosition, participants: savedForm?.participants })
-    || valueProblem('position', participants, savedForm?.participants));
+  /* O ✓ d'«O resultado» usa os mesmos erros que travam o «Guardar resultado» (Geral, curtos, 2): os campos errados
+     dentro do passo (badFieldIn, o travão do guardar) e o tempo. Era uma lista à parte, só com as posições: com a
+     cadência 9999, a FC média 999 ou o ritmo 99:99 dava ✓. */
+  const resultadoRef = useRef(null);
+  const [resultadoComErro, setResultadoComErro] = useState(false);
+  useEffect(() => {
+    const mau = !!badFieldIn(resultadoRef.current);
+    if (mau !== resultadoComErro) setResultadoComErro(mau);
+  });
   const raceTimeBlock = () => {
     const off = officialTimeProblem();
     if (off) return `Tempo oficial: ${off.message}`;
@@ -4133,9 +4137,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
         {/* ── 2. O RESULTADO ─────────────────────────────────────────────── */}
         {/* O ✓ só com o passo todo sem erros (bloco C, revisão): o tempo pessoal e as posições também, como no guardar. */}
-        {secao(1, 'O resultado', { done: parseDurationToSeconds(officialTime) > 0 && !raceTimeBlock() && !resultadoComErro() }, <>
+        {secao(1, 'O resultado', { done: parseDurationToSeconds(officialTime) > 0 && !raceTimeBlock() && !resultadoComErro }, <>
           {renderAnalysisStates()}
           <div
+            ref={resultadoRef}
             aria-busy={showAnalysis || undefined}
             style={showAnalysis ? { opacity: 0.45, pointerEvents: 'none' } : undefined}
           >

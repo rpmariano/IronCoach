@@ -132,6 +132,35 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(passo()).not.toHaveAttribute('aria-label');
   });
 
+  /* Geral, curtos, 2: o ✓ usa os mesmos erros que travam o «Guardar resultado», e não uma lista à parte: com a
+     cadência 9999, a FC média 999 ou o ritmo máximo 99:99 dava ✓. */
+  it.each([
+    ['a cadência 9999', 'rr-cadencia-media-spm', '9999'],
+    ['a FC média 999', 'rr-fc-media-bpm', '999'],
+    ['o ritmo máximo 99:99', 'rr-pace-max-min-km', '99:99'],
+  ])('com o tempo oficial certo e %s: sem ✓, como o campo que trava o «Guardar resultado»', async (_n, id, valor) => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    const passo = () => screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo()).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+    fireEvent.change(document.getElementById(id), { target: { value: valor } });
+    expect(passo()).not.toHaveAttribute('aria-label');
+    expect(document.getElementById(id)).toHaveAttribute('data-problem');
+  });
+  it('o contrário: com a cadência, a FC e o ritmo possíveis, o ✓ fica', () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    fireEvent.change(document.getElementById('rr-cadencia-media-spm'), { target: { value: '172' } });
+    fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '158' } });
+    fireEvent.change(document.getElementById('rr-pace-max-min-km'), { target: { value: '4:10' } });
+    const passo = screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+  });
+
   /* Bloco C, revisão, extra: no passo 3, «opcional» uma só vez (a etiqueta da secção); o texto começava por «Opcional.». */
   it('«Memórias» diz «opcional» uma só vez', () => {
     entrarPeloPrefill();
