@@ -29,6 +29,7 @@ export default function AssistantAccessCard() {
   const freshTitleId = useId();
   const [tokens, setTokens] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [listaLida, setListaLida] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);       // { tipo: 'erro' | 'info', texto }
   const [fresh, setFresh] = useState(null);   // { token } mostrado uma vez
@@ -41,6 +42,8 @@ export default function AssistantAccessCard() {
     const r = await listAssistantTokens(userId);
     setTokens(r.tokens);
     setLoaded(true);
+    // Uma lista que falhou não é uma lista vazia (21.ª crítica, n.º 12): a frase de falha diz-o, «Sem acessos» não.
+    setListaLida(!!r.ok);
     if (!r.ok) setMsg({ tipo: 'erro', texto: ASSISTANT_MSG_LISTA });
   }, [userId]);
 
@@ -159,7 +162,7 @@ export default function AssistantAccessCard() {
           })}
         </ul>
       )}
-      {loaded && tokens.length === 0 && !fresh && (
+      {loaded && listaLida && tokens.length === 0 && !fresh && (
         <p className="text-[11px] text-[var(--text-3)] mb-3" data-testid="perfil-assistente-vazio">Sem acessos ativos: a assistente não consegue ler nada.</p>
       )}
 

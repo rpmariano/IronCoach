@@ -48,6 +48,14 @@ describe('AssistantAccessCard — utilizador real', () => {
     expect(await screen.findByTestId('perfil-assistente-vazio')).toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 12: uma lista que falhou dizia «Sem acessos ativos» por baixo da frase de falha.
+  it('a lista falhou: a frase de falha, sem «Sem acessos ativos»', async () => {
+    order.mockResolvedValue({ data: null, error: { message: 'sem rede' } });
+    render(<AssistantAccessCard />);
+    expect(await screen.findByText('Não consegui ver os acessos ativos. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.queryByTestId('perfil-assistente-vazio')).toBeNull();
+  });
+
   it('gerar mostra o token uma vez, copia, e "Já guardei" apaga-o', async () => {
     rpc.mockResolvedValue({ data: [{ id: 't2', token: 'ih_SEGREDO_COMPLETO', token_prefix: 'ih_SEGRE', created_at: '2026-10-24T10:00:00Z' }], error: null });
     render(<AssistantAccessCard />);

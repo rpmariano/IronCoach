@@ -356,3 +356,30 @@ describe('Início v2: um só h1 (2.ª crítica, 2026-11-28)', () => {
   });
 });
 
+/* 21.ª crítica, n.º 1 e 12: com os planos e as refeições ainda a carregar, o Início dizia «Sem plano acordado» e
+   «Ainda sem refeições hoje», com os convites. */
+describe('Início — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até as fatias chegarem: «A carregar…» no «Hoje» e na nutrição, sem os vazios nem os convites', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ meals: [], dataPending: true, loadedSlices: {} });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    expect(screen.getByTestId('home-v2-today-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('home-v2-nutrition-loading')).toHaveTextContent('A carregar…');
+    expect(screen.queryByTestId('home-v2-no-plan-cta')).toBeNull();
+    expect(screen.queryByTestId('home-v2-nutrition-empty')).toBeNull();
+  });
+
+  it('o contrário: lidas, os vazios de sempre', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ meals: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true, meals: true, profile: true, goalHistory: true } });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    expect(screen.queryByTestId('home-v2-today-loading')).toBeNull();
+    expect(screen.getByTestId('home-v2-no-plan-cta')).toBeInTheDocument();
+    expect(screen.getByTestId('home-v2-nutrition-empty')).toBeInTheDocument();
+  });
+});
+

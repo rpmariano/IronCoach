@@ -364,3 +364,41 @@ describe('Perfil — Design v2 desligado', () => {
     expect(screen.getByTestId('perfil-privacidade-tabelas')).toHaveAttribute('style');
   });
 });
+
+/* 21.ª crítica, n.º 1 e 12: com o perfil ainda a carregar, os campos apareciam vazios e editáveis; e a Memória da
+   Carol dizia «Ainda sem notas» antes de as ler. */
+describe('Perfil — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {}, coachNotesReadFor: null }));
+
+  it('até o perfil chegar: «A carregar…» nas páginas com campos, e nenhum campo à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {} });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.getByTestId(`perfil-loading-${k}`)).toHaveAttribute('aria-busy', 'true');
+    // O Armário (as sapatilhas e os exercícios) não tem campos do perfil.
+    const doPerfil = (els) => els.filter((e) => e.closest('.tab-swipe-page')?.querySelector('h2')?.textContent !== 'Armário');
+    expect(doPerfil(screen.queryAllByRole('textbox'))).toHaveLength(0);
+    expect(doPerfil(screen.queryAllByRole('spinbutton'))).toHaveLength(0);
+  });
+
+  it('o contrário: com o perfil lido, os campos e sem «A carregar…»', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: { profile: true } });
+    render(<Perfil />);
+    expect(screen.queryByTestId('perfil-loading-pessoal')).toBeNull();
+    expect(screen.queryAllByRole('textbox').length).toBeGreaterThan(0);
+  });
+
+  it('a Memória: sem as notas lidas, «A carregar…»; lidas e sem nenhuma, «Ainda sem notas»', async () => {
+    ligarV2();
+    useAppStore.setState({ coachNotes: [], coachNotesReadFor: null, reloadCoachNotes: () => Promise.resolve([]) });
+    const r = render(<Perfil />);
+    expect(screen.getByTestId('coach-memory-loading')).toBeInTheDocument();
+    expect(screen.queryByText(/Ainda sem notas/)).toBeNull();
+    act(() => { useAppStore.setState({ coachNotesReadFor: 'user-1' }); });
+    expect(screen.queryByTestId('coach-memory-loading')).toBeNull();
+    expect(screen.getByText(/Ainda sem notas/)).toBeInTheDocument();
+    r.unmount();
+  });
+});
+

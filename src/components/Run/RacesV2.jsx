@@ -3,6 +3,7 @@ import RegisterButton from '../shared/RegisterButton';
 import '../../styles/v2-components.css';
 import { ChevronRight } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { groupRaces, countdownLabel } from '../../utils/raceList';
@@ -68,6 +69,7 @@ function Row({ race, meta, right, rightLabel, next = false, action = null, onOpe
 
 export default function RacesV2() {
   const { raceEvents, runs, profile, setEditingRaceId, setOpenCreationMode } = useAppStore();
+  const provasLidas = useSlicesReady(['races']);
   const today = todayISO();
   const { view: cupView, listing } = useCupListing();
   const [todas, setTodas] = useState(false);
@@ -102,13 +104,16 @@ export default function RacesV2() {
 
   const metaOf = (race, extra) => [kmText(race.distance_km), extra].filter(Boolean).join(' · ');
   const trofeuRegistar = trofeu?.porRegistar || [];
+
   const concluidasVisiveis = todas ? concluidas : concluidas.slice(0, CONCLUIDAS_MAX);
 
   return (
     <div className="v2-screen v2-enter pb-2" data-testid="races-v2">
       <ScreenTitleV2 title="Provas" testId="races-title" />
 
-      {!total && !listing && <p className="v2-sub" data-testid="races-v2-empty">Ainda sem provas marcadas. Marca uma e montamos o plano até lá.</p>}
+      {/* Até as provas chegarem, «A carregar…» em vez de «Ainda sem provas marcadas» (21.ª crítica, n.º 1 e 12). */}
+      {!provasLidas && !total && !listing && <ACarregar className="v2-sub" testId="races-v2-loading" />}
+      {provasLidas && !total && !listing && <p className="v2-sub" data-testid="races-v2-empty">Ainda sem provas marcadas. Marca uma e montamos o plano até lá.</p>}
 
       {(proximas.length > 0 || listing) && (
         <section aria-label="Próximas" className="v2-rl-list" data-testid="races-v2-proximas">

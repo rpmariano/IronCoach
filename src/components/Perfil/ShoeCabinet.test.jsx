@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -291,5 +291,24 @@ describe('ShoeCabinet', () => {
     await act(async () => { vi.advanceTimersByTime(9000); });
     expect(deleteShoe).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+/* 21.ª crítica, n.º 1 e 12: com as sapatilhas ainda a carregar, o armário dizia-se vazio. */
+describe('ShoeCabinet — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até as sapatilhas chegarem: «A carregar…», sem «Ainda não tens sapatilhas»', () => {
+    seed({ shoes: [], dataPending: true, loadedSlices: {} });
+    renderCabinet();
+    expect(screen.getByTestId('shoes-loading')).toHaveTextContent('A carregar…');
+    expect(screen.queryByText(/Ainda não tens sapatilhas/)).toBeNull();
+  });
+
+  it('o contrário: lidas e sem nenhuma, o vazio de sempre', () => {
+    seed({ shoes: [], dataPending: true, loadedSlices: { shoes: true } });
+    renderCabinet();
+    expect(screen.queryByTestId('shoes-loading')).toBeNull();
+    expect(screen.getByText(/Ainda não tens sapatilhas/)).toBeInTheDocument();
   });
 });

@@ -896,6 +896,7 @@ export const useAppStore = create((set, get) => ({
   // A Carol escreve-os pela ferramenta save_coach_note; o atleta lê, corrige
   // e acrescenta os seus aqui — é memória partilhada, não um registo dela.
   coachNotes: [],
+  coachNotesReadFor: null,
 
   reloadCoachNotes: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
@@ -906,9 +907,11 @@ export const useAppStore = create((set, get) => ({
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    if (error) { console.error('Error loading coach notes:', error); return []; }
+    // Uma falha conta como lida, como antes: o aviso de falha é o n.º 2, à espera do Rui.
+    if (error) { console.error('Error loading coach notes:', error); if (still()) set({ coachNotesReadFor: userId }); return []; }
     if (!still()) return [];
-    set({ coachNotes: data || [] });
+    // De que conta já se leram (21.ª crítica, n.º 1 e 12): até lá, a Memória diz «A carregar…», não «Ainda sem notas».
+    set({ coachNotes: data || [], coachNotesReadFor: userId });
     return data || [];
   },
 
@@ -2464,7 +2467,7 @@ const sliceSeq = {}; // por fatia, o carregamento que a escreveu por último
 
 const EMPTY_DATA = {
   profile: null, isAdmin: false, meals: [], runs: [], gymSessions: [], bodyAssessments: [], waterLogs: [], goalHistory: [],
-  coachMessages: [], coachSuggestions: [], coachLoading: false, coachIntent: null, coachNotes: [], dailySummaryLoading: false, raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
+  coachMessages: [], coachSuggestions: [], coachLoading: false, coachIntent: null, coachNotes: [], coachNotesReadFor: null, dailySummaryLoading: false, raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
   percentileSnapshots: [], leaderboardEntries: [],
   trainingLoadedFor: null,
   loadedSlices: {},

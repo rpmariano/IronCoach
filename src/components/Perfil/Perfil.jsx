@@ -3,6 +3,7 @@ import AccountDeletionSection from './AccountDeletionSection';
 import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import Button from '../shared/Button';
 import { supabase } from '../../lib/supabase';
 import { ensurePushSubscription, forgetPushSubscriptionOnThisDevice } from '../../lib/push';
@@ -198,6 +199,9 @@ export default function Perfil() {
   const tabs = TABS.filter((t) => tabKeys.includes(t.key));
   const pageIdx = (k) => tabKeys.indexOf(k);
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
+  /* Até o perfil chegar, «A carregar…» no lugar dos campos (21.ª crítica, n.º 1 e 12): vazios e editáveis, guardar
+     escrevia por cima do que estava na base. */
+  const perfilLido = useSlicesReady(['profile']) && !!profile;
   const [tab, setTab] = useState('perfil');
   // O ecrã do consentimento das tabelas (Fase 5) — ecrã inteiro por portal,
   // como o onboarding: não é um separador nem um formulário deste ecrã.
@@ -750,6 +754,8 @@ export default function Perfil() {
         className="tab-swipe-carousel"
       >
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
+          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-pessoal" />}
+          <div className={GAP} hidden={!perfilLido}>
           {/* A pessoa e a conta separadas por título, na mesma página (12.ª crítica, P3). */}
           <h2 className={v2 ? 'v2-sec-h is-big' : 'sr-only'}>{v2 ? 'Sobre ti' : 'Pessoal'}</h2>
           <div className={CARD}>
@@ -1008,9 +1014,12 @@ export default function Perfil() {
 
           {/* Apagar a conta, com 14 dias para se arrepender (decisão do Rui, 2026-11-30). */}
           <AccountDeletionSection className={CARD} />
+          </div>
       </div>
 
       <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[1])}>
+          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-metas" />}
+          <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Metas</h2>
           {/* Bug #41 (2026-09-22): Metas é só o que o atleta quer atingir — a
               altura e o peso atual são medições e passaram para o Pessoal.
@@ -1171,6 +1180,7 @@ export default function Perfil() {
             </p>
 
           </div>
+          </div>
       </div>
 
       {/* Vitrina — os badges, um cartão só (2026-09-22). Nasceu com dois: os
@@ -1252,6 +1262,8 @@ export default function Perfil() {
       </div>
 
       <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('coach')}>
+          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-coach" />}
+          <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Carol</h2>
           {/* "Objetivos com o Coach" (botão "Pedir ao Coach para definir
               objetivos") foi removido — nunca chegou a chamar a Edge Function
@@ -1603,6 +1615,7 @@ export default function Perfil() {
               a null para todos. A coluna em si não foi apagada, mas desde
               que a suggest-goals foi removida (2026-08-23) já não tem
               leitor nenhum — está morta. */}
+          </div>
       </div>
       </div>
 

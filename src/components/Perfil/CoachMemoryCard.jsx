@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Brain, Plus, Trash2, Pencil, Check, Loader2, MessageCircle, HelpCircle } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { accountIdOf } from '../../utils/accountId';
+import ACarregar from '../shared/ACarregar';
 import { useToast } from '../shared/ToastProvider';
 import Button from '../shared/Button';
 import PremiumModal from '../shared/PremiumModal';
@@ -91,6 +92,12 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
   useEffect(() => { reloadCoachNotes(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const notes = (coachNotes || []).filter((n) => !hidden.has(n.id));
+  /* Até as notas desta conta chegarem, «A carregar…» em vez de «Ainda sem notas» (21.ª crítica, n.º 1 e 12). Na demo
+     não há notas no servidor para ler. */
+  const notasLidas = useAppStore((s) => {
+    const id = accountIdOf(s);
+    return id === 'demo-user' || (!!id && s.coachNotesReadFor === (s.session?.user?.id || s.profile?.id)) || (s.coachNotes || []).length > 0;
+  });
 
   const resetAdd = () => { setAdding(false); setDraftNote(''); setDraftCat('preferencia_alimentar'); };
 
@@ -218,7 +225,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
         )}
       </p>
 
-      {notes.length === 0 && !adding && (
+      {!notasLidas && notes.length === 0 && !adding && <ACarregar className="text-[11px] text-[var(--text-3)] italic mb-4" testId="coach-memory-loading" />}
+      {notasLidas && notes.length === 0 && !adding && (
         <p className="text-[11px] text-[var(--text-3)] italic mb-4">
           Ainda sem notas. À medida que falares com a Carol, ela vai registando aqui o que for
           importante. Ou podes começar tu.

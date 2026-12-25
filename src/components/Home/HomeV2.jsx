@@ -24,6 +24,7 @@ import { dayStatus, raceOfDay, openPlanItems, partialDayText, raceDayPhase } fro
 import { divergenceTextV2 } from '../../utils/planDivergence';
 import { useCupListing } from '../../utils/useCup';
 import RegisterButton from '../shared/RegisterButton';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import DayStateLegend from '../shared/DayStateLegend';
 import CheckinCard from './CheckinCard';
 import GettingStartedCard from './GettingStartedCard';
@@ -676,6 +677,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     setTimeout(() => document.querySelector('[data-testid="home-v2-week-day"][aria-pressed="true"]')?.focus(), 0);
   };
   const foraDeHoje = diaEscolhido !== today;
+  /* Até os planos, as provas e as refeições chegarem, «A carregar…» em vez de «Sem plano acordado» ou de «Ainda sem
+     refeições hoje» (21.ª crítica, n.º 1 e 12). */
+  const planoLido = useSlicesReady(['plans', 'planItems', 'races']);
+  const nutricaoLida = useSlicesReady(['meals', 'profile', 'goalHistory']);
   const itensEscolhido = useMemo(() => {
     if (!foraDeHoje) return [];
     const dia = semanaVista.find((d) => d.dateISO === diaEscolhido);
@@ -1045,7 +1050,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ) : (
       <>
       {semanaFeita && <div className="v2-embed" style={{ marginTop: 0, marginBottom: 8 }}><WeekDoneRibbon done={semanaFeita} /></div>}
-      {semPlano ? (
+      {!planoLido ? (
+        <ACarregar testId="home-v2-today-loading" />
+      ) : semPlano ? (
         <div className="v2-panel v2-today" data-testid="home-v2-today">
           <b className="v2-today-t">{semPlano.title}</b>
           <span className="v2-today-s">{semPlano.body}</span>
@@ -1057,7 +1064,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
           Só com plano aceite em curso; sem plano, o cartão de cima já diz o que fazer. */}
-      {(temPlano || temJanela) && (
+      {planoLido && (temPlano || temJanela) && (
         <button type="button" className="v2-row is-solo v2-home-plano" data-testid="home-v2-plano" onClick={() => useAppStore.getState().setOpenCreationMode('plano')}>
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">
@@ -1075,7 +1082,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {!foraDeHoje && (
       <>
       <h2 className="v2-label">Nutrição de hoje</h2>
-      {kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (
+      {!nutricaoLida ? (
+        <ACarregar testId="home-v2-nutrition-loading" />
+      ) : kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (
         <div className="v2-panel v2-empty" data-testid="home-v2-nutrition-empty">
           <span>Ainda sem refeições hoje. O objetivo são {nf0.format(kcal.target)} kcal e {nf0.format(prot.target)} g de proteína.</span>
           {onRegisterMeal && <button type="button" className="v2-act is-acc" onClick={onRegisterMeal}>Registar uma refeição</button>}

@@ -700,3 +700,23 @@ describe('PlanoScreen — o lembrado só vale no regresso de um registo', () => 
     useAppStore.setState({ activeTab: real.activeTab, session: real.session });
   });
 });
+
+/* 21.ª crítica, n.º 1 e 12: com os planos ainda a carregar, o ecrã dizia «Sem plano acordado» e pedia um plano. */
+describe('PlanoScreen — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até os planos chegarem: «A carregar…», ocupado, sem «Sem plano acordado» nem o pedido', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: {} });
+    const bloco = screen.getByTestId('plano-loading');
+    expect(bloco).toHaveTextContent('A carregar…');
+    expect(bloco).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Sem plano acordado')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pedir um plano/ })).toBeNull();
+  });
+
+  it('o contrário: lidos e sem plano, o vazio de sempre', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true } });
+    expect(screen.queryByTestId('plano-loading')).toBeNull();
+    expect(screen.getByText('Sem plano acordado')).toBeInTheDocument();
+  });
+});
