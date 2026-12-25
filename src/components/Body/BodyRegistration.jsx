@@ -537,8 +537,6 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    // Junta-se um print: o «Anular» dos prints sai (revisão de 7674f3f8).
-    mostrarAnular.tirarTodos();
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
       setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
@@ -552,6 +550,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
         const { dataUrl, base64 } = await compressImage(file);
         // O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4).
         if (photosRef.current.length >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        /* A imagem entra: o «Anular» dos prints sai, na mesma atualização que a junta (revisão de b3283fdb; bloqueava).
+           Saía ao escolher o ficheiro, e um aviso nascido durante a compressão repunha por cima do que entrou. Uma
+           imagem que não se lê, ou que o limite recusa, não muda nada: o aviso fica. */
+        mostrarAnular.tirarTodos();
         photosRef.current = [...photosRef.current, { dataUrl, base64 }];
         setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).

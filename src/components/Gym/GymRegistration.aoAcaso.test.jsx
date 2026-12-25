@@ -7,12 +7,13 @@ import fs from 'node:fs';
 
 vi.setConfig({ testTimeout: 20000 });
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+// `lento`: a compressão fica pendente até o modelo a soltar (`lentos`, revisão de b3283fdb).
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), lento: false, lentos: [] }));
 vi.mock('../../lib/supabase', () => {
   const chain = () => { const c = { select: () => c, eq: () => c, order: () => c, limit: () => Promise.resolve({ data: [], error: null }), then: (r) => Promise.resolve({ data: [], error: null }).then(r) }; return c; };
   return { supabase: { from: () => ({ ...chain(), update: () => ({ eq: () => Promise.resolve({ error: null }) }) }) }, invokeEdgeFunctionWithTimeout: (...a) => mocks.invoke(...a) };
 });
-vi.mock('../../lib/image', () => ({ compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }) }));
+vi.mock('../../lib/image', () => ({ compressImage: () => (mocks.lento ? new Promise((res) => { mocks.lentos.push(() => res({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })); }) : Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })) }));
 import { corre, gera } from '../../test/aoAcaso/ginasio';
 import { rnd, encolhe, tipoDe } from '../../test/aoAcaso/corrida';
 
@@ -38,6 +39,14 @@ describe('registo de ginásio ao acaso: sementes fixas', () => {
 });
 
 describe('registo de ginásio: sequências escritas à mão', () => {
+  /* Revisão de b3283fdb (bloqueava): o «Anular» sai quando a imagem entra, e não ao escolher o ficheiro. */
+  it('ler 2 prints, a gravação falha, um 3.º a comprimir, «Seguir sem os prints», o 3.º entra: o «Anular» sai', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: {}, ex: [20] }, { t: 'junta', c: {}, ex: [30] }, { t: 'ler', ja: true },
+      { t: 'junta', c: {}, ex: [10], lento: true }, { t: 'segue' }, { t: 'entra' }, { t: 'anula' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   it('os casos dos dois blocos com o mesmo nome', async () => {
     const casos = [
       [{ t: 'junta', c: {}, ex: [10, 5] }, { t: 'ler', ja: true }, { t: 'ler', ja: true, menosEx: 1 }, { t: 'guarda' }],

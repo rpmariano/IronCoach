@@ -8,7 +8,8 @@ import fs from 'node:fs';
 vi.setConfig({ testTimeout: 20000 });
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), updates: [], diploma: null }));
+// `lento`: a compressão fica pendente até o modelo a soltar (`lentos`, revisão de b3283fdb).
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), updates: [], diploma: null, lento: false, lentos: [] }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (t) => ({
@@ -26,7 +27,7 @@ vi.mock('../../lib/supabase', () => ({
   },
   invokeEdgeFunctionWithTimeout: (...a) => mocks.invoke(...a),
 }));
-vi.mock('../../lib/image', () => ({ compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAAA', base64: 'AAA' }) }));
+vi.mock('../../lib/image', () => ({ compressImage: () => (mocks.lento ? new Promise((res) => { mocks.lentos.push(() => res({ dataUrl: 'data:image/jpeg;base64,AAAA', base64: 'AAA' })); }) : Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAAA', base64: 'AAA' })) }));
 import { corre, gera, rnd, encolhe, tipoDe } from '../../test/aoAcaso/corrida';
 
 const CENARIOS = ['livre', 'planos', 'provas', 'hub', 'inicio'];
@@ -49,6 +50,21 @@ describe('registo de corrida ao acaso: sementes fixas', () => {
 });
 
 describe('registo de corrida: sequências escritas à mão', () => {
+  /* Revisão de b3283fdb (bloqueava): o «Anular» sai quando a imagem entra, e não ao escolher o ficheiro. Um 3.º print
+     a comprimir, «Seguir sem os prints» logo a seguir, o 3.º entra: o «Anular» já não está. */
+  it('ler 2 prints, a gravação falha, um 3.º a comprimir, «Seguir sem os prints», o 3.º entra: o «Anular» sai', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 12.3, dur: 4000 } }, { t: 'junta', c: { fc: 150 } }, { t: 'ler', ja: true },
+      { t: 'junta', c: { dplus: 80 }, lento: true }, { t: 'segue' }, { t: 'entra' }, { t: 'anula' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
+  it('com prints, um a comprimir, tirar um e «Anular» antes de ele entrar: repõe; depois entra', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'junta', c: { dist: 12.3 } }, { t: 'junta', c: { fc: 150 } }, { t: 'junta', c: {}, lento: true }, { t: 'tira', i: 0 }, { t: 'desfaz' }, { t: 'entra' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   /* Revisão do print trocado, 4: o «Anular» do «Seguir sem os prints» não apaga o que se escreveu entretanto. */
   it('«Seguir sem os prints», escrever a distância e «Anular»: a distância escrita fica', async () => {
     const f = await corre(mocks, 'livre', [

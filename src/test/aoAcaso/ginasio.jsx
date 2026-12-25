@@ -48,7 +48,9 @@ const intacto = (b) => b.lv != null && b.v === b.lv;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 export async function corre(mocks, cenario, ops, { log = null } = {}) {
-  cleanup(); media.clear(); localStorage.clear(); mocks.invoke.mockReset();
+  cleanup(); media.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.lento = false; if (mocks.lentos) mocks.lentos.length = 0;
+  // Prints escolhidos com a compressão pendente (revisão de b3283fdb): entram em «entra», ou antes de uma op que não os espera.
+  const espera = [];
   let pend = null; let falha = false; const envios = [];
   mocks.invoke.mockImplementation((fn, o) => {
     if (o.body.mode === 'preview') return new Promise((res) => { pend = res; });
@@ -118,8 +120,21 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
     });
   };
 
+  /* A imagem pendente entra (revisão de b3283fdb; bloqueava): fica no fim, os prints passam a estar por ler, e os
+     «Anular» saem, também o que nasceu durante a compressão. */
+  const entra = async (nome) => {
+    const E = espera.shift(); mocks.lentos.shift()(); await T(5);
+    m.fotos.push(E); m.lida = false; m.tentou = false; sujo = true; anula = null; desfaz = null;
+    if (nf() !== m.fotos.length) return `${nome}: prints ${nf()} em vez de ${m.fotos.length} depois de entrar`;
+    if (btn(/^Anular$/)) return `${nome}: o «Anular» ficou depois de o print entrar`;
+    return null;
+  };
+  const COM_ESPERA = ['escreve', 'mesmo', 'tira', 'anula', 'desfaz', 'segue', 'junta', 'entra'];
+
   for (const op of ops) {
     const nome = JSON.stringify(op); abre();
+    if (op.t === 'entra') { if (espera.length) { const e = await entra(nome); if (e) return e; } continue; }
+    if (!COM_ESPERA.includes(op.t)) while (espera.length) { const e = await entra(`${nome} (antes, a pendente)`); if (e) return e; }
     if (op.t === 'escreve' || op.t === 'mesmo') {
       const e = el(op.f); const alvo = op.t === 'mesmo' ? e.value : op.v;
       if (op.t === 'mesmo' && !alvo) continue;
@@ -145,9 +160,13 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       m.b.push({ nome: n, v: 0, lv: null, ord: 0, p: null }); sujo = true;
     }
     if (op.t === 'junta') {
-      if (m.fotos.length >= 4) continue;
+      if (m.fotos.length + espera.length >= 4) continue;
       prints += 1; const n = m.fotos.length;
-      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p'], `p${prints}.jpg`, { type: 'image/jpeg' })] } }); await T(5);
+      mocks.lento = !!op.lento;
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p'], `p${prints}.jpg`, { type: 'image/jpeg' })] } });
+      mocks.lento = false; await T(5);
+      // Com a compressão pendente, ainda não entrou, e nada muda (o «Anular» também fica).
+      if (op.lento) { if (nf() !== n) return `${nome}: entrou antes de comprimir`; espera.push({ pid: prints, c: op.c, ex: op.ex }); continue; }
       if (nf() !== n + 1) return `${nome}: print não entrou`;
       m.fotos.push({ pid: prints, c: op.c, ex: op.ex }); m.lida = false; m.tentou = false; sujo = true;
       anula = null; desfaz = null; // juntar um print tira os dois «Anular» (revisão de 7674f3f8)
@@ -302,7 +321,7 @@ export function gera(R, cen, n, sem = []) {
   const min = () => 2 + Math.floor(R() * 60) + Math.floor(R() * 10) / 10;
   const LID = { dur: () => 1800 + 60 * Math.floor(R() * 60), cal: () => 150 + Math.floor(R() * 500), fcm: () => 100 + Math.floor(R() * 60), nome: () => pick(['Peito', 'Costas', 'Pernas', 'Core', 'Braços']) };
   const VAL = { dur: () => String(20 + Math.floor(R() * 70)), cal: () => String(LID.cal()), fcm: () => String(LID.fcm()), nome: () => `Meu ${pick(['A', 'B', 'C', 'D'])}` };
-  const pesos = [['escreve', 3], ['apaga', 1], ['mesmo', 1], ['bloco', 3], ['manual', 0.4], ['junta', 4], ['tira', 2.5], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 1], ['anula', 2], ['desfaz', 1.5], ...(cen === 'planos' ? [['plano', 3]] : [])].filter(([t]) => !sem.includes(t));
+  const pesos = [['escreve', 3], ['apaga', 1], ['mesmo', 1], ['bloco', 3], ['manual', 0.4], ['junta', 4], ['tira', 2.5], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 1], ['anula', 2], ['desfaz', 1.5], ['lenta', 1.5], ['entra', 1.5], ...(cen === 'planos' ? [['plano', 3]] : [])].filter(([t]) => !sem.includes(t));
   const tot = pesos.reduce((a, b) => a + b[1], 0);
   const out = cen === 'planos' ? [{ t: 'plano', q: 'A' }] : [];
   for (let i = 0; i < n; i++) {
@@ -311,7 +330,8 @@ export function gera(R, cen, n, sem = []) {
     else if (t === 'apaga') out.push({ t: 'escreve', f, v: '' });
     else if (t === 'mesmo') out.push({ t, f });
     else if (t === 'bloco') out.push({ t, i: Math.floor(R() * 4), v: min() });
-    else if (t === 'junta') { const c = {}; for (const g of F) if (R() < 0.5) c[g] = LID[g](); out.push({ t, c, ex: sem.includes('ex') ? [] : Array.from({ length: Math.floor(R() * 3) }, min) }); }
+    else if (t === 'junta' || t === 'lenta') { const c = {}; for (const g of F) if (R() < 0.5) c[g] = LID[g](); out.push({ t: 'junta', c, ex: sem.includes('ex') ? [] : Array.from({ length: Math.floor(R() * 3) }, min), ...(t === 'lenta' ? { lento: true } : {}) }); }
+    else if (t === 'entra') out.push({ t });
     else if (t === 'tira') out.push({ t, i: Math.floor(R() * 4) });
     else if (t === 'ler') {
       const o = { t, ja: R() < 0.7 };

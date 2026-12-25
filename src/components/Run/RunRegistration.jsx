@@ -1590,8 +1590,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    // Junta-se um print: o «Anular» dos prints sai (revisão de 7674f3f8).
-    mostrarAnular.tirarTodos();
     // Os prints da corrida já gravada que não estão à vista (rascunho
     // reaberto e ainda por carregar) contam para o limite: a reanálise
     // mantém-nos, e o servidor recusa mais de MAX_PHOTOS no total.
@@ -1614,6 +1612,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         /* O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4): enquanto comprimia, os
            prints podiam ter mudado. */
         if (runPhotosRef.current.length + hiddenKept >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        /* A imagem entra: o «Anular» dos prints sai, na mesma atualização que a junta (revisão de b3283fdb; bloqueava).
+           Saía ao escolher o ficheiro, e um aviso nascido durante a compressão repunha por cima do que entrou. Uma
+           imagem que não se lê, ou que o limite recusa, não muda nada: o aviso fica. */
+        mostrarAnular.tirarTodos();
         runPhotosRef.current = [...runPhotosRef.current, { dataUrl, base64 }];
         setRunPhotos(runPhotosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
