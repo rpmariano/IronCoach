@@ -18,6 +18,8 @@ export default function MealSheet({ day, onClose }) {
   const weekday = formatWeekday(day?.dateISO);
   return (
     <Sheet
+      // O «voltar» fecha-a sem mudar de ecrã: O plano fica onde estava (revisão do reporScroll).
+      keepScrollOnBack
       eyebrow={`Sugestão alimentar · ${weekday}`}
       eyebrowTone="v2-ink2"
       title={model?.kcal ? (

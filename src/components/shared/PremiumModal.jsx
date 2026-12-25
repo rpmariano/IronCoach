@@ -20,6 +20,8 @@ export default function PremiumModal({
   maxWidth = 'max-w-md',
   enableDrag = true,
   testId,
+  /* O «voltar» que a fecha deixa o ecrã onde estava (o reporScroll, como no menu do «+» e na folha da água). */
+  keepScrollOnBack = false,
 }) {
   const [isClosing, setIsClosing] = useState(false);
   // Um id por folha (17.ª crítica, P2): com duas abertas, «modal-title» repetia-se e o nome da de cima
@@ -53,7 +55,7 @@ export default function PremiumModal({
     if (!box) return undefined;
     const back = document.activeElement;
     const requestClose = () => dismissRef.current?.();
-    const popClose = pushCloseStack(requestClose);
+    const popClose = pushCloseStack(requestClose, { keepScroll: keepScrollOnBack });
     const SEL = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const focusables = () => [...box.querySelectorAll(SEL)].filter((el) => !el.closest('[hidden]'));
     box.focus?.({ preventScroll: true });

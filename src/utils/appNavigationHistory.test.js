@@ -112,6 +112,17 @@ describe('useAppNavigationHistory', () => {
       expect(y).toBe(0);
       folha.unmount();
     });
+    /* Revisão do reporScroll: abrir um registo também para a reposição. */
+    it('abriu-se um registo entretanto: o scroll de antes já não se repõe', () => {
+      const { rerender } = setup();
+      const folha = renderHook(marcada);
+      act(() => { firePopState(); });
+      rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      folha.unmount();
+    });
   });
 
   /* 15.ª crítica, P1: o «+» numa sessão nova saía da app. A folha fechava, o history.back() da entrada

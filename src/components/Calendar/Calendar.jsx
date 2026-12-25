@@ -658,6 +658,8 @@ export default function Calendar({ header = null }) {
         isOpen={!!raceToDelete}
         race={raceToDelete}
         onClose={() => setRaceToDelete(null)}
+        // O «voltar» é «Cancelar»: o Calendário fica onde estava (revisão do reporScroll).
+        keepScrollOnBack
       />
 
       <CreatedRecordModal />

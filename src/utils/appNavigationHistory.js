@@ -219,8 +219,8 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
     stack.push(current);
     pushEntry();
   }, [activeTab, isCreatingOrEditing, ready, screenKey]);
-  // O separador ou o ecrã mudou: o scroll de antes já não é deste ecrã (revisão de af2294dc).
-  useEffect(() => { pararReporRef.current?.(); pararReporRef.current = null; }, [activeTab, screenKey]);
+  // O separador ou o ecrã mudou, ou abriu-se um registo: o scroll de antes já não é deste ecrã (revisão de af2294dc).
+  useEffect(() => { pararReporRef.current?.(); pararReporRef.current = null; }, [activeTab, screenKey, isCreatingOrEditing]);
 
   useEffect(() => {
     const handlePopState = () => {

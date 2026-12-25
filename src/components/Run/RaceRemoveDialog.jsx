@@ -26,7 +26,7 @@ const fmtDay = (iso) => {
 const fmtKm = (km) => (Number(km) > 0 ? `${String(Math.round(Number(km) * 100) / 100).replace('.', ',')} km` : '');
 const runLabel = (run) => [fmtDay(run?.date), fmtKm(run?.distance_km)].filter(Boolean).join(' · ');
 
-export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId = null, onClose, onCleared, onDeleted }) {
+export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId = null, onClose, onCleared, onDeleted, keepScrollOnBack = false }) {
   const { runs, profile, session, coachPlans } = useAppStore();
   const { showToast } = useToast();
   const userId = session?.user?.id || profile?.id;
@@ -64,7 +64,7 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
       { key: 'keep', title: 'Apagar só o resultado', help: 'A corrida fica no histórico, como treino, sem o tempo oficial nem a classificação.' },
     ];
     return (
-      <PremiumModal isOpen onClose={close} title="Eliminar registo" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm">
+      <PremiumModal isOpen onClose={close} title="Eliminar registo" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm" keepScrollOnBack={keepScrollOnBack}>
         <div className="v2-fol" data-testid="race-remove-record">
           <p className="v2-fol-p">
             {nome} fica na agenda e volta a «agendada», para a registares outra vez. O balanço da Carol sai;
@@ -126,7 +126,7 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
   };
 
   return (
-    <PremiumModal isOpen onClose={close} title="Eliminar prova" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm">
+    <PremiumModal isOpen onClose={close} title="Eliminar prova" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm" keepScrollOnBack={keepScrollOnBack}>
       <div className="v2-fol" data-testid="race-remove-race">
         <p className="v2-fol-p">{message}</p>
         <div className="v2-fol-actions">
