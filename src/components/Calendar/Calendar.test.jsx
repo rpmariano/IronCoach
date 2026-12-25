@@ -244,6 +244,8 @@ describe('Calendário — filtro', () => {
     expect(screen.queryByText('Prova feita')).not.toBeInTheDocument();
     expect(screen.queryByText('Corrida da tarde')).not.toBeInTheDocument();
     expect(screen.getByTestId('calendar-filter-clear')).toHaveTextContent('Provas por realizar');
+    // Bloco C da 20.ª (área 1, P3 7): o × não encolhe, mesmo com o nome em duas linhas.
+    expect(screen.getByTestId('calendar-filter-clear').querySelector('svg')).toHaveClass('shrink-0');
 
     fireEvent.click(screen.getByTestId('calendar-filter-prova-concluida'));
     expect(screen.queryByText('Prova por fazer')).not.toBeInTheDocument();

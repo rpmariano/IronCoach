@@ -559,7 +559,8 @@ export default function Calendar({ header = null }) {
               className="v2-act" style={{ margin: '-8px 0' }}
             >
               {activeFilterLabel}
-              <X size={16} aria-hidden="true" />
+              {/* shrink-0 (bloco C da 20.ª, área 1, P3 7): com um nome de duas linhas o × ficava com 0 px. */}
+              <X size={16} aria-hidden="true" className="shrink-0" />
             </button>
           )}
         </div>
