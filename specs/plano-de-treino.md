@@ -170,8 +170,11 @@ aceitou o plano todo e a primeira semana não ficou). Quatro regras:
   prova delas.
 - Uma proposta nova recusa todas as pendentes de treino. Só a troca da parte 2
   deixa ficar a primeira (`pendingPair`): há duas partes seguidas por aceitar, e a
-  nova começa no dia da segunda, ou só tem treinos na semana dela. Toma o lugar da
-  segunda, com o período e a prova dela, e não promete outra.
+  nova começa no dia da segunda, sem ser para outra prova. Toma o lugar da
+  segunda, com o período e a prova dela, e não promete outra. O período nunca se
+  estica: só com alguns dias dessa semana, a ferramenta devolve um erro com os
+  treinos atuais, sem recusar nem gravar nada, e a Carol propõe a semana inteira
+  (`secondWeekError`).
 - Grava-se exatamente o que a folha mostrou. `answerPlan(planId, accept,
   { partes })` confere na base, antes da primeira escrita, que as pendentes são
   `partes` e que não há outra prometida por pedir; se não bater certo, aceitar

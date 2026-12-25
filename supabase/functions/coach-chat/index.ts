@@ -4574,6 +4574,27 @@ type PendingPair = { first: PendingPart; second: PendingPart };
 // deno-lint-ignore no-explicit-any
 const isTrainingPlanRow = (p: any): boolean => (p?.coach_plan_items || []).some((i: any) => i?.kind === "corrida" || i?.kind === "ginasio");
 
+/** A segunda parte por aceitar só se troca inteira: ao aceitar, a semana nova toma
+ *  o lugar da que lá está, e um treino que ela não diga desaparecia sem a folha o
+ *  mostrar. `starts`: a proposta começa no dia da segunda. null se está inteira. */
+// deno-lint-ignore no-explicit-any
+function secondWeekError(second: any, starts: boolean, items: any[], todayISO: string): string | null {
+  // deno-lint-ignore no-explicit-any
+  const current: any[] = (second.coach_plan_items || []).filter((i: any) => i.planned_date >= todayISO)
+    // deno-lint-ignore no-explicit-any
+    .sort((a: any, b: any) => a.planned_date.localeCompare(b.planned_date));
+  const said = new Set(items.map((i) => i?.planned_date));
+  const missing = [...new Set(current.filter((i) => i.kind !== "descanso" && i.training_type !== "prova" && !said.has(i.planned_date)).map((i) => i.planned_date))];
+  if (starts && !missing.length) return null;
+  const { period_start: from, period_end: to, race_id: race } = second;
+  return `Erro: nada foi gravado. A semana de ${from} a ${to} é a segunda parte do plano por aceitar, e só se muda inteira: ` +
+    `para a mudares, propõe-a toda, de ${from} a ${to}, com os treinos que ficam iguais e os que mudam ` +
+    `(period_start=${from}, period_end=${to}${race ? `, race_id="${race}"` : ""}, sem plan_until). ` +
+    (missing.length ? `Faltam os dias ${missing.join(", ")}. ` : "") +
+    `Um dia que deixa de ter treino vai como kind=descanso, com notes. ` +
+    `Os treinos atuais dessa semana:\n${current.map(planItemLine).join("\n")}`;
+}
+
 /** Uma proposta com accepted_at e ainda 'proposto' foi aceite a meio (answerPlan,
  *  src/store/index.js): o plano antigo já perdeu treinos, e os novos ainda estão
  *  nela. Recusá-la deixava o atleta sem uns e sem os outros. */
@@ -4660,7 +4681,8 @@ export async function runProposeTrainingPlan(
   // sabe se há uma, e não se propõe.
   const { data: pendingPlans, error: pendingErr } = await sb
     .from("coach_plans")
-    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind, planned_date)")
+    .select("id, race_id, period_start, period_end, accepted_at, created_at, " +
+      "coach_plan_items(kind, planned_date, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription)")
     .eq("user_id", userId)
     .eq("status", "proposto");
   if (pendingErr) return `Erro ao ler as propostas por decidir: ${pendingErr.message}`;
@@ -4669,14 +4691,18 @@ export async function runProposeTrainingPlan(
   if (halfAccepted) return halfAcceptedError(halfAccepted);
 
   /* A troca da parte 2: há duas partes seguidas por aceitar, e esta começa no dia
-     da segunda (ou só tem treinos na semana dela). Toma o lugar da segunda, com o período e a prova
-     dela, e a primeira fica: a segunda só existe porque ele aceitou a primeira.
-     Qualquer outra proposta nova recusa todas as pendentes. */
-  const pair = partWindow || weekWindow ? null : pendingPair(pendingPlans || []);
+     da segunda. Toma o lugar dela, com o período e a prova, e a primeira fica: a
+     segunda só existe porque ele aceitou a primeira. Qualquer outra proposta nova
+     recusa todas as pendentes, também a que é para outra prova. */
   const planDates = trainingDates(args);
-  const swap = !!pair && (period_start === pair.second.period_start ||
-    (planDates.length > 0 && planDates[0] >= pair.second.period_start && planDates[planDates.length - 1] <= pair.second.period_end));
-  if (swap) {
+  let pair = partWindow || weekWindow ? null : pendingPair(pendingPlans || []);
+  if (pair && raceId && raceId !== (pair.second.race_id ?? null)) pair = null;
+  const swap = !!pair && period_start === pair.second.period_start;
+  if (pair && (swap || (planDates.length > 0 && planDates[0] >= pair.second.period_start && planDates[planDates.length - 1] <= pair.second.period_end))) {
+    const weekError = secondWeekError(pair.second, swap, items, new Date().toISOString().slice(0, 10));
+    if (weekError) return weekError;
+  }
+  if (pair && swap) {
     ({ period_start, period_end } = pair.second);
     raceId = pair.second.race_id ?? null;
     partWindow = { from: period_start, to: period_end, part: 2, of: 2, until: period_end };
@@ -4738,7 +4764,7 @@ export async function runProposeTrainingPlan(
      início (o da parte 2, menos 7 dias), porque há partes 1 gravadas com o período
      até à prova. Uma falha a ler (ou a coluna por criar) não isenta nada. */
   // deno-lint-ignore no-explicit-any
-  let chainParts: any[] = swap ? [pair.first] : [];
+  let chainParts: any[] = pair && swap ? [pair.first] : [];
   if (partWindow && !swap) {
     const froms = new Set<string>(), secondFroms = new Set<string>();
     try {
@@ -6950,11 +6976,14 @@ export function isMealsOnlyPlan(plan: any): boolean {
 }
 
 /** Duas partes seguidas do mesmo plano, por aceitar: a primeira está aceite
- *  provisoriamente, e a segunda por decidir (repetida, se dois pedidos se cruzaram).
+ *  provisoriamente, e a segunda por decidir. De duas iguais (dois pedidos que se
+ *  cruzaram) conta a mais recente, como na app (rebuildPlanChain).
  *  null se as pendentes de treino forem outra coisa qualquer. */
 // deno-lint-ignore no-explicit-any
 export function pendingPair(plans: any[]): { first: any; second: any } | null {
-  const [first, ...rest] = plans.filter(isTrainingPlanRow).sort((a, b) => String(a.period_start).localeCompare(String(b.period_start)));
+  // deno-lint-ignore no-explicit-any
+  const order = (p: any) => `${p.period_start} ${p.created_at ?? ""} ${p.id}`;
+  const [first, ...rest] = plans.filter(isTrainingPlanRow).sort((a, b) => order(a) < order(b) ? -1 : 1);
   const next = rest.length && first.period_end ? addDaysISO(first.period_end, 1) : null;
   if (!next || !rest.every((p) => p.period_start === next && (p.race_id ?? null) === (first.race_id ?? null))) return null;
   return { first, second: rest[rest.length - 1] };
@@ -6967,7 +6996,7 @@ export function pendingPair(plans: any[]): { first: any; second: any } | null {
 export async function readProposal(sb: any, userId: string): Promise<{ items: any[]; halfAccepted: any | null; pair: PendingPair | null }> {
   const { data: plans } = await sb
     .from("coach_plans")
-    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind)")
+    .select("id, race_id, period_start, period_end, accepted_at, created_at, coach_plan_items(kind)")
     .eq("user_id", userId)
     .eq("status", "proposto");
   // deno-lint-ignore no-explicit-any
@@ -6990,10 +7019,16 @@ function pendingPairText({ first, second: last }: PendingPair): string {
   const race = last.race_id ? `, race_id="${last.race_id}"` : "";
   return `PLANO PROPOSTO EM PARTES (só entra no calendário quando ele aceitar a última): de ${first.period_start} a ${first.period_end} ` +
     `já está ACEITE PROVISORIAMENTE; de ${last.period_start} a ${last.period_end} está por decidir. ` +
-    `Se ele quiser mudar o que está por decidir, propõe essa semana inteira outra vez, também os dias que não mudam, com ` +
+    `Se ele quiser mudar o que está por decidir, propõe essa semana inteira outra vez, também os dias que não mudam ` +
+    `(um dia que deixa de ter treino vai como descanso, com notes), com ` +
     `period_start=${last.period_start}, period_end=${last.period_end}${race} e sem plan_until: a semana aceite fica, e ele aceita as duas juntas. ` +
     `Se quiser mudar a que já aceitou, propõe-a inteira com plan_until=${last.period_end}: a seguinte refaz-se depois de ele a aceitar`;
 }
+
+/** Um treino do plano, numa linha para ela. */
+// deno-lint-ignore no-explicit-any
+const planItemLine = (i: any): string =>
+  `  - ${i.planned_date}: ${describeItem(i)}${i.notes ? ` (${i.notes})` : ""}${i.meal_suggestion ? ` [sugestão alimentar: ${i.meal_suggestion}]` : ""}`;
 
 export function buildPlanContext(
   pendingItems: any[],
@@ -7050,8 +7085,7 @@ export function buildPlanContext(
   if (pendingItems.length > 0 || halfAccepted) {
     const lines = pendingItems.map((i) => {
       const atraso = i.kind !== "descanso" && i.planned_date < todayISO ? " — JÁ PASSOU" : "";
-      const refeicao = i.meal_suggestion ? ` [sugestão alimentar: ${i.meal_suggestion}]` : "";
-      return `  - ${i.planned_date}: ${describeItem(i)}${i.notes ? ` (${i.notes})` : ""}${refeicao}${atraso}`;
+      return `${planItemLine(i)}${atraso}`;
     });
     // Dito já aqui, e não só pelo erro da propose_training_plan: senão a Carol
     // fazia-lhe as perguntas todas de um plano novo antes de o descobrir.
@@ -7066,10 +7100,7 @@ export function buildPlanContext(
 
   // Plano ACEITE em curso (itens futuros ou de hoje ainda pendentes)
   if (trainingItems.length > 0) {
-    const lines = trainingItems.map((i) => {
-      const refeicao = i.meal_suggestion ? ` [sugestão alimentar: ${i.meal_suggestion}]` : "";
-      return `  - ${i.planned_date}: ${describeItem(i)}${i.notes ? ` (${i.notes})` : ""}${refeicao}`;
-    });
+    const lines = trainingItems.map(planItemLine);
     /* Um ajuste tem de manter o objetivo e o fim do bloco: é o que o
        servidor valida, e é aqui que o modelo fica a saber quais são. */
     const vinculo = boundPlan?.race_id
