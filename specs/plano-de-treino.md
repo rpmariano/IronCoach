@@ -168,11 +168,10 @@ aceitou o plano todo e a primeira semana não ficou). Cinco regras:
   coisas.
 - O turno de uma parte nunca recusa as anteriores da mesma cadeia, e fica com a
   prova delas.
-- Escrever a meio não perde a semana já aceite: uma proposta nova só recusa as
-  pendentes que acabam no primeiro dia dela ou depois. A que acaba na véspera, da
-  mesma prova e ainda não passada, fica, e a nova é a última parte da cadeia. Na
-  app, a cadeia são as pendentes seguidas da mesma prova. Um plano novo desde o
-  início recusa tudo, e com duas semanas por aceitar não se propõe a terceira.
+- Uma proposta nova recusa todas as pendentes de treino. Só a troca da parte 2
+  deixa ficar a primeira (`pendingPair`): há duas partes seguidas por aceitar, e a
+  nova começa no dia da segunda, ou só tem treinos na semana dela. Toma o lugar da
+  segunda, com o período e a prova dela, e não promete outra.
 - Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
   aceitar não grava nada e a proposta fica por rever. De cada semana conta só a
   proposta mais recente.

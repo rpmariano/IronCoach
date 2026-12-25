@@ -28,7 +28,7 @@ const nova = (sb: any) => sb.tables.coach_plans.find((p: any) => !["p1", "p2"].i
 
 Deno.test("trocar a segunda semana: a que ele aceitou fica, e a nova é a última parte", async () => {
   // Venha como vier no pedido: até à prova, com plan_until, sem a prova, ou a começar na semana aceite.
-  for (const over of [{}, { plan_until: "2099-01-14" }, { race_id: null }, { period_start: "2098-12-25" }, { replace_active_plan: true }]) {
+  for (const over of [{}, { plan_until: "2099-01-14" }, { race_id: null }, { period_start: "2098-12-25" }, { period_start: "2099-01-02", items: [corrida("2099-01-02"), corrida("2099-01-05")] }, { replace_active_plan: true }]) {
     const sb = mundo(), args = pedido(S2, over);
     assertStringIncludes(await runProposeTrainingPlan(sb, U, args), "Plano criado");
     assertEquals(estado(sb), { p1: "proposto", p2: "recusado", nova: "proposto" });
@@ -40,33 +40,51 @@ Deno.test("trocar a segunda semana: a que ele aceitou fica, e a nova é a últim
   }
 });
 
-Deno.test("um plano novo desde o início, ou de outra prova, recusa tudo", async () => {
+Deno.test("um plano novo desde o início, a semana a seguir às duas, ou outra prova: recusa tudo, como sempre", async () => {
   const sb = mundo(), args = pedido(S1, { plan_until: "2099-01-07" });
   assertStringIncludes(await runProposeTrainingPlan(sb, U, args), "Plano criado");
   assertEquals(estado(sb), { p1: "recusado", p2: "recusado", nova: "proposto" });
   assertEquals(nextPlanContinuation(args, null)?.from, "2099-01-01");
-  const outra = mundo({ p1: { race_id: "r2" }, p2: { race_id: "r2" } });
+  // Nunca ficam três em cadeia.
+  const terceira = mundo();
+  assertStringIncludes(await runProposeTrainingPlan(terceira, U, pedido(["2099-01-08", "2099-01-10"])), "Plano criado");
+  assertEquals(estado(terceira), { p1: "recusado", p2: "recusado", nova: "proposto" });
+  const outra = mundo({ p2: { race_id: null } });
   await runProposeTrainingPlan(outra, U, pedido(S2));
   assertEquals(estado(outra), { p1: "recusado", p2: "recusado", nova: "proposto" });
 });
 
-Deno.test("uma semana que já passou não fica à espera", async () => {
-  const sb = mundo({ p1: { period_start: "2020-01-01", period_end: "2020-01-07" } });
-  await runProposeTrainingPlan(sb, U, pedido(S2));
-  assertEquals(estado(sb).p1, "recusado");
+Deno.test("uma proposta velha nunca respondida é sempre recusada, também a da véspera", async () => {
+  const sb = mundo({ p2: { status: "recusado" } });
+  assertStringIncludes(await runProposeTrainingPlan(sb, U, pedido(S2)), "Plano criado");
+  assertEquals(estado(sb), { p1: "recusado", p2: "recusado", nova: "proposto" });
+  // A semana da prova por responder, e a recuperação pedida para o dia a seguir: sem a prova dela.
+  const prova = mundo({ p1: { status: "recusado" }, p2: { period_start: "2099-02-01", period_end: RACE } });
+  const dias = ["2099-02-08", "2099-02-10"];
+  assertStringIncludes(await runProposeTrainingPlan(prova, U, pedido(dias, { race_id: undefined, period_end: "2099-02-14" })), "Plano criado");
+  assertEquals([estado(prova), nova(prova).race_id ?? null], [{ p1: "recusado", p2: "recusado", nova: "proposto" }, null]);
 });
 
-Deno.test("com duas semanas por aceitar, uma terceira não se propõe", async () => {
+Deno.test("dois pedidos da parte 2 ao mesmo tempo: a troca toma o lugar das duas, e a primeira semana fica", async () => {
   const sb = mundo();
-  const r = await runProposeTrainingPlan(sb, U, pedido(["2099-01-08", "2099-01-10"]));
-  assertStringIncludes(r, "Erro: no máximo duas semanas à frente, e já há treinos propostos de 2098-12-25 a 2099-01-07 por aceitar");
+  const p2 = sb.tables.coach_plans.find((p: { id: string }) => p.id === "p2");
+  sb.tables.coach_plans.push({ ...p2, id: "p2x" });
+  sb.tables.coach_plan_items.push({ id: "p2x-1", plan_id: "p2x", user_id: U, status: "pendente", ...corrida(S2[0]) });
+  await runProposeTrainingPlan(sb, U, pedido(S2));
+  // deno-lint-ignore no-explicit-any
+  assertEquals(sb.tables.coach_plans.map((p: any) => p.status), ["proposto", "recusado", "recusado", "proposto"]);
+});
+
+Deno.test("a troca com treinos fora da semana diz à Carol qual é a semana, e não recusa nada", async () => {
+  const sb = mundo();
+  assertStringIncludes(await runProposeTrainingPlan(sb, U, pedido(["2099-01-03", "2099-01-09"], { period_start: "2099-01-01" })), "só os treinos de 2099-01-01 a 2099-01-07");
   assertEquals(estado(sb), { p1: "proposto", p2: "proposto" });
 });
 
 Deno.test("o contexto diz que semana está aceite provisoriamente, com os treinos das duas", async () => {
   const contexto = async (sb: unknown) => {
-    const { items, halfAccepted, chain } = await readProposal(sb, U);
-    return buildPlanContext(items, [], "2098-12-24", null, true, [], [], halfAccepted, chain)!;
+    const { items, halfAccepted, pair } = await readProposal(sb, U);
+    return buildPlanContext(items, [], "2098-12-24", null, true, [], [], halfAccepted, pair)!;
   };
   const ctx = await contexto(mundo());
   assertStringIncludes(ctx, "de 2098-12-25 a 2098-12-31 já está ACEITE PROVISORIAMENTE; de 2099-01-01 a 2099-01-07 está por decidir");
