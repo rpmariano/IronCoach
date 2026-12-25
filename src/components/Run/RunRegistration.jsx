@@ -1633,11 +1633,34 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const restantes = runPhotos.filter((_, i) => i !== index);
     const lida = readState && readState.count === runPhotos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
-    readSeqRef.current += 1;
+    const antes = { origens: origensRef.current, valores: valoresAgora(), readState, readAttempt, printQuestions, printAnswers, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk };
+    const seq = ++readSeqRef.current;
     if (reading) setReading(false);
-    if (foiLido) largarOsLidos();
+    const levados = foiLido ? largarOsLidos() : null;
     if (!restantes.length) setReadNote(null);
     setRunPhotos(prev => prev.filter((_, i) => i !== index));
+    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele. Sem nada a meio
+       (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele e continua igual; o que ele
+       escreveu entretanto fica. */
+    if (toast?.showToast) showUndoToast(toast.showToast, 'Print removido.', () => {
+      setRunPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, index), removido, ...agora.slice(index)]));
+      if (readSeqRef.current !== seq) return true; // outra coisa entretanto: o print volta por ler
+      if (levados) {
+        const agora = valoresAgora();
+        let marks = origensRef.current;
+        for (const [k, ficou] of Object.entries(levados.sets)) {
+          if (String(agora[k] ?? '') !== String(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
+          SETTERS[k](antes.valores[k]);
+          if (antes.origens[k]) marks = { ...marks, [k]: antes.origens[k] };
+        }
+        setOrigens(marks);
+        if (levados.parciais && !(agora.splits || []).length) { setSplits(levados.parciais.lista); parciaisLidasRef.current = levados.parciais.sig; }
+        if (levados.zonas && !(agora.hrZones || []).length) { setHrZones(levados.zonas.lista); zonasLidasRef.current = levados.zonas.sig; }
+      }
+      setReadState(antes.readState); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
+      readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
+      return true;
+    });
     /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
        prints, o «Carregar/Juntar». Antes caía no topo da página. */
     setTimeout(() => {

@@ -552,6 +552,28 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     return { campos, exercicios: largar };
   };
 
+  /* O «Anular» de um print tirado ou do «Seguir sem os prints»: volta o que saiu e continua como ficou; o que ele
+     mudou, juntou ou tirou entretanto fica. */
+  const reporLidos = (antes, levados) => {
+    const a = antes.form;
+    const agora = formRef.current;
+    const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+    const fr = {};
+    for (const [k, ficou] of Object.entries(levados.campos)) {
+      if (JSON.stringify(agora[k] ?? '') !== JSON.stringify(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
+      if (k === 'durationStr') { setDurationStr(a.durationStr); setDurationAuto(a.durationAuto); } else setters[k](a[k]);
+      fr[k] = antes.fromRead[k];
+    }
+    // Os exercícios que saíram voltam ao sítio deles; os que ele mudou, juntou ou tirou entretanto ficam como estão.
+    const atuais = new Map(agora.exercises.map((e) => [e.key, e]));
+    const deAntes = new Set(a.exercises.map((e) => e.key));
+    const voltam = a.exercises.flatMap((e) => (levados.exercicios.has(e.key) ? [e] : atuais.has(e.key) ? [atuais.get(e.key)] : []));
+    setExercises([...voltam, ...agora.exercises.filter((e) => !deAntes.has(e.key))]);
+    setFromRead((cur) => ({ ...cur, ...fr }));
+    setReadExercises((cur) => ({ ...cur, ...Object.fromEntries([...levados.exercicios].map((k) => [k, antes.readExercises[k]])) }));
+    readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
+  };
+
   /* Tirar um print lido (revisão do bloco A, 2): os campos e os exercícios que vieram da leitura e ninguém mudou
      saem com ele, mesmo com outros lidos a ficar (revisão do print trocado, 3.ª ronda, 3); o que ele escreveu ou
      mexeu fica. Uma leitura a meio fica ultrapassada. */
@@ -560,12 +582,23 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
-    readSeqRef.current += 1;
+    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers };
+    const seq = ++readSeqRef.current;
     if (reading) setReading(false);
     // Os lidos saem logo, mesmo com outros prints lidos a ficar, que passam a estar por ler (3.ª ronda, 3).
-    if (foiLido) largarLidos();
+    const levados = foiLido ? largarLidos() : null;
     if (!restantes.length) setReadNote(null);
     setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele; sem nada a meio
+       (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele. */
+    showUndoToast(showToast, 'Print removido.', () => {
+      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
+      if (readSeqRef.current !== seq) return true; // outra coisa entretanto: o print volta por ler
+      setReviewedPhotos(antes.reviewedPhotos); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
+      if (levados) reporLidos(antes, levados);
+      else { readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); }
+      return true;
+    });
   };
 
   /* O plano do dia (F3): os treinos pendentes do tipo, nos planos aceites.
@@ -1114,23 +1147,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
                   // Os prints juntados entretanto ficam, a seguir aos que voltam (como na corrida; a prova ao acaso).
                   setPhotos((agoraFotos) => [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))]); setReviewedPhotos(antes.reviewedPhotos);
-                  const a = antes.form;
-                  const agora = formRef.current;
-                  const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
-                  const fr = {};
-                  for (const [k, ficou] of Object.entries(levados.campos)) {
-                    if (JSON.stringify(agora[k] ?? '') !== JSON.stringify(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
-                    if (k === 'durationStr') { setDurationStr(a.durationStr); setDurationAuto(a.durationAuto); } else setters[k](a[k]);
-                    fr[k] = antes.fromRead[k];
-                  }
-                  // Os exercícios que saíram voltam ao sítio deles; os que ele mudou, juntou ou tirou entretanto ficam como estão.
-                  const atuais = new Map(agora.exercises.map((e) => [e.key, e]));
-                  const deAntes = new Set(a.exercises.map((e) => e.key));
-                  const voltam = a.exercises.flatMap((e) => (levados.exercicios.has(e.key) ? [e] : atuais.has(e.key) ? [atuais.get(e.key)] : []));
-                  setExercises([...voltam, ...agora.exercises.filter((e) => !deAntes.has(e.key))]);
-                  setFromRead((cur) => ({ ...cur, ...fr }));
-                  setReadExercises((cur) => ({ ...cur, ...Object.fromEntries([...levados.exercicios].map((k) => [k, antes.readExercises[k]])) }));
-                  readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
+                  reporLidos(antes, levados);
                   return true;
                 });
               }

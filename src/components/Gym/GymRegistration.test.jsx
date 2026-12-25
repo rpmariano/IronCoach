@@ -1975,6 +1975,39 @@ describe('GymRegistration — o print trocado', () => {
     useAppStore.setState({ planItemPrefill: null });
   });
 
+  /* Bloco C da 20.ª: «Anular» também ao tirar um print, como na avaliação. */
+  it('tirar o print lido e «Anular»: o print volta, com o exercício e a FC que vieram dele', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }));
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(await screen.findByText('Print removido.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    await screen.findByAltText('Print 1');
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('160');
+    expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+  });
+
+  it('o caminho contrário: com outra leitura entretanto, o print volta por ler e os exercícios ficam como estão', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)])).mockResolvedValueOnce(pv([ex('Prensa', 10)]));
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await ler(2);
+    expect(nomes()).toEqual(['Prensa']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Anular' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(2));
+    expect(nomes()).toEqual(['Prensa']);
+  });
+
   /* Revisão do bloco A, print trocado, extra: «Seguir sem os prints» tirava os prints e deixava o exercício e a
      FC que só tinham vindo deles. O «Anular» devolve tudo. */
   it('«Seguir sem os prints» tira também o exercício e a FC lidos; o «Anular» devolve-os', async () => {
