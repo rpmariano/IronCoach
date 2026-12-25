@@ -609,6 +609,40 @@ describe('corrida: o alvo do plano no tempo oficial, ao escolher uma prova', () 
     expect(document.getElementById('rr-tempo-oficial').value).toBe('');
     expect(document.getElementById('rr-duracao').value).toBe('');
   });
+  /* Revisão do print trocado, 2: o tempo oficial nunca recebe o alvo do plano, também sem prova escolhida. Com só o
+     chip «Prova», o alvo (1:30:00) entrava no tempo oficial e gravava-se como resultado. */
+  it('só o chip «Prova», sem escolher prova: o tempo oficial fica vazio', async () => {
+    monta();
+    await T(10);
+    const m = screen.queryByTestId('v2-reg-manual'); if (m) fireEvent.click(m);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await T(10);
+    expect(document.getElementById('rr-tempo-oficial').value).toBe('');
+  });
+  it('um rascunho de antes com o alvo no tempo oficial: o alvo não volta, o que ele escreveu volta', async () => {
+    const it0 = item();
+    for (const [oficial, esperado] of [['1:30:00', ''], ['48:30', '48:30']]) {
+      localStorage.clear();
+      useAppStore.setState({ planItemPrefill: it0, coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [it0], raceEvents: [] });
+      const r1 = render(<RunRegistration onClose={vi.fn()} />);
+      await T(10);
+      const m = screen.queryByTestId('v2-reg-manual'); if (m) fireEvent.click(m);
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      await T(10);
+      fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: oficial } });
+      await T(900);
+      r1.unmount();
+      // O rascunho como uma versão anterior o guardava, com officialFromPlan.
+      const key = Object.keys(localStorage).find((k) => k.includes('corrida-rascunho'));
+      expect(key).toBeTruthy();
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), officialFromPlan: '1:30:00' }));
+      useAppStore.setState({ planItemPrefill: it0 });
+      render(<RunRegistration onClose={vi.fn()} />);
+      await T(10);
+      expect(document.getElementById('rr-tempo-oficial')?.value ?? `sem campo (${oficial})`).toBe(esperado);
+      cleanup();
+    }
+  });
   it('o caminho contrário: o tempo oficial que ele escreveu fica', async () => {
     monta();
     await T(10);
