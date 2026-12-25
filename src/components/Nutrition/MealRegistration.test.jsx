@@ -1760,6 +1760,33 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
   });
 
+  /* Revisão dos dados e registos: «Anular» com a releitura a meio. As gramas corrigidas voltavam, mas a leitura em
+     curso acabava depois e substituía tudo. O «Anular» que repõe a leitura de antes cancela a que está a meio. */
+  it('tirar uma foto, reler e «Anular» com a releitura a meio: ficam as correções, e a leitura que acaba não conta', async () => {
+    mocks.preview.mockResolvedValueOnce(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    let acabar;
+    mocks.preview.mockImplementationOnce(() => new Promise((r) => { acabar = r; }));
+    const antes = mocks.preview.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await waitFor(() => expect(mocks.preview.mock.calls.length).toBe(antes + 1));
+    fireEvent.click(anular);
+    await screen.findByAltText('Foto da refeição 2');
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+    await act(async () => { acabar(PREVIEW_OK); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250');
+    expect(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ })).not.toHaveAttribute('aria-busy');
+  });
+
   it('reler e depois juntar uma foto: o «Anular» de reler sai, porque a leitura de antes já não é destas fotos', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     const { ToastProvider } = await import('../shared/ToastProvider');

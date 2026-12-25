@@ -193,6 +193,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const relerAvisoRef = useRef(null);
   useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
   const photosInputRef = useRef(null);
+  /* O «Anular» que repõe a leitura de antes cancela a que está a meio (revisão dos dados e registos): as correções
+     voltavam e a leitura em curso acabava depois e substituía tudo. */
+  const cancelarLeitura = () => { readSeqRef.current += 1; setReading(false); };
   const forgetRead = () => {
     readSeqRef.current += 1;
     if (typeof relerAvisoRef.current === 'function') relerAvisoRef.current();
@@ -483,6 +486,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
            sem a foto, pede-se nova leitura. */
         if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+        cancelarLeitura();
         setReadState(antes.readState);
         setReadNote(antes.readNote);
         setReadAttempt(antes.readAttempt);
@@ -506,6 +510,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
       // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+      cancelarLeitura();
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -525,6 +530,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
       // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
+      cancelarLeitura();
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -599,6 +605,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           // As fotos mudaram depois de reler (a regra do ponto 7 da 20.ª): o aviso sai (forgetRead), porque a
           // leitura de antes já não é destas fotos.
           relerAvisoRef.current = avisoComAnular('Li as fotos outra vez.', () => {
+            cancelarLeitura();
             setReadState(antes.readState);
             setReadQs(antes.readQs);
             setReadAnswers(antes.readAnswers);
