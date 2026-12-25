@@ -171,6 +171,10 @@ aceitou o plano todo e a primeira semana não ficou). Três regras:
 - Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
   aceitar não grava nada e a proposta fica por rever.
 
+**Uma semana só não mexe nas outras:** com treinos do mesmo bloco marcados
+depois dela, a proposta não leva o item da prova, porque ao aceitar apaga-se do
+bloco tudo até ao último item.
+
 ### 5.2. Concluir um treino
 
 É este passo que resolve o problema mais difícil — saber se o treino acordado

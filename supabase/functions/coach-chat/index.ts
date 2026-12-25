@@ -4648,7 +4648,9 @@ export async function runProposeTrainingPlan(
      passava por plano normal. */
   const planUntil = typeof args?.plan_until === "string" && ISO_DATE_RE.test(args.plan_until) ? args.plan_until : null;
   const part = weekWindow ? null : planPart(args, partWindow);
-  const isPart = !!part;
+  // A semana que falta (planGap) também não acaba no dia da prova: com a regra do
+  // plano inteiro nunca se gravava, porque o weekWindow exige o fim da semana.
+  const isPart = !!part || !!weekWindow;
   if (partWindow && (period_start !== partWindow.from || period_end !== partWindow.to)) {
     return `Erro: esta parte é a semana de ${partWindow.from} a ${partWindow.to} — period_start=${partWindow.from} e period_end=${partWindow.to} ` +
       `(estão ${period_start} e ${period_end}); o bloco junta as partes sozinho quando o atleta as aceita.`;
@@ -4957,6 +4959,29 @@ export async function runProposeTrainingPlan(
     });
   }
   rows.sort((a, b) => a.planned_date.localeCompare(b.planned_date));
+
+  /* Uma semana de um plano com período até à prova leva o item da prova, e a app,
+     ao aceitar, apaga do bloco da mesma prova tudo até ao último item: pedir só
+     os treinos de 26 a 31/12 tirava-lhe os de janeiro. Com treinos marcados no
+     bloco depois desta semana, a prova lá longe não entra (o dia dela é o da
+     prova na mesma). Sem conseguir ler, também não. */
+  {
+    const first = rows.find((r) => r.training_type !== "prova")?.planned_date;
+    const weekEnd = first ? addDaysISO(first, MAX_PLAN_SPAN_DAYS - 1) : null;
+    const far = (r: { training_type: string | null; planned_date: string }) => r.training_type === "prova" && !!weekEnd && r.planned_date > weekEnd;
+    if (weekEnd && rows.some(far)) {
+      const { data: blocks, error: blocksErr } = await sb.from("coach_plans")
+        .select("id, race_id, coach_plan_items(kind, training_type, planned_date)")
+        .eq("user_id", userId)
+        .eq("status", "aceite")
+        .gte("period_end", weekEnd);
+      if (blocksErr) console.warn("plano: treinos depois desta semana não lidos:", blocksErr.message);
+      // deno-lint-ignore no-explicit-any
+      const later = !!blocksErr || (blocks || []).some((p: any) => (p.race_id ?? null) === raceId && (p.coach_plan_items || []).some((i: any) =>
+        (i.kind === "corrida" || i.kind === "ginasio") && i.training_type !== "prova" && i.planned_date > weekEnd));
+      if (later) rows.splice(0, rows.length, ...rows.filter((r) => !far(r)));
+    }
+  }
 
   // Pernas pesadas conciliadas com a corrida (decisão do Rui, 2026-10-27),
   // para todos: nada de força pesada nas pernas (≤ HEAVY_LEG_MAX_REPS reps)
