@@ -351,6 +351,28 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
       expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-1']);
     });
 
+    /* Revisão do print trocado, 3: se o fecho rebentar, a folha fechava e nada se dizia. Diz-se o erro de sempre,
+       com «Tentar de novo», que fecha com a mesma corrida. */
+    it('"Prosseguir sem estas métricas" com o fecho a rebentar: diz o erro, e «Tentar de novo» fecha sem duplicar', async () => {
+      await chegarAoAviso();
+      const setRuns = useAppStore.getState().setRuns;
+      let vezes = 0;
+      useAppStore.setState({ setRuns: (...a) => { vezes += 1; if (vezes === 1) throw new TypeError('rebentou'); return setRuns(...a); } });
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        fireEvent.click(screen.getByRole('button', { name: /Prosseguir sem estas métricas/i }));
+        expect(await screen.findByText(/Não consegui guardar a corrida agora/)).toBeInTheDocument();
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+        await dispensarConfirmacao();
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        expect(mocks.invoke).toHaveBeenCalledTimes(1);
+      } finally {
+        erro.mockRestore();
+        useAppStore.setState({ setRuns });
+      }
+    });
+
     it('sem prints novos, "Analisar" fecha com a corrida como está (não a reanalisa)', async () => {
       await chegarAoAviso();
       fireEvent.click(screen.getByRole('button', { name: /Mais prints/ }));

@@ -2586,9 +2586,22 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         analysis.run(analyzeRunTask);
         return;
       }
-      await finishCreatedRun(run);
+      await fecharCriadaComErro(run);
     } else {
       handleSaveCorrida(true, pendingForceReanalyze);
+    }
+  };
+  /* O fecho da corrida já criada fora da análise (o «Prosseguir sem estas métricas», o guardar sem nada de novo):
+     se rebentar, diz-se o erro de sempre, com «Tentar de novo» (revisão do print trocado, 3). Ficava calado. */
+  const fecharCriadaComErro = async (run) => {
+    try {
+      await finishCreatedRun(run);
+    } catch (err) {
+      console.error(err);
+      reportSaveFailure('run', err, { step: 'finish' });
+      const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');
+      setErrorMsg(message);
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => fecharCriadaComErro(run) });
     }
   };
 
@@ -3282,7 +3295,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (v2Stage === 'shot') setManualOpenV2(true);
     // Já gravada e sem nada de novo: fecha, sem a voltar a analisar.
     const created = createdRunRef.current;
-    if (created && !metricsEditedSinceCreated() && formMatchesRun(created.run)) { finishCreatedRun(created.run); return; }
+    if (created && !metricsEditedSinceCreated() && formMatchesRun(created.run)) { fecharCriadaComErro(created.run); return; }
     handleSaveCorrida();
   };
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
