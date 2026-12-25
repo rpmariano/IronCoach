@@ -23,6 +23,7 @@ const dialogo = async () => { fireEvent.click(screen.getAllByRole('button', { na
 import { draftMediaStore } from '../../../utils/draftMediaPersistence';
 const mem = new Map(); draftMediaStore.load = async (k) => mem.get(k); draftMediaStore.save = async (k, v) => { mem.set(k, v); }; draftMediaStore.remove = async (k) => { mem.delete(k); };
 import Gym from '../../Gym/GymRegistration';
+import Body from '../../Body/BodyRegistration';
 import Meal from '../../Nutrition/MealRegistration';
 
 /* Revisão do bloco B, dados e registos, 4: só com fotos (ou prints), o rascunho não guardava a data, a hora e o
@@ -76,4 +77,19 @@ it('o caminho contrário: o ginásio sem nada fecha logo', async () => {
   await sleep(20);
   const d = await dialogo();
   expect(d.manter || d.guardar).toBe(false);
+});
+
+/* Revisão do bloco B (coordenador): a avaliação só com prints guarda a data e a hora no rascunho, como a
+   refeição e o ginásio (cca31143). */
+it('avaliação só com um print: o rascunho guarda a data e a hora', async () => {
+  mem.clear();
+  const { unmount } = render(<T><Body onClose={vi.fn()} /></T>);
+  fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } });
+  await sleep(50);
+  await sleep(700);
+  unmount();
+  const r = rascunho('avaliacao-rascunho:nova');
+  expect(r).not.toBeNull();
+  expect(r.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(r).toHaveProperty('assessmentTime');
 });
