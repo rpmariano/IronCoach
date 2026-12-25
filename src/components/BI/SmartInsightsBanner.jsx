@@ -70,7 +70,7 @@ const severityRank = (insight) => SEVERITY_RANK[noticeSeverity(insight.severity)
 
 /* No máximo um aviso aberto (20.ª crítica, área 5, P3 14: três avisos empilhados davam 9 ações antes de «As
    tuas áreas»). Os outros ficam recolhidos: só o título, num botão que abre esse e recolhe o que estava aberto. */
-function InsightV2({ insight, actions, collapsed = false, onExpand }) {
+function InsightV2({ insight, actions, collapsed = false, onExpand, onFocusIn, onFocusOut }) {
   const severity = noticeSeverity(insight.severity);
   const { Icon } = noticeTone(severity);
   const titleId = useId();
@@ -90,6 +90,8 @@ function InsightV2({ insight, actions, collapsed = false, onExpand }) {
       aria-labelledby={titleId}
       className="v2-geral-panel v2-geral-insight"
       data-testid={`banner-insight-${insight.id}`}
+      onFocus={() => onFocusIn?.()}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onFocusOut?.(); }}
     >
       <h3 className="v2-geral-insight-t">
         <span aria-hidden="true" style={{ color: V2_ICON_COLOR[severity] || 'var(--coach)' }}><Icon size={15} /></span>
@@ -186,7 +188,19 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const maisGraveNovo = escolhido
     ? topInsights.find((i) => !escolha.visiveis.includes(i.id) && severityRank(i) > severityRank(escolhido))
     : null;
-  const aberto = (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
+  /* Com o foco dentro do aviso aberto, um mais grave que chega entra recolhido, por cima, e não recolhe o aberto
+     (Geral, curtos, 1): o aviso fechava-se com ele a ler ou a meio de um botão. Sem o foco lá dentro, como antes. */
+  const [foco, setFoco] = useState(null);
+  const focoAberto = foco && topInsights.some((i) => i.id === foco) ? foco : null;
+  const aberto = focoAberto
+    ?? (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
+  // Os que chegaram com o foco lá dentro contam como já vistos: ao sair o foco, o aberto fica.
+  useEffect(() => {
+    if (!focoAberto) return;
+    const ids = topInsights.map((i) => i.id);
+    setEscolha((e) => (e && e.id === focoAberto && ids.every((id) => e.visiveis.includes(id)) ? e : { id: focoAberto, visiveis: ids }));
+    // `shownKey` resume os ids; `topInsights` muda de referência a cada render.
+  }, [focoAberto, shownKey]);
 
   useEffect(() => {
     publishShown(topInsights.length ? { ids: topInsights.map((i) => i.id), page } : NO_SHOWN);
@@ -203,7 +217,15 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     return (
       <div className="v2-geral-insights" data-testid="banner-insights-v2">
         {topInsights.map((insight) => (
-          <InsightV2 key={insight.id} insight={insight} actions={actions} collapsed={insight.id !== aberto} onExpand={() => setEscolha({ id: insight.id, visiveis: topInsights.map((i) => i.id) })} />
+          <InsightV2
+            key={insight.id}
+            insight={insight}
+            actions={actions}
+            collapsed={insight.id !== aberto}
+            onExpand={() => setEscolha({ id: insight.id, visiveis: topInsights.map((i) => i.id) })}
+            onFocusIn={() => { if (insight.id === aberto) setFoco(insight.id); }}
+            onFocusOut={() => setFoco((f) => (f === insight.id ? null : f))}
+          />
         ))}
         {/* O que cada resposta faz, à vista (10.ª crítica). */}
         <p className="v2-geral-insights-help" data-testid="banner-insights-help">«Percebi» tira o aviso de vez. «Agora não» guarda-o até amanhã.</p>

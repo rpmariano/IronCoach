@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { TabPageContext } from '../../utils/settledTab';
@@ -179,5 +179,49 @@ describe('SmartInsightsBanner', () => {
       expect(setCoachIntent).toHaveBeenLastCalledWith(null);
       expect(screen.getByText('Carga excessiva')).toBeInTheDocument();
     });
+  });
+});
+
+/* Geral, curtos, 1: com o foco dentro do aviso leve aberto, um grave que chega entra recolhido, por cima, e não
+   recolhe o leve. Sem o foco lá dentro, como antes: o grave abre-se e recolhe o leve. */
+describe('SmartInsightsBanner (v2): um aviso grave que chega com o foco no aberto', () => {
+  const LEVE = { id: 'sono_leve', severity: 'info', title: 'Dorme mais um pouco', message: 'Seis horas por noite.', module: 'geral' };
+  const GRAVE = { id: 'acwr_danger', severity: 'critical', title: 'Carga excessiva', message: 'O ACWR está alto.', module: 'corrida' };
+  let setDesignV2;
+  beforeEach(async () => {
+    ({ setDesignV2 } = await import('../../utils/designV2'));
+    act(() => setDesignV2(true));
+    useAppStore.setState({ insightStates: {}, insightSnoozes: {} });
+    detectCoachInsights.mockImplementation(() => [LEVE]);
+    resetBannerShown();
+  });
+  afterEach(() => act(() => setDesignV2(false)));
+  const chega = (view) => {
+    detectCoachInsights.mockImplementation(() => [GRAVE, LEVE]);
+    view.rerender(<SmartInsightsBanner data={{ n: 2 }} profile={{}} />);
+  };
+  const aberto = (id) => screen.queryByTestId(`banner-insight-open-${id}`) === null;
+  const ordem = () => [...document.querySelectorAll('section[data-testid^="banner-insight-"]')].map((s) => s.dataset.testid.replace('banner-insight-', ''));
+
+  it('com o foco dentro do leve: o grave entra recolhido, por cima, e o leve fica aberto, também ao sair o foco', () => {
+    const view = render(<SmartInsightsBanner data={{ n: 1 }} profile={{}} />);
+    const botao = within(screen.getByTestId('banner-insight-sono_leve')).getAllByRole('button')[0];
+    act(() => botao.focus());
+    chega(view);
+    expect(ordem()).toEqual(['acwr_danger', 'sono_leve']);
+    expect(aberto('sono_leve')).toBe(true);
+    expect(aberto('acwr_danger')).toBe(false);
+    expect(document.activeElement).toBe(botao);
+    act(() => botao.blur());
+    expect(aberto('sono_leve')).toBe(true);
+    expect(aberto('acwr_danger')).toBe(false);
+  });
+
+  it('o contrário: sem o foco lá dentro, o grave abre-se e recolhe o leve', () => {
+    const view = render(<SmartInsightsBanner data={{ n: 1 }} profile={{}} />);
+    chega(view);
+    expect(ordem()).toEqual(['acwr_danger', 'sono_leve']);
+    expect(aberto('acwr_danger')).toBe(true);
+    expect(aberto('sono_leve')).toBe(false);
   });
 });

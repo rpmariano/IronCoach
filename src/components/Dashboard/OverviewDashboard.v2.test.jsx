@@ -237,6 +237,8 @@ describe('SmartInsightsBanner v2 — o «Dia da Prova» como secção plana com 
       const { rerender } = render(<SmartInsightsBanner data={{ v: 1 }} profile={{}} maxItems={3} />);
       fireEvent.click(screen.getByRole('button', { name: 'Água a menos' }));
       expect(screen.getByTestId('banner-insight-say-l2')).toBeInTheDocument();
+      // Aberto com um toque, o foco vai ao título; com ele lá dentro o grave entra recolhido (Geral, curtos, 1). Aqui, sem o foco.
+      act(() => document.activeElement?.blur());
       detectCoachInsights.mockImplementation(() => [GRAVE, ...LEVE]);
       rerender(<SmartInsightsBanner data={{ v: 2 }} profile={{}} maxItems={3} />);
       expect(screen.getByTestId(`banner-insight-say-${abertoEsperado}`)).toBeInTheDocument();
