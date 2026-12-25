@@ -27,7 +27,8 @@ const ITENS = [
   { id: 'r', plan_id: 'p1', planned_date: MEIA.date, kind: 'corrida', training_type: 'prova', status: 'pendente' },
 ];
 const RUI = { coachPlans: [PLANO], coachPlanItems: ITENS, raceEvents: [MEIA] };
-const KEY = `plan_resume:gap:${MEIA.id}:2026-12-04`;
+// O fim do plano (o último descanso, 6/12), como no servidor (planGap.test.ts, o mesmo caso).
+const KEY = `plan_resume:gap:${MEIA.id}:2026-12-06`;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -41,7 +42,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('a falha de plano, a partir do store', () => {
-  it('no caso do Rui, a 7/12, há falha com a chave do último treino', () => {
+  it('um dia só de refeições não conta para o fim do plano, como no servidor', () => {
+    const refeicoes = { id: 'm', plan_id: 'p1', planned_date: '2026-12-09', kind: 'descanso', categories: ['so-refeicoes'], status: 'pendente' };
+    expect(planGapCandidate({ ...RUI, coachPlanItems: [...ITENS, refeicoes] }, HOJE)?.key).toBe(KEY);
+  });
+
+  it('no caso do Rui, a 7/12, há falha com a chave do fim do plano', () => {
     const c = planGapCandidate(RUI, HOJE);
     expect(c).toMatchObject({ trigger: 'plan_resume', key: KEY });
     expect(c.gap).toMatchObject({ raceId: MEIA.id, from: '2026-12-08', to: '2026-12-14' });
