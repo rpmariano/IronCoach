@@ -34,6 +34,17 @@ describe('parsePaceToSeconds', () => {
       expect(paceProblem(s)).toBeNull();
     }
   });
+  /* Revisão de 25b06a64: «10-12» pode querer dizer entre 10 e 12. O hífen só separa com um algarismo nos minutos. */
+  it('«10-12» e «10 - 12» não se leem, e o ritmo máximo diz que está errado', () => {
+    for (const s of ['10-12', '10 - 12', '10-12 /km']) {
+      expect(parsePaceToSeconds(s)).toBeNull();
+      expect(parsePaceStrict(s)).toBeNull();
+      expect(paceProblem(s)).not.toBeNull();
+    }
+  });
+  it('o contrário: «10 12», «10;12» e «10:12» continuam a ler-se 10:12', () => {
+    for (const s of ['10 12', '10;12', '10:12']) expect(parsePaceStrict(s)).toBe(612);
+  });
   it('o contrário: «4-5», «4 5», «4-75» e «4 15 30» não se leem', () => {
     for (const s of ['4-5', '4 5', '4-75', '4 15 30']) expect(parsePaceStrict(s)).toBeNull();
   });

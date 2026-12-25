@@ -222,6 +222,17 @@ describe('DurationInput — o ritmo escrito tecla a tecla', () => {
       expect(input.value).toBe('4:15');
     }
   });
+  /* Revisão de 25b06a64: «10-12» pode querer dizer entre 10 e 12: dá erro, escrito tecla a tecla ou colado. */
+  it('«10-12» dá erro, tecla a tecla e colado; «4-15» lê-se', () => {
+    render(<><Ritmo /><Ritmo /><Ritmo /></>);
+    const [a, b, c] = screen.getAllByLabelText('Ritmo');
+    teclar(a, '10-12');
+    fireEvent.change(b, { target: { value: '10-12' } });
+    fireEvent.change(c, { target: { value: '4-15' } });
+    expect(a).toHaveAttribute('data-problem');
+    expect(b).toHaveAttribute('data-problem');
+    expect(c).not.toHaveAttribute('data-problem');
+  });
   it.each(['4.5', '4:5'])('o contrário: «%s» continua a dar erro', (escrito) => {
     render(<Ritmo />);
     const input = screen.getByLabelText('Ritmo');

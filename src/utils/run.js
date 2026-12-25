@@ -233,7 +233,10 @@ const PACE_MIN_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:m(?:in)?)?` + PACE_TAI
 const PACE_DIGITS_RE = /^(\d{1,2})(\d{2})$/;
 /* «4 15», «4-15» e «4;15» também são 4:15 (bloco C, curtos), como na calculadora. Só com dois algarismos nos
    segundos: «4-5» e «5:20-5:30» parecem intervalos e continuam a não se ler como ritmo. */
-const PACE_SEP_RE = new RegExp(String.raw`^(\d{1,2})(?:\s*[-;]\s*|\s+)(\d{2})` + PACE_TAIL);
+const PACE_SEP_RE = new RegExp(String.raw`^(\d{1,2})(?:\s*;\s*|\s+)(\d{2})` + PACE_TAIL);
+/* O hífen só com um algarismo nos minutos («4-15»): «10-12» pode querer dizer entre 10 e 12, e dá erro (bloco C,
+   curtos, revisão de 25b06a64). */
+const PACE_HYPHEN_RE = new RegExp(String.raw`^(\d)\s*-\s*(\d{2})` + PACE_TAIL);
 /* «0:04:15», «00:04:15» (o relógio com as horas a zero) e «4::15» também são 4:15 (bloco C, curtos). O acento agudo
    («4´15») entra no PACE_MS_RE, como o apóstrofo. «1:04:15» não: uma hora por km não é um ritmo. */
 const PACE_ZERO_H_RE = new RegExp(String.raw`^0{1,2}:(\d{1,2}):(\d{2})` + PACE_TAIL);
@@ -252,7 +255,7 @@ export function parsePaceToSeconds(paceStr) {
     const secs = parseInt(ms[2].padEnd(2, '0'), 10);
     return secs > 59 ? null : mins * 60 + secs;
   }
-  const digits = str.match(PACE_DIGITS_RE) || str.match(PACE_SEP_RE) || str.match(PACE_ZERO_H_RE) || str.match(PACE_DOUBLE_RE);
+  const digits = str.match(PACE_DIGITS_RE) || str.match(PACE_SEP_RE) || str.match(PACE_HYPHEN_RE) || str.match(PACE_ZERO_H_RE) || str.match(PACE_DOUBLE_RE);
   if (digits) {
     const secs = parseInt(digits[2], 10);
     return secs > 59 ? null : parseInt(digits[1], 10) * 60 + secs;
