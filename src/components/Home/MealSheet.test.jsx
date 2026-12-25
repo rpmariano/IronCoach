@@ -7,8 +7,9 @@ import MealSheet from './MealSheet';
    rótulo que o texto livre já tem quando vem sozinho («Sugestão»). */
 describe('MealSheet: o texto livre do dia', () => {
   const dia = (meal_suggestion) => ({
+  // O conselho também em meal_macros.note: na junção fica o homeModels.js da dev-back, que o lê daí.
     dateISO: '2026-12-26',
-    items: [{ kind: 'corrida', meal_suggestion, meal_macros: { kcal: 2100, items: [{ tipo: 'pequeno-almoco', texto: 'Papas de aveia' }, { tipo: 'almoco', texto: 'Arroz com frango' }] } }],
+    items: [{ kind: 'corrida', meal_suggestion, meal_macros: { kcal: 2100, note: meal_suggestion, items: [{ tipo: 'pequeno-almoco', texto: 'Papas de aveia' }, { tipo: 'almoco', texto: 'Arroz com frango' }] } }],
   });
 
   it('com refeições, o texto livre vem por baixo delas, em «Sugestão»', () => {
