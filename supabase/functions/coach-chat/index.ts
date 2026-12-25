@@ -4574,6 +4574,10 @@ type PendingPair = { first: PendingPart; second: PendingPart };
 // deno-lint-ignore no-explicit-any
 const isTrainingPlanRow = (p: any): boolean => (p?.coach_plan_items || []).some((i: any) => i?.kind === "corrida" || i?.kind === "ginasio");
 
+// O que vale para todos os erros da troca da parte 2.
+const SWAP_ERROR_NOTE = "Nada ficou gravado: não digas que mudaste. " +
+  "Se ele quer outro plano em vez deste, tem de recusar primeiro a proposta que está por rever.";
+
 /** A segunda parte por aceitar só se troca inteira: ao aceitar, a semana nova toma
  *  o lugar da que lá está, e um treino que ela não diga desaparecia sem a folha o
  *  mostrar. `starts`: a proposta começa no dia da segunda. null se está inteira. */
@@ -4587,12 +4591,31 @@ function secondWeekError(second: any, starts: boolean, items: any[], todayISO: s
   const missing = [...new Set(current.filter((i) => i.kind !== "descanso" && i.training_type !== "prova" && !said.has(i.planned_date)).map((i) => i.planned_date))];
   if (starts && !missing.length) return null;
   const { period_start: from, period_end: to, race_id: race } = second;
-  return `Erro: nada foi gravado. A semana de ${from} a ${to} é a segunda parte do plano por aceitar, e só se muda inteira: ` +
+  return `Erro: a semana de ${from} a ${to} é a segunda parte do plano por aceitar, e só se muda inteira: ` +
     `para a mudares, propõe-a toda, de ${from} a ${to}, com os treinos que ficam iguais e os que mudam ` +
     `(period_start=${from}, period_end=${to}${race ? `, race_id="${race}"` : ""}, sem plan_until). ` +
     (missing.length ? `Faltam os dias ${missing.join(", ")}. ` : "") +
-    `Um dia que deixa de ter treino vai como kind=descanso, com notes. ` +
+    `Um dia que deixa de ter treino vai como kind=descanso, com notes. ${SWAP_ERROR_NOTE} ` +
     `Os treinos atuais dessa semana:\n${current.map(planItemLine).join("\n")}`;
+}
+
+/** A segunda semana sem treinos não é uma parte: a app não a conta (rebuildPlanChain),
+ *  e a primeira ficava por gravar, sem saída. Fica um plano só com a primeira. O
+ *  período vai até à prova, ou ao fim da segunda semana: acabado na véspera dela,
+ *  a app voltava a ligar a proposta à promessa antiga e pedia a parte 2. */
+// deno-lint-ignore no-explicit-any
+function restWeekError({ first, second }: { first: any; second: any }, raceDate: string | null, todayISO: string): string {
+  // deno-lint-ignore no-explicit-any
+  const days: any[] = (first.coach_plan_items || []).filter((i: any) => i.planned_date >= todayISO && i.training_type !== "prova")
+    // deno-lint-ignore no-explicit-any
+    .sort((a: any, b: any) => a.planned_date.localeCompare(b.planned_date));
+  const from = first.period_start > todayISO ? first.period_start : todayISO;
+  return `Erro: a segunda semana (${second.period_start} a ${second.period_end}) sem treinos não é uma parte do plano. ` +
+    `Propõe outra vez só a primeira semana, com os mesmos treinos, de ${from} a ${first.period_end}: period_start=${from}, ` +
+    `period_end=${raceDate ?? second.period_end}${second.race_id ? `, race_id="${second.race_id}"` : ""}, sem plan_until e sem items depois de ${first.period_end}. ` +
+    `Essa proposta substitui as duas. Se já havia treinos aceites na segunda semana, diz-lhe que os tratas depois de ele aceitar esta. ` +
+    `Se ele só pediu refeições para esses dias, é a save_meal_suggestions. ${SWAP_ERROR_NOTE} ` +
+    `Os treinos da primeira semana:\n${days.map(planItemLine).join("\n")}`;
 }
 
 /** Lê duas vezes, se a primeira falhar. Só para o que decide que propostas se
@@ -4710,13 +4733,14 @@ export async function runProposeTrainingPlan(
   /* A troca da parte 2: há duas partes seguidas por aceitar, e esta começa no dia
      da segunda. Toma o lugar dela, com o período e a prova, e a primeira fica: a
      segunda só existe porque ele aceitou a primeira. Qualquer outra proposta nova
-     recusa todas as pendentes, também a que é para outra prova. */
+     recusa todas as pendentes, também a que é para outra prova ou a que vem com a
+     primeira parte já passada. */
   const planDates = trainingDates(args);
   let pair = partWindow || weekWindow ? null : pendingPair(pendingPlans || []);
   if (pair && raceId && raceId !== (pair.second.race_id ?? null)) pair = null;
   const swap = !!pair && period_start === pair.second.period_start;
   if (pair && (swap || (planDates.length > 0 && planDates[0] >= pair.second.period_start && planDates[planDates.length - 1] <= pair.second.period_end))) {
-    const weekError = secondWeekError(pair.second, swap, items, new Date().toISOString().slice(0, 10));
+    const weekError = secondWeekError(pair.second, swap, items, todayUTC());
     if (weekError) return weekError;
   }
   if (pair && swap) {
@@ -4727,7 +4751,7 @@ export async function runProposeTrainingPlan(
     delete args.plan_until;
   }
   if (partWindow && planDates.length && (planDates[0] < partWindow.from || planDates[planDates.length - 1] > partWindow.to)) {
-    return `Erro: esta é a continuação do plano — só os treinos de ${partWindow.from} a ${partWindow.to} (estes vão de ${planDates[0]} a ${planDates[planDates.length - 1]}).`;
+    return `Erro: esta é a continuação do plano — só os treinos de ${partWindow.from} a ${partWindow.to} (estes vão de ${planDates[0]} a ${planDates[planDates.length - 1]}).${swap ? ` ${SWAP_ERROR_NOTE}` : ""}`;
   }
   /* Uma PARTE de um plano partido (Frontend, opção A, 2026-10-25): a aceitação
      com o mesmo race_id funde no bloco e apaga os itens do alvo DENTRO do
@@ -5055,6 +5079,14 @@ export async function runProposeTrainingPlan(
         .filter((i: any) => i.training_type !== "prova" && i.status === "pendente" && i.planned_date > lastDay).map((i: any) => i.planned_date);
       rows.splice(0, rows.length, ...rows.filter((r) => !far(r) || (!blocksErr && !later.some((d) => d < r.planned_date))));
     }
+  }
+
+  if (partWindow && !rows.some((r) => r.kind !== "descanso")) {
+    if (pair && swap) return restWeekError(pair, targetRace?.date ?? null, todayUTC());
+    // No turno da continuação só cabe esta semana: a primeira continua à espera.
+    return `Erro: a semana de ${partWindow.from} a ${partWindow.to} sem treinos não é uma parte do plano, e a primeira ficava por gravar. ` +
+      `Propõe-a com treinos. Se ele não pode mesmo treinar nesses dias, não a proponhas: diz-lhe que te escreva a pedir só a primeira semana. ` +
+      `Nada ficou gravado: não digas que a propuseste.`;
   }
 
   // Pernas pesadas conciliadas com a corrida (decisão do Rui, 2026-10-27),
@@ -6989,8 +7021,10 @@ export function isMealsOnlyPlan(plan: any): boolean {
   return Array.isArray(items) && items.length > 0 && items.every(isMealOnlyItem);
 }
 
+const todayUTC = (): string => new Date().toISOString().slice(0, 10);
+
 /** Duas partes seguidas do mesmo plano, por aceitar: a primeira está aceite
- *  provisoriamente, e a segunda por decidir. De duas iguais (dois pedidos que se
+ *  provisoriamente (e ainda tem treinos pela frente), e a segunda por decidir. De duas iguais (dois pedidos que se
  *  cruzaram) conta a mais recente, como na app (rebuildPlanChain).
  *  null se as pendentes de treino forem outra coisa qualquer. */
 // deno-lint-ignore no-explicit-any
@@ -7000,6 +7034,9 @@ export function pendingPair(plans: any[]): { first: any; second: any } | null {
   const [first, ...rest] = plans.filter(isTrainingPlanRow).sort((a, b) => order(a) < order(b) ? -1 : 1);
   const next = rest.length && first.period_end ? addDaysISO(first.period_end, 1) : null;
   if (!next || !rest.every((p) => p.period_start === next && (p.race_id ?? null) === (first.race_id ?? null))) return null;
+  const today = todayUTC();
+  // deno-lint-ignore no-explicit-any
+  if (!first.coach_plan_items.some((i: any) => i.kind !== "descanso" && i.planned_date >= today)) return null;
   return { first, second: rest[rest.length - 1] };
 }
 
@@ -7010,12 +7047,15 @@ export function pendingPair(plans: any[]): { first: any; second: any } | null {
 export async function readProposal(sb: any, userId: string): Promise<{ items: any[]; halfAccepted: any | null; pair: PendingPair | null }> {
   const { data: plans } = await sb
     .from("coach_plans")
-    .select("id, race_id, period_start, period_end, accepted_at, created_at, coach_plan_items(kind)")
+    .select("id, race_id, period_start, period_end, accepted_at, created_at, coach_plan_items(kind, planned_date)")
     .eq("user_id", userId)
     .eq("status", "proposto");
   // deno-lint-ignore no-explicit-any
   const halfAccepted = (plans || []).find((p: any) => p.accepted_at) ?? null;
-  const plan = halfAccepted ?? plans?.[0];
+  // Com a primeira parte já passada, a que interessa é a que ainda tem dias pela frente.
+  const today = todayUTC();
+  // deno-lint-ignore no-explicit-any
+  const plan = halfAccepted ?? (plans || []).find((p: any) => p.period_end >= today) ?? plans?.[0];
   if (!plan) return { items: [], halfAccepted: null, pair: null };
   const pair = halfAccepted ? null : pendingPair(plans);
   const { data: items } = await sb

@@ -174,7 +174,9 @@ aceitou o plano todo e a primeira semana não ficou). Quatro regras:
   segunda, com o período e a prova dela, e não promete outra. O período nunca se
   estica: só com alguns dias dessa semana, a ferramenta devolve um erro com os
   treinos atuais, sem recusar nem gravar nada, e a Carol propõe a semana inteira
-  (`secondWeekError`).
+  (`secondWeekError`). Sem treinos, a segunda semana não é uma parte: o erro
+  manda propor outra vez só a primeira (`restWeekError`). Com a primeira já
+  passada não há troca: vale a regra normal.
 - Sem conseguir ler, à segunda, o que decide que propostas se recusam, não se
   recusa nem se grava nada.
 - Grava-se exatamente o que a folha mostrou. `answerPlan(planId, accept,
