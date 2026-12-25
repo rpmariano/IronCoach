@@ -76,9 +76,10 @@ async function writeMeal(write, { target, meal, clear }, item, hostId, fromId) {
  * Aceitar uma proposta só de refeições por cima de planos aceites. Nenhum treino se apaga nem se
  * cancela, e do plano só mudam as refeições desses dias e, se for preciso, os limites.
  * @param begin confirma a proposta e marca o aceite como começado; devolve null para seguir.
+ * @param sending avisa que vai seguir a última escrita, a que aceita.
  * @returns undefined (nada por baixo: aceita-se à parte), { done: boolean }, ou o que o `begin` devolveu.
  */
-export async function acceptMeals(proposal, accepted, begin, still) {
+export async function acceptMeals(proposal, accepted, begin, still, sending) {
   const write = writer(still);
   const placed = placeMeals(proposal, accepted);
   if (!placed) return undefined;
@@ -111,9 +112,13 @@ export async function acceptMeals(proposal, accepted, begin, still) {
   }
 
   const left = own.map((i) => day(i.planned_date)).filter((d) => !hostOf.get(d));
-  if (!left.length) return { done: await write(() => plans().delete().eq('id', proposal.id), 'deleting proposal container') };
+  if (!left.length) {
+    sending();
+    return { done: await write(() => plans().delete().eq('id', proposal.id), 'deleting proposal container') };
+  }
   // Depois da prova: a proposta fica um plano só desses dias.
   if (written.length && !await write(() => items().delete().eq('plan_id', proposal.id).in('id', written), 'deleting merged meal items')) return { done: false };
+  sending();
   return {
     done: await write(() => plans()
       .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_start: left[0], period_end: left.at(-1) })

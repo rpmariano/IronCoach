@@ -910,7 +910,7 @@ describe('o motivo da resposta (answerPlan)', () => {
     for (const troca of [false, true]) {
       montar();
       const [a, b] = [await aparelho(), await aparelho()];
-      db.throwOn = ({ op }) => op === 'update';
+      db.throwOn = (c) => c.data?.status === 'recusado';
       expect((await ate(a.motivo(false)))[0]).toBeInstanceOf(Error);
       db.throwOn = null;
       await ate(b.motivo(false));
@@ -920,6 +920,56 @@ describe('o motivo da resposta (answerPlan)', () => {
       }
       expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', ...(troca ? { already: true } : {}) }]);
     }
+  });
+
+  it('falhou antes de enviar a resposta: se outro aparelho responder, a marca vem na mesma', async () => {
+    for (const [accept, op, reason] of [[false, 'select', 'recusada'], [true, 'select', 'aceite'], [true, 'update', 'aceite']]) for (const como of ['fail', 'throwOn']) {
+      montar();
+      const [a, b] = [await aparelho(), await aparelho()];
+      db[como] = (c) => (c.op === op ? 'antes' : null);
+      const [r] = await ate(a.motivo(accept));
+      expect(r instanceof Error || !r.ok).toBe(true);
+      db[como] = null;
+      expect(await ate(b.motivo(accept))).toEqual([{ ok: true, reason }]);
+      expect(await ate(a.motivo(accept)), `${accept} ${op} ${como}`).toEqual([{ ok: true, reason, already: true }]);
+    }
+  });
+
+  it('cada maneira de aceitar: se só a última escrita se perder, a repetição não leva a marca', async () => {
+    const porResponder = { status: 'proposto', accepted_at: null };
+    const bloco = () => plano('N', { ...porResponder, period_start: '2026-12-15', period_end: '2026-12-17', race_id: null });
+    const ref = (...dias) => [plano('M', { ...porResponder, period_start: dias[0], period_end: dias.at(-1), race_id: null, summary: 'Sugestões alimentares do Coach' }),
+      dias.map((d) => ({ ...treino(`m${d}`, 'M', d), kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Jantar: sopa', meal_macros: null }))];
+    const [dentro, refDentro] = ref('2026-12-12');
+    const [fora, refFora] = ref('2026-12-20', '2026-12-23');
+    const prova = [{ id: 'r1', user_id: 'u1', date: '2026-12-22' }];
+    const A = plano('A', { period_start: '2026-12-10', period_end: '2026-12-22' });
+    const casos = {
+      'sem nada por baixo': ['N', [bloco()], [treino('n1', 'N', '2026-12-15')]],
+      'bloco novo': ['N', [A, bloco()], [treino('a1', 'A', '2026-12-10'), treino('n1', 'N', '2026-12-15')]],
+      'refeições num plano': ['M', [A, dentro], [treino('a1', 'A', '2026-12-10'), ...refDentro]],
+      'refeições até depois da prova': ['M', [A, fora], [treino('a1', 'A', '2026-12-10'), ...refFora]],
+    };
+    for (const [nome, [id, plans, items]] of Object.entries(casos)) {
+      const poe = () => { db.plans = structuredClone(plans); db.items = structuredClone(items); db.races = structuredClone(prova); };
+      const ultima = (c) => c.table === 'coach_plans' && (c.op === 'delete' || c.data?.status === 'aceite');
+      poe();
+      const a = await aparelho();
+      db.fail = (c) => (ultima(c) ? 'depois' : null);
+      expect((await ate(a.motivo(true, id)))[0].ok, nome).toBe(false);
+      db.fail = null;
+      expect(await ate(a.motivo(true, id)), nome).toEqual([{ ok: true, reason: 'aceite' }]);
+      expect(await ate(a.motivo(true, id)), nome).toEqual([{ ok: true, reason: 'aceite', already: true }]);
+    }
+    // Outro aparelho juntou as refeições e falhou só a apagar a proposta: quem a apaga é que a aceita.
+    [db.plans, db.items, db.races] = structuredClone([[A, dentro], [treino('a1', 'A', '2026-12-10'), ...refDentro], prova]);
+    const [x, y] = [await aparelho(), await aparelho()];
+    for (const [aparelhoDele, modo] of [[x, 'antes'], [y, 'depois']]) {
+      db.fail = (c) => (c.op === 'delete' && c.table === 'coach_plans' ? modo : null);
+      expect((await ate(aparelhoDele.motivo(true, 'M')))[0].ok, modo).toBe(false);
+    }
+    db.fail = null;
+    expect(await ate(y.motivo(true, 'M'))).toEqual([{ ok: true, reason: 'aceite' }]);
   });
 
   it('a contrária que esperou ouve o que ficou', async () => {
@@ -1557,6 +1607,23 @@ describe('nada do que já estava aceite se perde', () => {
       db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
       await responde('N'); db.fail = null; await responde('M'); await responde('N');
       expect([vejo('2026-12-15'), sobrepostos()], `escrita ${k} (${modo})`).toEqual([{ almoco: 'velho', jantar: 'novo', ceia: 'velho' }, false]);
+    }
+  });
+
+  it('o mesmo, se as refeições esticarem o plano antigo e a repetição já for um ajuste', async () => {
+    const cena = () => poe([plano('A', { period_start: '2026-12-10', period_end: '2026-12-22', race_id: 'r1' }), plano('N', { ...POR_RESPONDER, period_start: '2026-12-14', period_end: '2026-12-16', race_id: null }),
+      M({ period_start: '2026-12-13', period_end: '2026-12-15' })],
+    [item('a14', 'A', '2026-12-14', { status: 'concluido', actual_date: '2026-12-14', ...come('velho', ['jantar']) }), item('a16', 'A', '2026-12-16'), item('n14', 'N', '2026-12-14'), item('n16', 'N', '2026-12-16'),
+      ...['13', '14', '15'].map((d) => refeicao(`m${d}`, 'M', `2026-12-${d}`, come('novo', ['almoco', 'ceia'])))]);
+    cena(); db.log = []; await responde('N');
+    const escritas = db.log.length;
+    expect(escritas).toBeGreaterThan(4);
+    for (const modo of ['antes', 'depois']) for (let k = 0; k < escritas; k += 1) {
+      cena(); let i = -1;
+      db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
+      await responde('N'); db.fail = null; await responde('M'); await responde('N');
+      expect([vejo('2026-12-13'), vejo('2026-12-14'), vejo('2026-12-15'), sobrepostos()], `escrita ${k} (${modo})`)
+        .toEqual([{ almoco: 'novo', ceia: 'novo' }, { almoco: 'novo', jantar: 'velho', ceia: 'novo' }, { almoco: 'novo', ceia: 'novo' }, false]);
     }
   });
 

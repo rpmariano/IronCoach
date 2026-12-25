@@ -241,7 +241,8 @@ aceite:
     (`_shared/formulas/mealSuggestions.ts`) e os mesmos casos de teste
     (`mealMerge.golden.json`). Um dia inteiro com refeições com nome,
     confirmado, substitui as refeições do dia (é assim que se tira uma) e
-    conserva o conselho. Se os totais não servirem, grava-se a lista sem eles.
+    conserva o conselho. Se os totais não servirem, grava-se a lista sem eles
+    (com duas refeições, pelo menos; senão, fica só o texto).
     O resultado diz-lhe o que ficou e o que saiu do que lá estava.
   - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
     dele, e as refeições já aceites passam para os dias dele, também por tipo;
@@ -280,7 +281,8 @@ aceite:
   com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
   `a_meio`, e `already: true` quando outro pedido já a tinha aceitado ou recusado.
   A marca não vem na repetição de um pedido igual que neste aparelho acabou em
-  `falhou` ou `a_meio`: afinal ficou gravado, e é a primeira vez que se sabe.
+  `falhou` ou `a_meio` já com a resposta enviada: afinal ficou gravada, e é a
+  primeira vez que se sabe.
   `respondToPlan` devolve só o `ok`. Com `shared: true`, a resposta é a de outro
   pedido do mesmo aparelho, que já corria: só esse, que não traz a marca, diz à
   Carol o que ele decidiu. O que está a correr lê-se em `planAnswering`

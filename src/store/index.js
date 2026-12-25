@@ -23,8 +23,8 @@ import { accountGuard, accountIdOf } from '../utils/accountId';
    answerPlan). O ecrã lê-as em `planAnswering`. */
 const planAnswers = new Map();
 const PLAN_ANSWER_MAX_MS = 60000;
-/* As respostas que aqui acabaram em 'falhou' ou 'a_meio' (`answerKey`): podem ter ficado gravadas sem
-   se saber. A repetição que as encontra feitas é a primeira a saber disso, e vem sem `already`. */
+/* As respostas que aqui acabaram em 'falhou' ou 'a_meio' (`answerKey`) já com a escrita que as grava
+   enviada: podem ter ficado gravadas sem se saber. A repetição que as encontra feitas é a primeira a saber disso, e vem sem `already`. */
 const lostAnswers = new Set();
 const answerKey = (user, planId, accept) => JSON.stringify([user, planId, accept]);
 /** A conta mudou: as respostas das outras contas acabam já, e a trava delas sai. */
@@ -1162,8 +1162,9 @@ export const useAppStore = create((set, get) => ({
     const user = get().session?.user?.id;
     const others = [...planAnswers.values()].filter((e) => e.user === user);
     /* O que se sabe da resposta enquanto corre: `started`, o aceite já mexeu no plano; `answer`, já
-       está respondida e só falta reler; `expired`, passou do limite e não escreve mais nada. */
-    const run = { started: false, answer: null, expired: false };
+       está respondida e só falta reler; `sent`, a escrita que aceita ou recusa já foi enviada;
+       `expired`, passou do limite e não escreve mais nada. */
+    const run = { started: false, answer: null, sent: false, expired: false };
     const entry = { accept, user, at: Date.now() };
     let timer;
     const release = () => {
@@ -1199,7 +1200,7 @@ export const useAppStore = create((set, get) => ({
     const told = (answer) => {
       if (!mine()) return answer;
       const key = answerKey(user, planId, accept);
-      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO].includes(answer.reason)) { lostAnswers.add(key); return answer; }
+      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO].includes(answer.reason)) { if (run.sent) lostAnswers.add(key); return answer; }
       const lost = lostAnswers.delete(key);
       if (!answer.ok) return answer;
       lostAnswers.delete(answerKey(user, planId, !accept));
@@ -1209,7 +1210,7 @@ export const useAppStore = create((set, get) => ({
     planAnswers.set(planId, entry);
     set((state) => ({ planAnswering: { ...state.planAnswering, [planId]: accept } }));
     entry.promise = Promise.race([answered(), expired])
-      .then(told, (e) => { if (mine()) lostAnswers.add(answerKey(user, planId, accept)); throw e; })
+      .then(told, (e) => { if (mine() && run.sent) lostAnswers.add(answerKey(user, planId, accept)); throw e; })
       .finally(release);
     return entry.promise;
   },
@@ -1289,6 +1290,7 @@ export const useAppStore = create((set, get) => ({
           .eq('status', 'concluido');
         if (backErr) { console.error('Error returning done items to old block:', backErr); return failed(); }
       }
+      run.sent = true;
       const { data: rejected, error } = await supabase.from('coach_plans')
         .update({ status: 'recusado' }).eq('id', planId).eq('status', 'proposto').is('accepted_at', null).select('id');
       if (error) { console.error('Error rejecting plan:', error); return failed(); }
@@ -1305,7 +1307,7 @@ export const useAppStore = create((set, get) => ({
     // Obter dados da proposta a aceitar
     const { data: newPlan, error: fetchErr } = await supabase
       .from('coach_plans')
-      .select('id, status, period_start, period_end, summary, supersedes_plan_id, race_id, accepted_at, coach_plan_items(id, kind, planned_date, categories, meal_suggestion, meal_macros, created_at)')
+      .select('id, status, period_start, period_end, summary, supersedes_plan_id, race_id, accepted_at, coach_plan_items(id, kind, status, planned_date, categories, meal_suggestion, meal_macros, created_at)')
       .eq('id', planId)
       .maybeSingle();
 
@@ -1350,6 +1352,7 @@ export const useAppStore = create((set, get) => ({
        conhece-se pelo resumo, que a coach-chat escreve sempre igual; seguir em frente punha esse
        resumo no plano de treino. */
     if (run.started && itemIds.length === 0 && newPlan.summary === MEALS_PLAN_SUMMARY) {
+      run.sent = true;
       const { error: emptyErr } = await supabase.from('coach_plans').delete().eq('id', planId);
       if (emptyErr) { console.error('Error deleting the emptied proposal:', emptyErr); return failed(); }
       return finish();
@@ -1360,7 +1363,7 @@ export const useAppStore = create((set, get) => ({
     if (isMealsPlan(newPlan)) {
       const { data: acceptedPlansNow, error: acceptedReadErr } = await readAccepted();
       if (acceptedReadErr) { console.error('Error reading active plans:', acceptedReadErr); return failed(); }
-      const outcome = await acceptMeals(newPlan, acceptedPlansNow, async () => await stopIfAnswered() || markStarted(), still);
+      const outcome = await acceptMeals(newPlan, acceptedPlansNow, async () => await stopIfAnswered() || markStarted(), still, () => { run.sent = true; });
       if (outcome) {
         if (!('done' in outcome)) return outcome;
         return outcome.done ? finish() : failed();
@@ -1543,6 +1546,7 @@ export const useAppStore = create((set, get) => ({
       /* Sem exigir 'proposto': o bloco antigo já fechou. Se outro aparelho a recusou
          nestes segundos, ficar pela recusa deixava o atleta sem plano nenhum. Nenhuma
          linha é outra coisa: outro aparelho já fundiu a proposta e apagou-a. */
+      run.sent = true;
       const { data: accepted, error: acceptErr } = await supabase
         .from('coach_plans')
         .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })
@@ -1633,7 +1637,9 @@ export const useAppStore = create((set, get) => ({
         // 3. Apagar, agora que a proposta está confirmada (ver o intervalo no passo 1).
         if (!still()) return failed();
         // As refeições primeiro, e também sem nada a apagar: um dia já feito tem as dele.
-        const haltKeep = ultimoDia ? await keepMeals({ sources: [targetPlanId], from: newPlan.period_start, last: ultimoDia }) : null;
+        // `moved`: os que um bloco novo que falhou a meio já tinha passado para a proposta.
+        const moved = (newPlan.coach_plan_items || []).filter((i) => i.status === 'concluido').map((i) => i.id);
+        const haltKeep = ultimoDia ? await keepMeals({ sources: [targetPlanId], from: newPlan.period_start, last: ultimoDia, moved }) : null;
         if (haltKeep) return haltKeep;
         if (velhos.length > 0) {
           const { error: delErr } = await keepingNewItems(supabase
@@ -1660,6 +1666,7 @@ export const useAppStore = create((set, get) => ({
         if (!still()) return failed();
 
         // 6. Apagar o contentor temporário da proposta
+        run.sent = true;
         const { error: containerErr } = await supabase
           .from('coach_plans')
           .delete()
@@ -1701,6 +1708,7 @@ export const useAppStore = create((set, get) => ({
       if (haltMeals) return haltMeals;
       if (!still()) return failed();
 
+      run.sent = true;
       const { data: accepted, error: updateErr } = await supabase
         .from('coach_plans')
         .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })

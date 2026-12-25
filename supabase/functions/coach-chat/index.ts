@@ -4207,7 +4207,8 @@ export function buildMealMacros(raw: any): Record<string, unknown> | null {
 
 /** A lista de um dia inteiro (`meal_items`) sem totais, quando os dela não servem (buildMealMacros).
  *  Sem ela, o texto corrido passava por conselho na gravação seguinte, e o dia ficava com as refeições
- *  antigas e as novas. null: a lista diz menos do que o texto, que fica sozinho. */
+ *  antigas e as novas. null: a lista pode dizer menos do que o texto, que fica sozinho. Com uma refeição
+ *  só não chega, como em buildMealMacros. */
 // deno-lint-ignore no-explicit-any
 function mealListOnly(raw: any): Record<string, unknown> | null {
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -4216,7 +4217,7 @@ function mealListOnly(raw: any): Record<string, unknown> | null {
   if (all.some((r: { tipo: string; texto: string }) => !r.tipo || !r.texto)) return null;
   const list = { items: all, kcal: null, protein_g: null, carbs_g: null, fat_g: null };
   const { rows, note } = mealRows({ meal_macros: list });
-  if (!rows.length || mealRows({ meal_suggestion: raw.meal }).rows.length >= rows.length) return null;
+  if (rows.length < 2 || mealRows({ meal_suggestion: raw.meal }).rows.length >= rows.length) return null;
   return { ...list, items: rows, ...(note ? { note } : {}) };
 }
 

@@ -677,7 +677,8 @@ const DOIS = { meal_suggestion: "Almoço: arroz\nJantar: massa", meal_macros: { 
 for (const c of golden.cases.filter((x) => x.carol)) {
   Deno.test(`PERCURSO J6: a coach-chat grava o mesmo que a app — ${c.name}`, async () => {
     const { grava, vejo } = await comDia(c.current);
-    const { items, ...totais } = c.incoming.meal_macros ?? { items: [] };
+    // `meal_items`: a lista que a Carol manda, quando não é a que fica gravada.
+    const { items, ...totais } = c.incoming.meal_macros ?? { items: c.meal_items ?? [] };
     await grava(c.carol === "uma" ? { meal_type: items[0].tipo, meal: items[0].texto } : {
       meal: c.incoming.meal_suggestion,
       ...(c.carol === "dia" ? { meal_items: items.map((r) => ({ meal_type: r.tipo, description: r.texto })), ...Object.fromEntries(Object.entries(totais).map(([k, v]) => [`meal_estimated_${k}`, v])) } : {}),
@@ -728,7 +729,8 @@ Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refei
   // Uma refeição sem descrição, ou um texto que nomeia mais do que a lista: a lista escondia-a, e não se grava.
   for (const s of [
     { meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "" }] },
-    { meal: "Almoço: peixe. Jantar: sopa.", meal_items: [{ meal_type: "almoco", description: "peixe" }] },
+    { meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }] },
+    { meal: "Almoço: peixe. Lanche: fruta. Jantar: sopa.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] },
   ]) {
     const c = await comDia(DOIS);
     await c.grava(s);
@@ -736,8 +738,8 @@ Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refei
   }
   // Um tipo que a app não conhece passa para o conselho.
   const e = await comDia(DOIS);
-  await e.grava({ meal: "Ovos a meio da manhã e sopa ao jantar.", meal_items: [{ meal_type: "brunch", description: "ovos" }, { meal_type: "jantar", description: "sopa" }] });
-  assertEquals(e.vejo().meal_macros, { ...lista, items: [{ tipo: "jantar", texto: "sopa" }], note: "brunch: ovos" });
+  await e.grava({ meal: "Ovos a meio da manhã, peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "brunch", description: "ovos" }, { meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
+  assertEquals(e.vejo().meal_macros, { ...lista, note: "brunch: ovos" });
 });
 
 Deno.test("PERCURSO J9: dois pedidos para o mesmo dia ficam os dois", async () => {

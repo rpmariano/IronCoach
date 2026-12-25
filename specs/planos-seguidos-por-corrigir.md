@@ -29,6 +29,9 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 12 | `analyze-meal`, a sugestão do dia | Pode comparar com a de um treino cancelado | Lido |
 | 13 | A Carol grava num dia com dois itens | Pode gravar no item que a app não lê | Lido |
 | 14 | Refeições de um plano de treino, com totais que não servem | Uma refeição trocada fica ao lado da antiga | Lido |
+| 15 | Dois treinos no mesmo dia, um bloco que falha a meio e se repete | Pode voltar um jantar antigo | Provado, na revisão |
+| 16 | Um conselho novo no lugar de outro, na coach-chat | A Carol não sabe que o antigo saiu | Lido, na revisão |
+| 17 | A resposta que se perdeu, depois de recarregar a página | A Carol não é avisada | Lido |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -245,6 +248,36 @@ conta como conselho, e o dia fica com a sopa e com o bife.
 
 **Correção proposta.** A que já está em `runSaveMealSuggestions`: gravar a lista sem totais (`mealListOnly`).
 
+## 15. Com dois treinos no mesmo dia, a repetição pode trazer um jantar antigo
+
+**Onde.** `src/store/planMealsFlow.js`, `carryMeals`: a junção de `before` com `now`.
+
+**Cenário.** O dia tem dois treinos, os dois com jantar, e a app mostra só um. Esse está feito. O bloco
+novo falha depois de o passar para a proposta. Na repetição, o jantar que se vê no plano antigo é o do
+outro treino, que estava tapado, e ganha ao que o atleta lia.
+
+**Correção proposta.** Limpar as refeições tapadas do dia antes de passar o treino feito, ou guardar na
+proposta o que se lia.
+
+## 16. A troca de um conselho por outro não é dita à Carol
+
+**Onde.** `supabase/functions/coach-chat/index.ts`, `runSaveMealSuggestions`: `goneNotes` só conta os
+dias inteiros.
+
+**Cenário.** O dia tem «Reforça hidratos» e a Carol grava «Bebe mais água». O antigo sai, como deve, e o
+resultado não o diz.
+
+**Correção proposta.** Juntar a `goneNotes` os dias em que um conselho novo tirou outro.
+
+## 17. A marca da resposta perdida não sobrevive a recarregar a página
+
+**Onde.** `src/store/index.js`, `lostAnswers`: vive só na memória.
+
+**Cenário.** Ele aceita, fica gravado, e a resposta perde-se. Recarrega a página e aceita outra vez: vem
+`already`, e a app não avisa a Carol.
+
+**Correção proposta.** Guardar a marca em `sessionStorage`, por conta, ou a do ponto 6.
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
@@ -254,3 +287,4 @@ conta como conselho, e o dia fica com a sopa e com o bife.
 5. **Ponto 8.** Pequeno, e só na coach-chat.
 6. **Pontos 6, 9, 10 e 11**, na mesma migration.
 7. **Ponto 7.**
+8. **Pontos 15, 16 e 17.** Raros, ou sem perda para o atleta.

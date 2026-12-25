@@ -1173,6 +1173,28 @@
           "note": "Reforça hidratos ao longo do dia"
         }
       }
+    },
+    {
+      "name": "um dia em prosa com uma lista de uma refeição só: fica o texto todo",
+      "carol": "dia",
+      "meal_items": [
+        {
+          "tipo": "almoco",
+          "texto": "peixe"
+        }
+      ],
+      "current": {
+        "meal_suggestion": null,
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": null
+      }
     }
   ]
 }
