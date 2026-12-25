@@ -161,11 +161,13 @@ describe('corrida: o rascunho que fica vazio', () => {
     fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
   };
-  it.each([['sem mais nada: apaga-se', false], ['o contrário, com a distância escrita: fica', true]])('juntar e tirar um print, %s', async (_n, escrita) => {
+  // A hora escrita também conta (a prova ao acaso, semente 560: juntar, escrever a hora, tirar o print e recarregar perdia-a).
+  it.each([['sem mais nada: apaga-se', null], ['o contrário, com a distância escrita: fica', 'rr-distancia'], ['o contrário, com a hora escrita: fica', 'rr-hora-da-corrida']])('juntar e tirar um print, %s', async (_n, campo) => {
+    const escrita = !!campo;
     render(<RunRegistration onClose={vi.fn()} />);
     if (escrita) {
       const m = screen.queryByRole('button', { name: /Preencher à mão/ }); if (m) fireEvent.click(m);
-      fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+      fireEvent.change(document.getElementById(campo), { target: { value: campo === 'rr-distancia' ? '10' : '07:30' } });
     }
     await juntar();
     await espera(750);

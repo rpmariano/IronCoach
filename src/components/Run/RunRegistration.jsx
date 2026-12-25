@@ -507,6 +507,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [runStartTime, setRunStartTime] = useState(
     startTimeInputValue(initialRace?.start_time || planItem?.start_time)
   );
+  const [horaInicial] = useState(runStartTime);
   const [runName, setRunName] = useState(initialRace?.name || (planItem ? planRunName(planItem) : defaultNameFor(runDate)));
   // Par usado nesta corrida — é daqui que sai o acumulado de km do armário
   // (Perfil → Equipamento). Fica fora da analyticalSignature de propósito:
@@ -1526,7 +1527,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   usePersistedFormDraft(draftStorageKey, runDraft, { isDirty: isFormDirty && !confirmation });
   /* Um rascunho que fica sem nada apaga-se, como nos outros registos (revisão da ligação ao plano, 2): juntar e tirar
      um print deixava-o. Conta o que ele pôs, não a data, a hora e o tipo. */
+  // A hora conta quando ele a mudou (não tem valor por omissão; a da prova ou do plano é a de partida).
   const temConteudo = runPhotos.length > 0 || racePhotos.length > 0 || !!diploma || !!medal || !!readState || !!pendingCreatedRun
+    || (runStartTime || '') !== (horaInicial || '')
     || (racePickedHere && !!raceId)
     || [runDistance, runDuration, runNotes, calories, avgHeartRate, maxHeartRate, elevationGain, cadence, officialTime, position, maxPace, totalSteps, sweatLossMl].some((v) => String(v ?? '').trim() !== '')
     || (splits || []).some((x) => String(x?.distance_km ?? '').trim() !== '' || String(x?.minutes ?? '').trim() !== '')
