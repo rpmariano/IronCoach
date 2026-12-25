@@ -156,11 +156,14 @@ export default function CreatedRecordModal() {
     <PremiumModal
       isOpen={true}
       onClose={handleClose}
+      /* «Fechar» sempre à vista (revisão da análise ao guardar, 2): fixo em baixo, e a análise rola por cima. */
+      footer={v2 ? <button type="button" onClick={handleClose} className="v2-btn" data-testid="created-record-close">Fechar</button> : null}
       title={analysisText
         ? <span className="v2-crm-title" data-testid="created-record-analysis-title"><Check size={22} strokeWidth={3} aria-hidden="true" />{newlyCreatedRecord.label}</span>
         : (v2 ? 'Sobre este registo' : 'Registo guardado')}
     >
-      <div className="space-y-5 px-1 pb-6 pt-2">
+      {/* A margem do cabeçalho (revisão da análise ao guardar, 3): o traço da Carol, o cartão e o «Fechar» alinham por ela. */}
+      <div className={v2 ? 'space-y-5 px-5 pb-6 pt-2' : 'space-y-5 px-1 pb-6 pt-2'}>
         {analysisText && <CarolLineV2 text={analysisText} id={`created-record-carol-${record?.id || type}`} pinned testId="created-record-analysis" />}
 
         {v2 ? null : (
@@ -237,7 +240,6 @@ export default function CreatedRecordModal() {
         {type === 'meal' && !v2 && <SaveAsMealButton meal={record} />}
         {v2 ? (
           <div className="pt-1">
-            <button type="button" onClick={handleClose} className="v2-btn" data-testid="created-record-close">Fechar</button>
             {type === 'meal' && <SaveAsMealButton meal={record} quiet />}
             <button type="button" onClick={() => setShowDeleteConfirm(true)} className="v2-link v2-crm-delete">Eliminar</button>
           </div>

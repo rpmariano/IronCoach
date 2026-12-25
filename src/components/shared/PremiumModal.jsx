@@ -22,6 +22,8 @@ export default function PremiumModal({
   testId,
   /* O «voltar» que a fecha deixa o ecrã onde estava (o reporScroll, como no menu do «+» e na folha da água). */
   keepScrollOnBack = false,
+  /* Fica fixo em baixo, fora do que rola, com a área segura do telemóvel (a análise ao guardar: o «Fechar»). */
+  footer = null,
 }) {
   const [isClosing, setIsClosing] = useState(false);
   // Um id por folha (17.ª crítica, P2): com duas abertas, «modal-title» repetia-se e o nome da de cima
@@ -127,6 +129,12 @@ export default function PremiumModal({
     const handleTouchMove = (e) => {
       if (!isDraggingRef.current) return;
       const currentY = e.touches[0].clientY;
+      /* A distância conta desde que o conteúdo chega ao topo, como no Sheet (revisão da análise ao guardar, 1): contava
+         desde o início do toque, e voltar a subir no texto com o dedo a descer fechava a folha a quem lia. */
+      if (dragYRef.current === 0 && scrollRef.current && (scrollRef.current.scrollTop > 0 || currentY < touchStartY.current)) {
+        touchStartY.current = currentY;
+        return;
+      }
       const deltaY = currentY - touchStartY.current;
       const isAtTop = !scrollRef.current || scrollRef.current.scrollTop <= 0;
 
@@ -217,7 +225,7 @@ export default function PremiumModal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : 'is-sheet max-h-[90vh] pb-safe'}`}
+        className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : `is-sheet max-h-[90vh]${footer ? '' : ' v2-pm-safe'}`}`}
         style={transformStyle}
       >
         {/* Grab Handle for Bottom Sheet */}
@@ -267,6 +275,7 @@ export default function PremiumModal({
         >
           {children}
         </div>
+        {footer && <div className="v2-pm-foot shrink-0" data-testid="premium-modal-footer">{footer}</div>}
       </div>
     </div>,
     document.body

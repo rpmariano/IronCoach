@@ -150,3 +150,15 @@ describe('PremiumModal — o Escape pela pilha partilhada (Sheet.jsx)', () => {
   });
 });
 
+
+/* Revisão da análise ao guardar, 6: uma folha sem rodapé leva a área segura no fundo (o pb-safe não existia). */
+describe('PremiumModal: a área segura', () => {
+  it('sem rodapé, a folha leva v2-pm-safe; com rodapé, vai nele', () => {
+    const { unmount } = render(<PremiumModal isOpen onClose={() => {}} title="Sem rodapé"><p>x</p></PremiumModal>);
+    expect(screen.getByRole('dialog', { name: 'Sem rodapé' })).toHaveClass('v2-pm-safe');
+    unmount();
+    render(<PremiumModal isOpen onClose={() => {}} title="Com rodapé" footer={<button type="button">Fechar</button>}><p>x</p></PremiumModal>);
+    expect(screen.getByRole('dialog', { name: 'Com rodapé' })).not.toHaveClass('v2-pm-safe');
+    expect(screen.getByTestId('premium-modal-footer')).toHaveClass('v2-pm-foot');
+  });
+});

@@ -94,7 +94,7 @@ describe('a análise ao guardar, nos quatro registos', () => {
     await waitFor(() => expect(folha.contains(document.activeElement)).toBe(true));
   });
 
-  it('o que a folha já mostrava fica, abaixo da análise: a despensa e a intervenção; «Eliminar» por baixo de «Fechar»', () => {
+  it('o que a folha já mostrava fica, abaixo da análise: a despensa e a intervenção; «Fechar» no rodapé, «Eliminar» no fim do que rola', () => {
     abrir('meal', { pantryAdded: ['Iogurte grego'], record: { ...REGISTO.meal.record, intervention_needed: true, coach_intervention_reason: 'Falta proteína.' } });
     const folha = screen.getByRole('dialog', { name: 'Refeição registada' });
     const analise = within(folha).getByTestId('created-record-analysis');
@@ -102,7 +102,9 @@ describe('a análise ao guardar, nos quatro registos', () => {
     expect(analise.compareDocumentPosition(despensa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const fechar = within(folha).getByTestId('created-record-close');
     const eliminar = within(folha).getByRole('button', { name: 'Eliminar' });
-    expect(fechar.compareDocumentPosition(eliminar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // «Fechar» no rodapé fixo; «Eliminar» discreto no fim do que rola (revisão da análise ao guardar, 2).
+    expect(within(folha).getByTestId('premium-modal-footer').contains(fechar)).toBe(true);
+    expect(folha.querySelector('.data-form').contains(eliminar)).toBe(true);
   });
 
   it('o caminho contrário: sem `analysis` (sem análise, ou uma edição sem a Carol), nada muda: a folha não abre', async () => {
@@ -117,5 +119,61 @@ describe('a análise ao guardar, nos quatro registos', () => {
     abrir('body', { record: { ...REGISTO.body.record, ai_summary: null } });
     expect(screen.queryByTestId('created-record-analysis')).toBeNull();
     await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toBeNull());
+  });
+});
+
+/* Revisão da análise ao guardar (52a8f006): 1) voltar a subir no texto com o dedo não fecha a folha; 2) «Fechar» fixo
+   em baixo, fora do que rola, e «Guardar como refeição» e «Eliminar» no fim do que rola; 3) a margem do cabeçalho;
+   6) a área segura no rodapé fixo (o pb-safe não existia em nenhum CSS). */
+describe('a folha da análise: o arrasto, o «Fechar» fixo, as margens', () => {
+  const toque = (el, tipo, y) => fireEvent[tipo](el, { touches: [{ clientY: y }] });
+
+  it('a ler a meio da análise, puxar para baixo até ao topo do texto não fecha a folha', async () => {
+    abrir('gym');
+    const folha = screen.getByRole('dialog', { name: REGISTO.gym.label });
+    const corpo = folha.querySelector('.data-form');
+    let topo = 300;
+    Object.defineProperty(corpo, 'scrollTop', { configurable: true, get: () => topo });
+    toque(folha, 'touchStart', 100);
+    // O dedo desce 250 px: o texto rola até ao topo, e só os últimos 20 px puxam a folha.
+    toque(folha, 'touchMove', 200); topo = 150;
+    toque(folha, 'touchMove', 330); topo = 0;
+    toque(folha, 'touchMove', 350);
+    toque(folha, 'touchEnd', 350);
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    expect(useAppStore.getState().newlyCreatedRecord).not.toBeNull();
+  });
+
+  it('o caminho contrário: com o texto no topo, puxar 100 px fecha', async () => {
+    abrir('gym');
+    const folha = screen.getByRole('dialog', { name: REGISTO.gym.label });
+    toque(folha, 'touchStart', 100);
+    toque(folha, 'touchMove', 200);
+    toque(folha, 'touchEnd', 200);
+    await waitFor(() => expect(useAppStore.getState().newlyCreatedRecord).toBeNull());
+  });
+
+  it('«Fechar» fica no rodapé fixo, fora do que rola; «Guardar como refeição» e «Eliminar» no fim do que rola', () => {
+    abrir('meal');
+    const folha = screen.getByRole('dialog', { name: REGISTO.meal.label });
+    const rodape = within(folha).getByTestId('premium-modal-footer');
+    const corpo = folha.querySelector('.data-form');
+    expect(within(rodape).getByTestId('created-record-close')).toHaveTextContent('Fechar');
+    expect(corpo.contains(within(folha).getByTestId('created-record-close'))).toBe(false);
+    expect(within(corpo).getByRole('button', { name: 'Eliminar' })).toBeInTheDocument();
+    expect(within(rodape).queryByRole('button', { name: 'Eliminar' })).toBeNull();
+    // A área segura vai no rodapé (v2-pm-foot), não no fundo da folha.
+    expect(rodape).toHaveClass('v2-pm-foot');
+    expect(folha).not.toHaveClass('v2-pm-safe');
+    expect(folha.className).not.toMatch(/pb-safe/);
+  });
+
+  it('o conteúdo tem a margem do cabeçalho (px-5), e não 4 px', () => {
+    abrir('run');
+    const folha = screen.getByRole('dialog', { name: REGISTO.run.label });
+    const linha = within(folha).getByTestId('created-record-analysis');
+    const caixa = linha.closest('.space-y-5');
+    expect(caixa).toHaveClass('px-5');
+    expect(caixa).not.toHaveClass('px-1');
   });
 });
