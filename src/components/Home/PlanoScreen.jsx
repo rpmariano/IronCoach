@@ -184,6 +184,12 @@ export default function PlanoScreen({ onClose }) {
   const planosLidos = useSlicesReady(['plans', 'planItems', 'races']);
   // Com os planos lidos e um plano em curso, mostra-se mesmo com as provas presas (revisão de 77a398b4).
   const planosBaseLidos = useSlicesReady(['plans', 'planItems']);
+  /* O que não se sabe fica de fora (revisão de 3d4bf6bc), sem aviso nem frase nova: com os treinos por ler ou
+     falhados, sem estados, sem contagens e sem «Registar» (a corrida de hoje parecia por fazer, e o plano dizia
+     0/3); com os itens do plano falhados, sem «Vamos planear» nem «sem plano». */
+  const falhadas = useAppStore((s) => s.failedSlices) || {};
+  const treinosIncertos = !useSlicesReady(['runs']) || !!falhadas.training;
+  const itensFalharam = !!falhadas.coachPlanItems;
   /* Com os planos: um cancelado que o sistema arrumou (bloco antigo
      fechado, prova antecipada) sai do dia, e um plano sem prova conta como
      escrito até ao fim — ver buildPlanDays (pedido 2026-09-26). */
@@ -391,6 +397,9 @@ export default function PlanoScreen({ onClose }) {
       </div>
     );
   }
+  if (!planWindow && itensFalharam) {
+    return <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">{header()}</div>;
+  }
   if (!planWindow) {
     // O mesmo texto do "O que faço hoje" (DayPlanCard, noPlanCopy): com uma
     // proposta por decidir, ela aponta para a proposta em vez de pedir outra,
@@ -431,8 +440,8 @@ export default function PlanoScreen({ onClose }) {
       {header(subtitle)}
 
       <div className="v2-plano-panel v2-plano-stats">
-        <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões do plano" />
-        <Stat testId="plano-km" value={summary.km} suffix=" km" label="do plano" />
+        {!treinosIncertos && <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões do plano" />}
+        {!treinosIncertos && <Stat testId="plano-km" value={summary.km} suffix=" km" label="do plano" />}
         <Stat testId="plano-semana" value={week.current} suffix={`/${week.total}`} label="semana" />
       </div>
 
@@ -455,23 +464,25 @@ export default function PlanoScreen({ onClose }) {
               className={`v2-plano-week${isCurrent ? ' is-current' : ''}`}
             >
               <span className="v2-plano-week-l">{label}</span>
-              <span className="v2-plano-week-s">{weekSummary(w, { runs, gym: gymSessions })}</span>
+              {!treinosIncertos && <span className="v2-plano-week-s">{weekSummary(w, { runs, gym: gymSessions })}</span>}
               {isOpen
                 ? <ChevronUp size={18} aria-hidden="true" />
                 : <ChevronDown size={18} aria-hidden="true" />}
             </button>
             </h2>
             {isOpen && w.days.map((d) => {
-              const estado = estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions });
+              const estado = treinosIncertos
+                ? { ...estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs: [], gym: [] }), state: 'planeado' }
+                : estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions });
               const prova = estado.race;
               const pill = dayPill(d, today, estado);
               /* No dia da prova, a linha é a da prova; o treino que o plano ainda tem lá diz-se a
                  seguir, com o conserto do Início (8.ª crítica, P2: só se lia «Rodagem · 18 km»). */
               const treinosNaProva = prova ? treinosPorContar(d).filter((it) => !isRacePlanItem(it) && !it.isRace) : [];
-              const abertos = d.dateISO <= today ? openPlanItems(d.dateISO, { items: d.items, runs, gym: gymSessions }) : [];
+              const abertos = d.dateISO <= today && !treinosIncertos ? openPlanItems(d.dateISO, { items: d.items, runs, gym: gymSessions }) : [];
               const meals = mealsForDay(d.items);
               const unplanned = isUnplannedDay(d.items);
-              const convite = convites.get(d.dateISO);
+              const convite = itensFalharam ? null : convites.get(d.dateISO);
               const notes = treinosVivos(d).filter((it) => !isRacePlanItem(it) && typeof it.notes === 'string' && it.notes.trim());
               return (
                 <div
