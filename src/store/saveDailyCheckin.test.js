@@ -318,6 +318,44 @@ describe('saveDailyCheckin — a leitura falhou: a dor fica por decidir', () => 
     }
   });
 
+  it('um sono já falado não volta com a dor corrigida: só contam os alarmes novos desse dia', async () => {
+    const S = (d) => ({ date: d, sleep: 1, energy: 1, stress: 2, pain: 0 });
+    useAppStore.setState({ dailyCheckins: ['2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25'].map(S) });
+    await guardar({ sleep: 1, energy: 1, pain: 6, pain_location: 'joelho' });
+    await guardar({ sleep: 1, energy: 1, pain: 0 });
+    chegaPerfil();
+    await useAppStore.getState().decidePendingIntervention();
+    expect(aberturas()).toHaveLength(0);
+    expect(pendingInterventionDays('u1')).toEqual([]);
+  });
+
+  it('corrigida enquanto o pedido de abrir ia a caminho: fecha-se como falso positivo', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    chegaPerfil();
+    const p = useAppStore.getState().decidePendingIntervention();
+    useAppStore.setState({ dailyCheckins: [dia({ pain: 1 })] });
+    expect(await p).toBe(false);
+    expect(aberturas()).toHaveLength(1);
+    expect(fechos()).toHaveLength(1);
+    expect(fechos()[0].row.coach_intervention_outcome).toBe('falso_positivo');
+    expect(db.servidor.coach_intervention_status).toBe('resolved');
+    expect(useAppStore.getState().profile.coach_intervention_status).toBe('resolved');
+  });
+
+  it('com outro dia por decidir, corrigir o de hoje fecha na mesma a intervenção de hoje', async () => {
+    await guardar({ date: '2026-09-25', pain: 7, pain_location: 'anca' });
+    db.falhaLeitura = false;
+    Object.assign(db.servidor, { coach_intervention_status: 'needed', coach_intervention_reason: MOTIVO });
+    useAppStore.setState((s) => ({
+      profile: { id: 'u1', gender: 'M', coach_intervention_status: 'needed', coach_intervention_reason: MOTIVO },
+      dailyCheckins: [...s.dailyCheckins, dia({ pain: 6, pain_location: 'joelho' })],
+    }));
+    await guardar({ pain: 0 });
+    expect(fechos()).toHaveLength(1);
+    // E a de ontem, por decidir, abre a seguir.
+    expect(aberturas().at(-1).row.coach_intervention_reason).toMatch(/^Check-in de 2026-09-25:.*Dor 7/);
+  });
+
   it('«Eliminar todos» os check-ins limpa a marca', async () => {
     await guardar({ pain: 6, pain_location: 'joelho' });
     await useAppStore.getState().deleteAllCheckins();

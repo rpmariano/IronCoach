@@ -10,7 +10,7 @@ import { quotaNotice } from '../utils/quotaNotice';
 import { clearAllDrafts, purgeUnscopedDrafts } from '../utils/draftScope';
 import { todayISO, lisbonTodayISO, addDaysISO } from '../lib/utils';
 import { markOnboardingDoneLocally } from '../utils/onboarding';
-import { newCheckinAlarms, interventionReasonFor, mergeCheckin, readCheckinReason, checkinReasonNow, checkinAlarmsNow } from '../utils/checkin';
+import { newCheckinAlarms, interventionReasonFor, mergeCheckin, readCheckinReason, checkinReasonNow } from '../utils/checkin';
 import { TABELAS_POLICY_VERSION } from '../utils/percentile';
 import { RACE_BALANCE_CACHE_PREFIX } from '../utils/coachProactive';
 import { isDesignV2 } from '../utils/designV2';
@@ -2245,14 +2245,6 @@ export const useAppStore = create((set, get) => ({
       }
       estado = lido;
     }
-    /* Com um dia por decidir, decide sempre a mesma função (decidePendingIntervention), com os check-ins de agora:
-       corrigir esse check-in não limpa a marca. */
-    if (pendingInterventionDays(userId).length) {
-      if (alarms.length) addPendingInterventionDay(userId, date);
-      const opened = await get().decidePendingIntervention?.();
-      get().loadDailySummary({ force: true }).catch(() => {});
-      return { ok: true, alarms, opened: !!opened };
-    }
     const pending = ['needed', 'in_progress'].includes(estado.coach_intervention_status);
     /* Corrigido o check-in que abriu a intervenção — uma dor 5 posta por
        engano e corrigida para 0 —, a intervenção fecha-se: o chat já não
@@ -2274,6 +2266,14 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return { ok: true, alarms, opened: false };
       if (fechoErr) console.error('Erro a fechar a intervenção do check-in corrigido:', fechoErr);
       else if ((rows || []).length > 0) { fechou = true; set({ profile: withProfileFields(get().profile, resolved) }); }
+    }
+    /* Com um dia por decidir, decide sempre a mesma função (decidePendingIntervention), com os check-ins de agora:
+       corrigir esse check-in não limpa a marca. */
+    if (pendingInterventionDays(userId).length) {
+      if (alarms.length) addPendingInterventionDay(userId, date);
+      const opened = await get().decidePendingIntervention?.();
+      get().loadDailySummary({ force: true }).catch(() => {});
+      return { ok: true, alarms, opened: !!opened };
     }
     // Um alarme novo no mesmo check-in pode abrir a sua, depois de a antiga fechar.
     // `opened`: se abriu de facto — com outra pendente, o alarme não abre
@@ -2317,7 +2317,8 @@ export const useAppStore = create((set, get) => ({
     decidingIntervention = true;
     try {
       const checkins = s.dailyCheckins || [];
-      const comAlarme = [...dias].sort().reverse().map((d) => ({ d, alarms: checkinAlarmsNow(checkins, d, s.profile) })).find((x) => x.alarms.length);
+      // Só os alarmes desse dia que não existiam sem ele: um sono já falado não volta (revisão de 99ea62b6).
+      const comAlarme = [...dias].sort().reverse().map((d) => ({ d, alarms: newCheckinAlarms(checkins.filter((c) => c?.date !== d), checkins, d, s.profile) })).find((x) => x.alarms.length);
       if (!comAlarme) { clearPendingInterventionDays(userId, dias); return false; }
       const reason = interventionReasonFor(comAlarme.alarms, comAlarme.d);
       const still = accountGuard(get);
@@ -2332,6 +2333,13 @@ export const useAppStore = create((set, get) => ({
       clearPendingInterventionDays(userId, dias);
       if (!still() || !(rows || []).length) return false;
       set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: reason }) });
+      // Corrigido enquanto o pedido ia a caminho: fecha-se já, como em saveDailyCheckin (revisão de 99ea62b6).
+      if (checkinReasonNow(readCheckinReason(reason), get().dailyCheckins, comAlarme.d, get().profile).corrigido) {
+        const resolved = { coach_intervention_status: 'resolved', coach_intervention_reason: null };
+        const { error: e2 } = await supabase.from('profiles').update({ ...resolved, coach_intervention_outcome: INTERVENTION_OUTCOME.FALSO_POSITIVO }).eq('id', userId).eq('coach_intervention_reason', reason).select('id');
+        if (!e2 && still()) set({ profile: withProfileFields(get().profile, resolved) });
+        return false;
+      }
       return true;
     } finally {
       decidingIntervention = false;
