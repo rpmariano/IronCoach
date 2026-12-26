@@ -10,7 +10,7 @@ Na persiana do exercício, «Avaliar a minha técnica» abre uma folha: três re
 - **Quatro exercícios:** `curl-biceps`, `agachamento` (e `agachamento-barra`, `agachamento-goblet`), `peso-morto-romeno` (e `peso-morto`), `press-ombros`. Nos outros, o botão não aparece.
 
 ## A medição
-`@mediapipe/tasks-vision` 1.5.0 (Google, Apache-2.0) com `pose_landmarker_full` (float16, 9,4 MB, sha256 4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad), servidos pela própria app e só descarregados à primeira utilização (cerca de 23 MB com o motor). A CSP ganha `'wasm-unsafe-eval'` em script-src, sem o qual o motor não arranca; não permite `eval` de JavaScript.
+`@mediapipe/tasks-vision` 1.5.0 (Google, Apache-2.0) com `pose_landmarker_full` (float16, 9,4 MB, sha256 4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad), servidos pela própria app e só descarregados à primeira utilização (cerca de 24 MB com o motor). A CSP ganha `'wasm-unsafe-eval'` em script-src, sem o qual o motor não arranca; não permite `eval` de JavaScript.
 
 Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo detetado em todas; ângulo do cotovelo a 3,5° dos pontos marcados à mão na mediana e a 12,7° em 90 % das imagens (com o modelo lite, 5,6°). Um só vídeo e um só exercício: os limites abaixo são de partida e afinam-se com os vídeos dele.
 
@@ -42,16 +42,16 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 - **Endereços externos.** O build falha se aparecer no pacote um que não esteja em `src/lib/externalHosts.js`. O aviso de ficheiro modificado que a licença Apache pede (4b) vai no próprio ficheiro e no `NOTICE.txt`.
 - **Fora, por não se medir de lado:** «Esticas os braços em cima» (press). Com os cotovelos abertos, um braço dobrado vê-se direito. «Estica os braços em cima» fica: um braço direito nunca se vê dobrado.
 - **Vídeo do protótipo:** é recusado por a câmara andar à volta dele, e bem. Sem essa verificação, as medidas batem com as marcas à mão.
-- **Faltam frases aprovadas** para quatro casos, que saem do código sem texto: longe demais (`longe`), nenhuma repetição (`sem_repeticoes`), o nome de cada coisa em «Não deu para ver», e nada a dizer com segurança (`points` vazio). Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
+- **«Não deu para ver»** só pode calhar aos calcanhares (agachamento), aos joelhos (romeno), ao tronco e a até onde desce a mão (press): os outros pontos usam articulações sem as quais não há avaliação. Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
 
 ## O ecrã (2026-12-26)
 - **Entrada:** `src/components/shared/howto/TechniqueEntry.jsx`, dentro da persiana «Como se faz», só com `hasTechnique` (a lista leve de `technique/ids.js`) e só para testers. Tester é `isTester` (`src/utils/isTester.js`): admin ou `bug_reviewer`, o mesmo da bolinha 🐞.
 - **A folha:** `TechniqueSheet.jsx`, com as regras, a medir, o resultado e a falha. Vem à parte (13 kB) só quando alguém entra; o motor, só quando mede.
 - **«Voltar»** recua um passo: resultado ou falha → regras → persiana → exercício. A medir, cancela. Fechar no ✕ volta à persiana.
 - **Antes da câmara ou da galeria** grava-se o rascunho que estiver à espera (`flushAllPendingFormDrafts`).
-- **Resultado:** só os pontos com nome. Sem nenhum, é uma falha sem motivo. A imagem recorta-se à volta das linhas (`cropAround`).
+- **Resultado:** só os pontos com nome. A imagem recorta-se à volta das linhas (`cropAround`).
 - **O que se guarda:** o primeiro ponto «A afinar» e o dia, em `ironcoach:tecnica:<conta>` (`src/utils/techniqueAdvice.js`). Sai ao terminar a sessão, na troca de conta, e quando uma avaliação nova diz que esse ponto está bem. Na persiana, a frase vai sem o número daquele dia: «Desce mais devagar», «Conta até 2 na descida.».
-- **Onde entram as frases que faltam:** `REASON_TEXTS` (`longe`, `sem_repeticoes`) e o título dos `nao_vi` em `pointText`, em `technique/texts.js`. Escritas lá, aparecem sem mexer no ecrã. A da lista vazia passa em `text`, no `setStep({ name: 'falha' })` de `TechniqueSheet.jsx`.
+- **«Não deu para ver»** é uma lista de nomes, sem imagem e sem toque. Se não houver mais nada a dizer, é uma falha: «Medi o movimento, mas nada ficou claro. Filma outra vez, de lado.»
 
 ## Quanto acerta (2026-12-26)
 Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos ao acaso por movimento: apanhar e pousar pesos, andar antes e depois, câmara no chão, articulações tapadas, posições sempre erradas. Percentagem de filmagens com pelo menos um ponto falso; entre parênteses, só as diferenças que contam (mais de 2°, 0,05 troncos ou 0,1 s).
@@ -78,10 +78,11 @@ Terceira revisão (2026-12-26): press certo com um braço de cada vez, «Desce a
 ## Não se avalia quando
 Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais; sem ligação na primeira vez. Cada caso diz porquê e o que fazer.
 
-## Frases (aprovadas pelo Rui a 2026-12-25: «Aprovo as frases»; só mudam com nova aprovação)
-**Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 23 MB.» · «Filmar» · «Escolher um vídeo»
+## Frases (aprovadas pelo Rui a 2026-12-25: «Aprovo as frases», e as que faltavam a 2026-12-26: «Aprovo os textos»; só mudam com nova aprovação)
+**Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 24 MB.» · «Filmar» · «Escolher um vídeo»
 **A medir:** «A medir o movimento…» · «Cancelar»
 **Resultado:** «A tua técnica» · «A afinar» · «Está bem» · «Não deu para ver» · «São medidas aproximadas, tiradas do vídeo.» · «Filmar outra vez» · «Guardar para a próxima vez» · «Da última avaliação»
+**Não deu para ver:** «Calcanhares» · «Joelhos» · «Tronco» · «Até onde desces a mão»
 
 | Exercício | A afinar | Está bem |
 |---|---|---|
@@ -98,4 +99,4 @@ Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 
 | Press | «Desce até aos ombros» / «Voltas a subir cedo demais.» | «Desces até aos ombros» |
 | Press | «Não te inclines para trás» / «O tronco recua quando empurras.» | «Tronco direito» |
 
-**Quando não dá:** «Não consegui avaliar» · «Só te vejo parte do corpo. Afasta o telemóvel dois passos.» · «O telemóvel mexeu-se durante a série. Pousa-o e filma outra vez.» · «Só contei uma repetição. Faz 3 a 5.» · «Não consegui abrir este vídeo. Tenta outro.» · «O vídeo tem mais de 15 segundos. Escolhe um mais curto.» · «Não consegui arrancar a medição neste telemóvel.»
+**Quando não dá:** «Não consegui avaliar» · «Só te vejo parte do corpo. Afasta o telemóvel dois passos.» · «O telemóvel mexeu-se durante a série. Pousa-o e filma outra vez.» · «Só contei uma repetição. Faz 3 a 5.» · «Não consegui abrir este vídeo. Tenta outro.» · «O vídeo tem mais de 15 segundos. Escolhe um mais curto.» · «Não consegui arrancar a medição neste telemóvel.» · «Estás longe demais. Aproxima o telemóvel.» · «Não contei nenhuma repetição. Faz 3 a 5.» · «Medi o movimento, mas nada ficou claro. Filma outra vez, de lado.»

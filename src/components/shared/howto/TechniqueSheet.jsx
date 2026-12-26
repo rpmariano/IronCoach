@@ -4,6 +4,7 @@ import { Sheet, useEscapeClose } from '../Sheet';
 import { evaluateTechnique } from '../../../lib/techniqueVideo';
 import { flushAllPendingFormDrafts } from '../../../utils/formDraftPersistence';
 import { dropTechniqueAdvice, readTechniqueAdvice, saveTechniqueAdvice } from '../../../utils/techniqueAdvice';
+import { NOTHING_CLEAR_TEXT } from '../../../utils/technique/texts';
 import { todayISO } from '../../../lib/utils';
 import FilmingFigure from './FilmingFigure';
 import TechniquePicture from './TechniquePicture';
@@ -11,11 +12,11 @@ import '../../../styles/v2-avaliar-tecnica.css';
 
 /* Avaliar a técnica por vídeo, o ecrã (specs/avaliar-tecnica.md; o resultado A do protótipo). Uma folha por cima da
    persiana do exercício, com quatro passos: as regras, a medir, o resultado e a falha. Descarrega-se só quando alguém
-   entra. As frases são só as aprovadas na spec: onde ainda não há nenhuma, não se escreve nada.
+   entra. As frases são só as aprovadas na spec.
    O «Voltar» do telemóvel recua um passo de cada vez; sair da app a meio da medição volta às regras, sem erro. */
 
 // Falhas em que a pessoa não ficou bem na imagem: o desenho mostra como.
-const FRAMING_REASONS = ['corpo', 'de_lado'];
+const FRAMING_REASONS = ['corpo', 'longe', 'de_lado'];
 
 const TITLES = { regras: 'Avaliar a minha técnica', medir: 'A medir o movimento…', resultado: 'A tua técnica', falha: 'Não consegui avaliar' };
 const GROUPS = [
@@ -59,7 +60,7 @@ function Rules() {
       </ul>
       <ul className="v2-tec-notes" role="list">
         <li><Lock size={17} aria-hidden="true" /><span>O vídeo não sai do teu telemóvel nem fica guardado.</span></li>
-        <li><Download size={17} aria-hidden="true" /><span>Da primeira vez, descarrega cerca de 23 MB.</span></li>
+        <li><Download size={17} aria-hidden="true" /><span>Da primeira vez, descarrega cerca de 24 MB.</span></li>
       </ul>
     </>
   );
@@ -94,6 +95,9 @@ function Point({ point, chosen, onChoose }) {
   );
 }
 
+/* O que não se viu não tem imagem para mostrar: diz-se o nome, e não se toca. */
+const Unseen = ({ point }) => <p className="v2-tec-unseen">{point.title}</p>;
+
 function Result({ result }) {
   const [chosen, setChosen] = useState(result.points[0].id);
   const pictureRef = useRef(null);
@@ -111,7 +115,7 @@ function Result({ result }) {
         return points.length > 0 && (
           <section key={status} className={`v2-tec-group is-${status}`} aria-labelledby={`${baseId}${status}`}>
             <h3 id={`${baseId}${status}`}><Icon size={17} aria-hidden="true" />{name}</h3>
-            {points.map((p) => <Point key={p.id} point={p} chosen={p.id === chosen} onChoose={() => choose(p.id)} />)}
+            {points.map((p) => status === 'nao_vi' ? <Unseen key={p.id} point={p} /> : <Point key={p.id} point={p} chosen={p.id === chosen} onChoose={() => choose(p.id)} />)}
           </section>
         );
       })}
@@ -154,9 +158,10 @@ export default function TechniqueSheet({ name, exerciseId, userId, onClose }) {
     if (runRef.current !== run) return;
     runRef.current = null;
     if (!result) { setStep({ name: 'regras' }); return; }
-    // Um ponto sem nome aprovado não aparece; sem nenhum, não há avaliação para mostrar.
-    const points = result.ok ? result.points.filter((p) => p.title) : [];
-    if (!points.length) { setStep({ name: 'falha', reason: result.reason, text: result.text || null }); return; }
+    if (!result.ok) { setStep({ name: 'falha', reason: result.reason, text: result.text || null }); return; }
+    // Só com o que não se viu, não há avaliação para mostrar.
+    const points = result.points.filter((p) => p.title);
+    if (!points.some((p) => p.status !== 'nao_vi')) { setStep({ name: 'falha', text: NOTHING_CLEAR_TEXT }); return; }
     const saved = readTechniqueAdvice(userId, exerciseId);
     if (saved && points.some((p) => p.id === saved.point && p.status === 'bem')) dropTechniqueAdvice(userId, exerciseId);
     setStep({ name: 'resultado', result: { ...result, points } });

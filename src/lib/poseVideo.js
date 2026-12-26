@@ -2,7 +2,7 @@
    nunca saem daqui: nem rede, nem armazenamento.
 
    Nada disto entra no arranque: quem chama importa este ficheiro com import(), e ele só vai buscar o
-   motor e o modelo (cerca de 23 MB) quando mede. As contas são de src/utils/technique, sem DOM.
+   motor e o modelo (cerca de 24 MB) quando mede. As contas são de src/utils/technique, sem DOM.
 
    Safari no iPhone, que manda no desenho disto:
    - o vídeo só descodifica imagens fora do ecrã depois de um play(), calado e com playsInline; se o
@@ -183,7 +183,7 @@ export const codeFailure = (e) => new PoseVideoError(NOT_LOADED.test(e?.message)
 
 /* Descarregar é a parte demorada e a que depende da rede: faz-se aqui, e não dentro do motor, para se
    poder cancelar a sério e para uma falha de rede não parecer um telemóvel que não dá. O modelo e o
-   WebAssembly entregam-se já ao motor: são 23 MB, e não se podem descarregar outra vez se o browser não
+   WebAssembly entregam-se já ao motor: são 24 MB, e não se podem descarregar outra vez se o browser não
    os guardar. O arranque (vision_wasm_internal.js, 0,3 MB) é o motor que o põe na página. */
 async function download(signal) {
   const stop = new AbortController();

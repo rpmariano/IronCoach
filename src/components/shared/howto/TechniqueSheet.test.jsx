@@ -26,7 +26,7 @@ const BOM = {
   ok: true, reps: 4, side: 'direito', width: 405, height: 720, points: [
     ponto('tempo', 'afinar', 'Desce mais devagar', 'Desceste em 0,9 s. Conta até 2 na descida.'),
     ponto('curl_cima', 'bem', 'Sobes até ao fim', null, null),
-    { id: 'curl_tronco', status: 'nao_vi', title: null, detail: null, time: null, segments: [], image: null, value: null },
+    { id: 'press_tronco', status: 'nao_vi', title: 'Tronco', detail: null, time: null, segments: [], image: null, value: null },
   ],
 };
 const video = () => new File(['v'], 'v.mp4', { type: 'video/mp4' });
@@ -75,7 +75,7 @@ describe('O percurso', () => {
     await entrar();
     const f = screen.getByTestId('tecnica-sheet');
     const texto = f.textContent;
-    const frases = ['Filma de lado, com o corpo inteiro.', 'Pousa o telemóvel, para não mexer.', 'Faz 3 a 5 repetições, até 15 segundos.', 'O vídeo não sai do teu telemóvel nem fica guardado.', 'Da primeira vez, descarrega cerca de 23\u00a0MB.'];
+    const frases = ['Filma de lado, com o corpo inteiro.', 'Pousa o telemóvel, para não mexer.', 'Faz 3 a 5 repetições, até 15 segundos.', 'O vídeo não sai do teu telemóvel nem fica guardado.', 'Da primeira vez, descarrega cerca de 24\u00a0MB.'];
     expect(frases.map((x) => texto.indexOf(x))).toEqual(frases.map((x) => texto.indexOf(x)).sort((a, b) => a - b));
     frases.forEach((x) => expect(texto).toContain(x));
     const clicks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
@@ -114,8 +114,10 @@ describe('O percurso', () => {
     expect(passo()).toBe('resultado');
     expect(voz()).toBe('A tua técnica');
     const f = screen.getByTestId('tecnica-sheet');
-    expect(within(f).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['A afinar', 'Está bem']);
-    expect(f.textContent).not.toMatch(/Não deu para ver|direito|repetiç|\d+ ?%/);
+    expect(within(f).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['A afinar', 'Está bem', 'Não deu para ver']);
+    expect(f.textContent).not.toMatch(/direito|repetiç|\d+ ?%/);
+    expect(within(f).getByText('Tronco')).toBeInTheDocument();
+    expect(within(f).queryByRole('button', { name: 'Tronco' })).toBeNull(); // sem imagem para mostrar, não se toca
     const imagem = () => screen.getByTestId('tecnica-imagem');
     expect(imagem().querySelector('image')).toHaveAttribute('href', 'data:image/jpeg;base64,tempo');
     expect(imagem()).toHaveAccessibleName('Desce mais devagar. Desceste em 0,9 s. Conta até 2 na descida.');
@@ -126,7 +128,7 @@ describe('O percurso', () => {
     expect(imagem().querySelectorAll('line.is-body')).toHaveLength(2);
   });
 
-  it.each(['corpo', 'camara', 'de_lado', 'uma_repeticao', 'video', 'longo', 'motor', 'rede'])('a falha «%s» diz porquê e dá as duas saídas', async (reason) => {
+  it.each(['corpo', 'longe', 'camara', 'de_lado', 'sem_repeticoes', 'uma_repeticao', 'video', 'longo', 'motor', 'rede'])('a falha «%s» diz porquê e dá as duas saídas', async (reason) => {
     await entrar();
     escolher();
     await acabar({ ok: false, reason, text: reasonText(reason) });
@@ -138,17 +140,15 @@ describe('O percurso', () => {
   });
 
   it.each([
-    ['longe', { ok: false, reason: 'longe', text: null }],
-    ['sem_repeticoes', { ok: false, reason: 'sem_repeticoes', text: null }],
     ['nada a dizer', { ...BOM, points: [] }],
     ['só o que não se viu', { ...BOM, points: BOM.points.slice(2) }],
-  ])('sem frase aprovada (%s): só o título e as saídas', async (_, result) => {
+  ])('nada ficou claro (%s): diz-se, e dá as saídas', async (_, result) => {
     await entrar();
     escolher();
     await acabar(result);
     expect(passo()).toBe('falha');
-    expect(voz()).toBe('Não consegui avaliar');
-    expect(document.querySelector('.v2-tec').textContent).toBe('Não consegui avaliar');
+    expect(voz()).toBe('Não consegui avaliar. Medi o movimento, mas nada ficou claro. Filma outra vez, de lado.');
+    expect(botao('Filmar outra vez')).toBeInTheDocument();
     expect(botao('Escolher um vídeo')).toBeInTheDocument();
   });
 });

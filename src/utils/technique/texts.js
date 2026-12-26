@@ -1,7 +1,7 @@
 import { AUTH_OFFLINE_TEXT } from '../authNetwork';
 
 /* Os textos da avaliação da técnica, à letra dos aprovados pelo Rui (specs/avaliar-tecnica.md). Uma
-   frase nova passa primeiro por ele: onde a spec não tem nenhuma, o texto fica a null. */
+   frase nova passa primeiro por ele. */
 
 export const POINT_TEXTS = {
   tempo: {
@@ -54,10 +54,24 @@ export const POINT_TEXTS = {
   },
 };
 
+/** O nome de cada ponto em «Não deu para ver». Só os que podem ficar por ver: os outros usam articulações sem as quais
+ *  não há avaliação nenhuma. */
+export const UNSEEN_TEXTS = {
+  agachamento_calcanhar: 'Calcanhares',
+  morto_joelho: 'Joelhos',
+  press_baixo: 'Até onde desces a mão',
+  press_tronco: 'Tronco',
+};
+
+/** Mediu-se, e não há nada que se possa afirmar. */
+export const NOTHING_CLEAR_TEXT = 'Medi o movimento, mas nada ficou claro. Filma outra vez, de lado.';
+
 /** Porque não se avaliou. A chave é o `reason` de analyzeTechnique ou o `code` de poseVideo. */
 export const REASON_TEXTS = {
   corpo: 'Só te vejo parte do corpo. Afasta o telemóvel dois passos.',
+  longe: 'Estás longe demais. Aproxima o telemóvel.',
   camara: 'O telemóvel mexeu-se durante a série. Pousa-o e filma outra vez.',
+  sem_repeticoes: 'Não contei nenhuma repetição. Faz 3 a 5.',
   uma_repeticao: 'Só contei uma repetição. Faz 3 a 5.',
   video: 'Não consegui abrir este vídeo. Tenta outro.',
   longo: 'O vídeo tem mais de 15 segundos. Escolhe um mais curto.',
@@ -69,9 +83,9 @@ export const REASON_TEXTS = {
 
 const seconds = (s) => (Math.round(s * 10) / 10).toFixed(1).replace('.', ',');
 
-/** { title, detail } de um ponto; detail pode faltar. No que não se viu falta também o título. */
+/** { title, detail } de um ponto; detail pode faltar. No que não se viu, o título é só o nome. */
 export function pointText(id, status, value) {
-  if (status === 'nao_vi') return { title: null, detail: null };
+  if (status === 'nao_vi') return { title: UNSEEN_TEXTS[id] || null, detail: null };
   const [title, detail = null] = POINT_TEXTS[id][status];
   return { title, detail: detail && detail.replace('{s}', seconds(value)) };
 }
@@ -84,5 +98,4 @@ export function adviceText(id) {
   return { title, detail: detail.split(/(?<=\.) /).filter((s) => !s.includes('{s}')).join(' ') || null };
 }
 
-/** null em 'longe' e 'sem_repeticoes': ainda não têm frase aprovada. */
 export const reasonText = (reason) => REASON_TEXTS[reason] || null;

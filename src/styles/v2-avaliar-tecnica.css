@@ -59,6 +59,7 @@ html.design-v2 .v2-tec-title:focus-visible { outline: none !important; }
 .v2-tec-pt span { font-size: 14.5px; line-height: 1.4; color: var(--v2-ink2); }
 .v2-tec-pt:hover { background: var(--v2-raise); }
 .v2-tec-pt[aria-pressed="true"] { border-color: var(--v2-ink); background: var(--v2-raise); }
+.v2-tec-unseen { margin: 6px 0 0; padding-left: 24px; font-size: 15.5px; line-height: 1.4; color: var(--v2-ink); }
 .v2-tec-foot { margin: 16px 0 0; font-size: 13.5px; line-height: 1.42; color: var(--v2-ink2); }
 .v2-tec-again { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--v2-ink); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .v2-tec-pt:focus-visible, .v2-tec-again:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }

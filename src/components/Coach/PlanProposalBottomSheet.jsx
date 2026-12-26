@@ -273,8 +273,8 @@ export function PlanProposalBottomSheet({
                     <p>
                       {/* «Plano de 1 dia», no singular (revisão do «Como se faz», 8). */}
                       Plano de {diffDaysISO(plan.period_start, plan.period_end) + 1} {plural(diffDaysISO(plan.period_start, plan.period_end) + 1, 'dia', 'dias')}
-                      {/* «até» só quando o período acaba no dia da prova; antes disso, «a preparar» (21.ª crítica, n.º 37). */}
-                      {raceTarget ? (raceTarget.date === plan.period_end ? ` até ${raceTarget.name}` : `, a preparar a ${raceTarget.name}`) : ''}, com{' '}
+                      {/* «até» só quando o período acaba no dia da prova; antes disso, «para» (21.ª crítica, n.º 37). */}
+                      {raceTarget ? (raceTarget.date === plan.period_end ? ` até ${raceTarget.name}` : `, para ${raceTarget.name}`) : ''}, com{' '}
                       {planCounts()}
                       {planDetailNote()}.
                     </p>

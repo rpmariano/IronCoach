@@ -267,6 +267,7 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     mocks.falhaLigar = true;
     fireEvent.click(anular);
     const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    expect(screen.getByText('Não consegui repor o resultado. Tenta de novo.')).toBeInTheDocument();
     mocks.falhaLigar = false;
     const n = mocks.ops.length;
     fireEvent.click(tentar);
@@ -294,6 +295,7 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     expect(ligada()).toBe(false);
     expect(Object.values(mocks.db.runs).filter((r) => r.race_id === 'race-1')).toHaveLength(1);
     expect(screen.queryByText('Anulado.')).toBeNull();
+    expect(screen.getByText('O resultado mudou entretanto. Não repus o antigo.')).toBeInTheDocument();
   });
 
   it('a resposta da prova perde-se: o «Tentar de novo» conta-a como reposta e liga a corrida', async () => {
@@ -412,7 +414,7 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
       await new Promise((r) => { setTimeout(r, 50); });
       expect(useAppStore.getState().raceEvents).toEqual([]);
       expect(useAppStore.getState().runs).toEqual([]);
-      expect(screen.queryByText('Anulado.')).toBeNull();
+      expect(screen.queryByText(/Anulado\.|O resultado mudou/)).toBeNull();
     } finally {
       mocks.aoReporProva = null;
     }
