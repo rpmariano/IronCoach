@@ -11,7 +11,7 @@ import { Field, FieldInput, FieldTextarea, WithFieldError, keepVisible } from '.
 import ComoSeFaz from '../howto/ComoSeFaz';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
-  newExercise, newSet, nudgeSet, renameExercise, setSuggestion, toggleSetDone,
+  isSetDone, newExercise, newSet, nudgeSet, renameExercise, repsHint, toggleSetDone,
   repUnitOf, typeSetValue, weightHint,
 } from '../../../utils/gymSets';
 
@@ -143,15 +143,22 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
     setFocusSet(null);
   }, [focusSet, ex]);
   const toggleRef = (key) => (el) => { if (el) toggleRefs.current.set(key, el); };
-  const toggle = (key) => { onExercise(toggleSetDone(ex, key, last, { saved })); setFocusSet(key); };
+  /* Uma série sem valores não se dá como feita (não se gravava): o foco vai às repetições. */
+  const toggle = (s) => {
+    const next = toggleSetDone(ex, s.key, last, { saved });
+    const depois = next.sets.find((x) => x.key === s.key);
+    if (depois !== s) onExercise(next);
+    if (depois.done || isSetDone(ex, s)) setFocusSet(s.key);
+    else document.getElementById(`gs-reps-${s.key}`)?.focus();
+  };
   return (
     <div className="space-y-2 v2-exed-sets">
       {ex.sets.map((s, idx) => {
-        const sug = setSuggestion(ex, idx, last, { saved });
-        const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
+        const reps = repsHint(ex, idx, last, { saved });
         /* #95: a série feita fecha-se numa linha verde («Série 1 · 12 × 40 kg ✓»). Desmarcar o ✓
            reabre-a para corrigir. Com um valor impossível não se fecha: o erro ficava sem campo. */
-        if (s.done && !setProblem(ex, s.key, 'reps') && !setProblem(ex, s.key, 'weight')) {
+        const feita = isSetDone(ex, s);
+        if (feita && !setProblem(ex, s.key, 'reps') && !setProblem(ex, s.key, 'weight')) {
           // Só o que está na série, que é o que se grava: a sugestão entrou nela com o ✓, ou não entrou.
           const txt = [s.reps ? `${s.reps} ${seconds ? 's' : 'reps'}` : null, s.weight ? `${String(s.weight).replace('.', ',')} kg` : null].filter(Boolean).join(' × ');
           return (
@@ -166,7 +173,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
               </span>
               <DoneToggle
                 done
-                onToggle={() => toggle(s.key)}
+                onToggle={() => toggle(s)}
                 buttonRef={toggleRef(s.key)}
                 ariaLabel={`Série ${idx + 1} de ${name} feita`}
               />
@@ -179,8 +186,8 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
               <span className="text-[12px] font-bold text-[var(--text-2)]">Série {idx + 1}</span>
               <div className="flex items-center">
                 <DoneToggle
-                  done={s.done}
-                  onToggle={() => toggle(s.key)}
+                  done={feita}
+                  onToggle={() => toggle(s)}
                   buttonRef={toggleRef(s.key)}
                   ariaLabel={`Série ${idx + 1} de ${name} feita`}
                 />
@@ -208,7 +215,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
                   text="Segundos"
                   inputLabel={`Segundos da série ${idx + 1}, ${name}`}
                   value={s.reps}
-                  placeholder={ph(sug?.reps, 's')}
+                  placeholder={reps || 's'}
                   step={SECONDS_STEP}
                   inputMode="numeric"
                   onType={(v) => type(s, 'reps', v)}
@@ -223,7 +230,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
                   text="Repetições"
                   inputLabel={`Repetições da série ${idx + 1}, ${name}`}
                   value={s.reps}
-                  placeholder={ph(sug?.reps, 'Reps')}
+                  placeholder={reps || 'Reps'}
                   step={REPS_STEP}
                   inputMode="numeric"
                   onType={(v) => type(s, 'reps', v)}
@@ -323,8 +330,14 @@ function CardioRow({ ex, onExercise, setProblem = null, onSetRemoved = null }) {
         );
       })}
       <DoneToggle
-        done={s.done}
-        onToggle={() => onExercise(toggleSetDone(exWithRow, s.key, null))}
+        done={isSetDone(ex, s)}
+        onToggle={() => {
+          const next = toggleSetDone(exWithRow, s.key, null);
+          const depois = next.sets.find((x) => x.key === s.key);
+          if (depois !== s) onExercise(next);
+          // Sem valores, não fica feita: o foco vai ao primeiro campo.
+          if (!depois.done && !isSetDone(ex, s)) document.getElementById(`gs-${idOf[fields[0]]}-${s.key}`)?.focus();
+        }}
         ariaLabel={multi ? `Série ${idx + 1} de ${name} feita` : `${name} feito`}
       />
       {multi && (
@@ -558,7 +571,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const isOpen = openKey === ex.key;
             const panelId = `ex-detalhe-${ex.key}`;
             const resumo = exerciseSummary(ex);
-            const feitas = ex.sets.filter((s) => s.done).length;
+            const feitas = ex.sets.filter((s) => isSetDone(ex, s)).length;
             const concluido = ex.sets.length > 0 && feitas === ex.sets.length;
             const menuOpen = isOpen && menuKey === ex.key;
             const menuId = `ex-menu-${ex.key}`;

@@ -236,6 +236,38 @@ describe('com registos: o agravamento que só se vê em dias parciais', () => {
       expect(r.ids.filter((id) => ENERGIA_RE.test(id) && !isInsightHidden(id, { silences: r.silences, days: r.days })), antigos.join()).toEqual(espera);
     }
   });
+  /* A versão publicada mostrava logo um aviso mais grave do que o do «Percebi». Cada nível calado contra cada nível à
+     vista: o mais grave aparece no próprio dia; o mesmo e os mais leves ficam calados, pela regra da família. */
+  it.each([['registo completo', cheio], ['almoço e jantar, parcial', [0, 0.6, 0, 0.4]], ['só almoço, parcial', [0, 1, 0, 0]]])('dia da atualização, %s: o que estava à vista continua', (_n, partes) => {
+    vi.useFakeTimers();
+    const niveis = INSIGHT_FAMILIES.energia; const pares = new Set();
+    for (const kcal of [1000, 1700, 2000, 2300]) for (const ha of [4, 7, 14]) for (const calado of niveis) {
+      const meals = []; const junta = (n, total, ps) => ps.forEach((p, i) => { if (p) meals.push(refeicao(n, total * p, TIPOS[i])); });
+      for (let n = -40; n < 0; n++) junta(n, n < -ha ? 2900 : kcal, n < -ha ? cheio : partes);
+      const data = { ...vazio, meals };
+      const { silences } = adoptOldSilences({ [calado]: 'understood' }, {}, D(0));
+      const r = carregar(silences, data, D(0), ENERGIA_RE, '09:10');
+      const [ativo] = r.ativos; if (!ativo) continue;
+      pares.add(`${calado} ${ativo}`);
+      const maisGrave = niveis.indexOf(ativo) < niveis.indexOf(calado);
+      expect(r.vis, `${kcal} kcal há ${ha} dias, calado ${calado}, ativo ${ativo}`).toEqual(maisGrave ? [ativo] : []);
+      // O «Percebi» seguinte é um silêncio normal; sem ele, o antigo fica marcado.
+      expect(r.silences.energia.old).toBe(maisGrave ? undefined : true);
+      if (maisGrave) expect(abrir(r.silences, data, D(0)).silences.energia).toEqual({ level: ativo, since: D(0), pressed: ativo });
+    }
+    expect([...pares].sort()).toEqual(niveis.flatMap((c) => niveis.map((a) => `${c} ${a}`)).sort());
+  });
+  it('um silêncio sem data que se leia sai, e não esconde nada', () => {
+    vi.useFakeTimers();
+    const meals = []; for (let n = -28; n < 0; n++) meals.push(...diaDe(n, 1300));
+    for (const mau of ['texto', null, 5, [], {}, { level: 'reds_risk' }, { level: 'reds_risk', since: 'ontem' }, { level: 'reds_risk', since: 20261201 }, { level: 'reds_risk', since: '2026-99-99' }]) {
+      const carga = { level: 'acwr_danger', since: D(-1), pressed: 'acwr_danger' };
+      const r = abrir({ energia: mau, carga }, { ...vazio, meals }, D(0));
+      expect(r.silences, JSON.stringify(mau)).toEqual({ carga });
+      expect(isInsightHidden('reds_risk', { silences: r.silences, days: r.days })).toBe(false);
+      expect(adoptOldSilences({ ea_low: 'understood' }, { energia: mau }, D(0)).silences.energia).toMatchObject({ level: 'ea_low', old: true });
+    }
+  });
   it('dia da atualização: com a condição passada, o silêncio antigo não se larga nesse dia', () => {
     const { silences } = adoptOldSilences({ acwr_caution: 'understood' }, {}, D(0));
     expect(silencesNow(vazio, [], silences, { today: D(0) }).silences).toBe(silences);
@@ -271,7 +303,7 @@ describe('com registos: carga', () => {
 describe('o que se guarda e o que a Carol lê', () => {
   it('um «Percebi» antigo, sem dia, conta de há 3 dias, no mais grave da família', () => {
     expect(adoptOldSilences({ ea_low: 'understood', reds_risk: 'understood', bf_low: 'understood', acwr_danger: 'ignored' }, {}, D(0)))
-      .toEqual({ states: { bf_low: 'understood', acwr_danger: 'ignored' }, silences: { energia: { level: 'reds_risk', since: D(-3), pressed: 'reds_risk' } } });
+      .toEqual({ states: { bf_low: 'understood', acwr_danger: 'ignored' }, silences: { energia: { level: 'reds_risk', since: D(-3), pressed: 'reds_risk', old: true } } });
     expect(adoptOldSilences({ bf_low: 'understood' }, {}, D(0))).toBeNull();
   });
 

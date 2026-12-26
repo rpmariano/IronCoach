@@ -28,7 +28,7 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, hasUnconfirmedPlanSets, markAllDone, savesSet, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
@@ -1088,8 +1088,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [confirmUnfinished, setConfirmUnfinished] = useState(false);
   /* Só as séries vazias (20.ª crítica, P2): quem regista depois do treino escreve as repetições e o peso sem tocar
      no ✓, e via o aviso sempre. Uma série com valores grava-se com ou sem ✓ (flattenExercises). */
-  const emptySet = (st) => [st.reps, st.weight, st.durationMin, st.distance, st.laps].every((v) => v === '' || v == null);
-  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done && emptySet(st)));
+  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !savesSet(ex, st)));
   const handleAnalyze = () => {
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (needsRead) { handleRead(); return; }
@@ -1117,7 +1116,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const closePlanSetsDialog = () => { exit.cancelLeave(); setConfirmPlanSets(false); refocusIfLost('gr-guardar'); };
   useEscapeClose(closePlanSetsDialog, confirmPlanSets);
   const markAllAndSave = () => {
-    setExercises(prev => prev.map(ex => (hasUnconfirmedPlanSets(ex) ? markAllDone(ex, lockerEntryFor(locker, ex.name)) : ex)));
+    // Todas as que mostram números, também as de um exercício juntado à mão.
+    setExercises(prev => prev.map(ex => markAllDone(ex, lockerEntryFor(locker, ex.name))));
     setConfirmPlanSets(false);
     setIsFormDirty(true);
     setSaveAfterMark(true);
@@ -1126,6 +1126,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   useEffect(() => {
     if (!saveAfterMark) return;
     setSaveAfterMark(false);
+    if (unfinishedExercises.length) { setConfirmUnfinished(true); return; } // sobrou alguma sem número nenhum
     doAnalyze();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveAfterMark]);

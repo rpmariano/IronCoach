@@ -148,7 +148,9 @@ export function exerciseFromLocker(row) {
    lá ao escrever as repetições; apagado de propósito, fica vazio. A série lembra de onde ele veio, e isso vai no
    rascunho com ela:
    · `weightAuto`: entrou sozinho (com as repetições, ou pelo ✓), e sai se as repetições se apagarem;
-   · `weightOff`: a pessoa apagou-o, e nada volta a pô-lo sem ela o escrever. */
+   · `weightOff`: a pessoa apagou-o, e nada volta a pô-lo sem ela o escrever.
+   As repetições seguem a mesma regra ao contrário (decisão do Rui, 2026-12-26): as sugeridas entram ao escrever o peso
+   (`repsAuto`), saem se ele se apagar, e apagadas de propósito (`repsOff`) não voltam a entrar com ele. */
 
 /** A sugestão para uma série: a série anterior preenchida, senão a última
  *  vez que o atleta fez o exercício (Armário). Nunca inventa. Com `saved` (a editar um treino já gravado) não há
@@ -191,15 +193,28 @@ export function weightHint(ex, setIdx, last, opts) {
   return num(w) > 0 ? String(w) : '';
 }
 
+/** As repetições sugeridas que se mostram no campo vazio, e de onde o ✓ e o − / + partem: só antes de haver peso
+ *  escrito. Depois, um campo vazio grava-se vazio. */
+export function repsHint(ex, setIdx, last, opts) {
+  if (!blank(ex.sets[setIdx]?.weight)) return '';
+  return String(setSuggestion(ex, setIdx, last, opts)?.reps ?? '');
+}
+
 /** Escrever as repetições ou o peso de uma série, pelo campo ou pelos botões. */
 export function typeSetValue(ex, setKey, field, value, last, opts) {
   return {
     ...ex,
     sets: ex.sets.map((s, i) => {
       if (s.key !== setKey) return s;
-      if (field === 'weight') return { ...s, weight: value, weightAuto: undefined, weightOff: blank(value) || undefined };
+      if (field === 'weight') {
+        const next = { ...s, weight: value, weightAuto: undefined, weightOff: blank(value) || undefined };
+        if (blank(value)) return s.repsAuto ? { ...next, reps: '', repsAuto: undefined } : next;
+        const r = setSuggestion(ex, i, last, opts)?.reps;
+        return blank(s.reps) && !s.repsOff && num(r) > 0 ? { ...next, reps: String(r), repsAuto: true } : next;
+      }
       const next = { ...s, [field]: value };
       if (field !== 'reps') return next;
+      Object.assign(next, { repsAuto: undefined, repsOff: blank(value) || undefined });
       if (blank(value)) return s.weightAuto ? { ...next, weight: '', weightAuto: undefined } : next;
       const w = setSuggestion(ex, i, last, opts)?.weight;
       return blank(s.weight) && num(w) > 0 ? { ...next, weight: String(w), weightAuto: true } : next;
@@ -207,14 +222,29 @@ export function typeSetValue(ex, setKey, field, value, last, opts) {
   };
 }
 
-/** O ✓ de uma série no modo Live: marca-a feita e, se estiver vazia,
- *  preenche com a sugestão. Desmarcar não apaga nada. */
+/** Esta série vai no pedido? Sem valor nenhum que se grave, cai (flattenExercises). */
+export const savesSet = (ex, s) => flattenExercises([{ ...ex, name: (ex.name || '').trim() || '-', sets: [s] }]).length > 0;
+/** Feita, para contar e para se ver: com ✓ e com alguma coisa para gravar (um rascunho antigo pode trazer um ✓ vazio, e
+ *  no cardio pode apagar-se o valor depois do ✓). */
+export const isSetDone = (ex, s) => !!s.done && savesSet(ex, s);
+
+/** O ✓ de uma série no modo Live: marca-a feita e, se estiver vazia, preenche com a sugestão. Sem nada para gravar, não
+ *  fica feita: quem chama leva o foco ao campo. Desmarcar não apaga nada. */
 export function toggleSetDone(ex, setKey, last, opts) {
+  const marcada = tickSet(ex, setKey, last, opts);
+  return { ...marcada, sets: marcada.sets.map((s, i) => {
+    if (s.key !== setKey || !s.done || savesSet(ex, s)) return s;
+    const antes = ex.sets[i];
+    return antes.done ? { ...antes, done: false } : antes;
+  }) };
+}
+
+function tickSet(ex, setKey, last, opts) {
   return {
     ...ex,
     sets: ex.sets.map((s, i) => {
       if (s.key !== setKey) return s;
-      if (s.done) return { ...s, done: false };
+      if (isSetDone(ex, s)) return { ...s, done: false };
       if (exerciseType(ex) === 'cardio') {
         // Cardio do plano: o ✓ confirma os alvos que ficaram por escrever.
         const p = s.plan || {};
@@ -226,12 +256,11 @@ export function toggleSetDone(ex, setKey, last, opts) {
           laps: blank(s.laps) && !blank(p.laps) ? String(p.laps) : s.laps,
         };
       }
-      const sug = setSuggestion(ex, i, last, opts);
       const w = blank(s.weight) ? weightHint(ex, i, last, opts) : '';
       return {
         ...s,
         done: true,
-        reps: blank(s.reps) && sug ? String(sug.reps ?? '') : s.reps,
+        reps: blank(s.reps) ? repsHint(ex, i, last, opts) : s.reps,
         ...(w ? { weight: w, weightAuto: true } : {}),
       };
     }),
@@ -243,15 +272,7 @@ export function toggleSetDone(ex, setKey, last, opts) {
  *  toque: uma série a mais do que o plano levava as repetições acabadas de pôr na anterior. A que não mostrava nada
  *  fica por fazer. */
 export function markAllDone(ex, last) {
-  const vazia = (s) => ['reps', 'weight', 'durationMin', 'distance', 'laps'].every((f) => blank(s[f]));
-  return {
-    ...ex,
-    sets: ex.sets.map((s, i) => {
-      if (s.done) return s;
-      const feita = toggleSetDone(ex, s.key, last).sets[i];
-      return vazia(feita) ? s : feita;
-    }),
-  };
+  return { ...ex, sets: ex.sets.map((s, i) => (isSetDone(ex, s) ? s : toggleSetDone(ex, s.key, last).sets[i])) };
 }
 
 /** Há séries vindas do plano ainda por confirmar? (Não contam ao gravar.) */
@@ -262,7 +283,7 @@ export function nudgeSet(ex, setKey, field, delta, last, opts) {
   const i = ex.sets.findIndex((s) => s.key === setKey);
   if (i < 0) return ex;
   const typed = num(ex.sets[i][field]);
-  const base = typed ?? num(field === 'weight' ? weightHint(ex, i, last, opts) : setSuggestion(ex, i, last, opts)?.[field]) ?? 0;
+  const base = typed ?? num((field === 'weight' ? weightHint : repsHint)(ex, i, last, opts)) ?? 0;
   // «−» sem valor nenhum (nem sugestão) não faz nada: não grava 0 nem negativo.
   if (delta < 0 && typed == null && base <= 0) return ex;
   const next = Math.round((base + delta) * 100) / 100;

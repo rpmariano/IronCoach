@@ -94,6 +94,8 @@ export function releasePassedInsights(states = {}, activeIds = [], { loaded } = 
   return changed ? next : null;
 }
 
+const hasDate = (silence) => typeof silence?.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(silence.since) && !Number.isNaN(Date.parse(silence.since));
+
 /** O silêncio de um «Percebi» de hoje num aviso da energia ou da carga; null nos outros. */
 export function silenceFor(id, today) {
   const fam = insightFamily(id);
@@ -103,13 +105,16 @@ export function silenceFor(id, today) {
 /**
  * Os silêncios de hoje, já descidos ou largados (settleSilence), e os dias fechados de cada família, para
  * isInsightHidden e insightStateForCarol. Uma família com uma fatia por ler fica como está. Um silêncio com data no
- * futuro (relógio adiantado) passa a ser de hoje: senão nenhum dia contava até lá. `silences` volta o mesmo objeto
- * quando nada muda.
+ * futuro (relógio adiantado) passa a ser de hoje: senão nenhum dia contava até lá. Um sem data que se leia sai.
+ * `silences` volta o mesmo objeto quando nada muda.
  */
 export function silencesNow(data, activeIds, silences, { loaded, today, goalsFor } = {}) {
   const podeLargar = canRelease(loaded);
   let next = silences || {};
-  for (const key of Object.keys(next)) if (next[key]?.since > today) next = { ...next, [key]: { ...next[key], since: today } };
+  for (const key of Object.keys(next)) {
+    if (!hasDate(next[key])) { next = { ...next }; delete next[key]; }
+    else if (next[key].since > today) next = { ...next, [key]: { ...next[key], since: today } };
+  }
   const days = closedFamilyDays(data, next, today, goalsFor);
   for (const [key, ids] of Object.entries(INSIGHT_FAMILIES)) {
     const atual = next[key];
@@ -123,8 +128,8 @@ export function silencesNow(data, activeIds, silences, { loaded, today, goalsFor
 }
 
 /* Os «Percebi» de antes, guardados por aviso e sem dia: contam como calados há 3 dias, no mais grave de cada família.
-   Se contassem de hoje, um aviso mais grave que estava à vista sumia no dia da atualização. Nada se larga por isto
-   nesse dia: largar pede 7 dias. Devolve null se não há nenhum. */
+   Levam `old`: a versão de antes mostrava um aviso mais grave logo que ele se aplicava, e à espera dos dias da regra de
+   agora ele sumia ao atualizar. O «Percebi» seguinte já é um silêncio normal. Devolve null se não há nenhum. */
 const OLD_SILENCE_DAYS = 3;
 export function adoptOldSilences(states, silences, today) {
   const next = { ...(states || {}) };
@@ -133,7 +138,7 @@ export function adoptOldSilences(states, silences, today) {
   for (const [key, ids] of Object.entries(INSIGHT_FAMILIES)) {
     const old = ids.filter((id) => next[id] === 'understood');
     if (!old.length) continue;
-    if (!out[key]) out[key] = silenceFor(old[0], addDaysISO(today, -OLD_SILENCE_DAYS)).silence;
+    if (!hasDate(out[key])) out[key] = { ...silenceFor(old[0], addDaysISO(today, -OLD_SILENCE_DAYS)).silence, old: true };
     for (const id of old) delete next[id];
     changed = true;
   }

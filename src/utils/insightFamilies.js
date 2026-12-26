@@ -18,6 +18,7 @@ import { partialMealDays } from './partialMealDays';
    3. um nível mais grave do que o calado aparece: na carga, logo que esteja ativo; na energia, ativo hoje e visto em
       qualquer dos 3 últimos dias conhecidos (o dia de hoje a meio não chega), ou então em todos os 5 últimos dias
       fechados, conhecidos ou não: quem passa a comer pouco e a saltar refeições só tem dias com registo parcial.
+      Com um «Percebi» de antes desta regra (`old`, insightState.js), logo que esteja ativo: já o podia estar a ver.
 
    Os outros avisos não oscilam assim (leem semanas fechadas, avaliações, datas ou km acumulados): largam quando
    deixam de se aplicar (insightState.js). */
@@ -81,7 +82,7 @@ export function isSilenced(key, silence, days, id) {
   if (!silence) return false;
   const muted = rankIn(key, silence.level);
   if (rankIn(key, id) >= muted) return true;
-  if (key === 'carga') return false;
+  if (key === 'carga' || silence.old) return false;
   const worse = (r) => r < muted;
   const any = daysAfter(silence, days).slice(-DAYS_TO_CONFIRM_ANY).map((d) => rankIn(key, d.level));
   return !ranksAfter(key, silence, days).slice(-DAYS_TO_CONFIRM).some(worse)
