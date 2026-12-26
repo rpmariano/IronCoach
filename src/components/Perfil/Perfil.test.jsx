@@ -887,6 +887,25 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     });
   });
 
+  // 21.ª crítica, n.º 13: a cidade escrita e não escolhida perdia-se, com «Guardado com sucesso».
+  it('escrita e não escolhida: guardar não grava nem diz «Guardado», e o campo diz para escolher', async () => {
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'Lisboa' } });
+    fireEvent.click(guardar());
+    await waitFor(() => expect(screen.getByLabelText('Onde treinas')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getAllByText('Toca em «Procurar» e escolhe a cidade.').length).toBeGreaterThan(0);
+    expect(mocks.updates).toHaveLength(0);
+    expect(screen.queryByText('Guardado com sucesso')).toBeNull();
+    // E sair pergunta.
+    expect(useAppStore.getState().navGuard).toBeTruthy();
+  });
+
+  it('o contrário: sem nada escrito na procura, guardar segue como sempre e sair não pergunta', () => {
+    render(<Perfil />);
+    expect(screen.getByLabelText('Onde treinas')).not.toHaveAttribute('aria-invalid');
+    expect(useAppStore.getState().navGuard).toBeFalsy();
+  });
+
   it('com vários, escolhe-se o certo', async () => {
     lugar.search = vi.fn(() => Promise.resolve([{ ...MADRID, id: 'co', label: 'Madrid, Colômbia' }, MADRID]));
     render(<Perfil />);
@@ -906,10 +925,14 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     render(<Perfil />);
     procurar('xqzwv');
     expect(await campo().findByText(/Não encontrei esse sítio/)).toBeInTheDocument();
-    expect(guardar()).toBeDisabled();
+    // Desde a 21.ª crítica (n.º 13), o texto escrito e não escolhido conta como pendente: «Guardar» fica ativo para
+    // dizer «Toca em «Procurar» e escolhe a cidade.», mas não grava nada.
+    fireEvent.click(guardar());
     procurar('lisboa');
     expect(await campo().findByText('Não consegui procurar agora. Tenta daqui a pouco.')).toBeInTheDocument();
-    expect(guardar()).toBeDisabled();
+    fireEvent.click(guardar());
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(mocks.updates).toHaveLength(0);
     calado.mockRestore();
   });
 

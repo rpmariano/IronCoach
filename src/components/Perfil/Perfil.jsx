@@ -224,7 +224,15 @@ export default function Perfil() {
   const [leavePrompt, setLeavePrompt] = useState(null);
   // Uma nota da Memória escrita e por guardar ({ save, discard }, do CoachMemoryCard; 20.ª crítica, P2).
   const [memoryPending, setMemoryPending] = useState(null);
-  const leaveDirty = isDirty || !!memoryPending;
+  // Onde treinas: a caixa da procura e o modo «Mudar» (o resto da procura vive mais abaixo).
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeEditing, setPlaceEditing] = useState(false);
+  // O que «Mudar» pôs na caixa: sem mexer, não é uma cidade por escolher.
+  const placeSeed = useRef('');
+  /* «Onde treinas»: a cidade escrita e não escolhida perdia-se, com «Guardado com sucesso» (21.ª crítica, n.º 13).
+     Conta como pendente: o guardar trava no campo (data-problem, useBadFieldGuard) e sair pergunta. */
+  const placePending = (!draft.training_city || placeEditing) && !!placeQuery.trim() && placeQuery.trim() !== (placeEditing ? placeSeed.current : '');
+  const leaveDirty = isDirty || !!memoryPending || placePending;
 
   /* Só os campos que o utilizador mexeu vão para o UPDATE. Mandar a linha
      inteira faria o Perfil escrever por cima de campos que o servidor também
@@ -393,11 +401,9 @@ export default function Perfil() {
   /* Onde treinas (ação 5.6): a procura e a escolha vivem fora do rascunho; só
      o sítio escolhido entra nele — as quatro colunas juntas — e fica com o
      Guardar, como o resto do Perfil. */
-  const [placeQuery, setPlaceQuery] = useState('');
   const [placeChoices, setPlaceChoices] = useState(null); // null: ainda não procurou
   const [placeSearching, setPlaceSearching] = useState(false);
   const [placeError, setPlaceError] = useState(null);
-  const [placeEditing, setPlaceEditing] = useState(false);
   // Só a última procura conta: uma resposta atrasada não pisa a seguinte.
   const placeSearchSeq = useRef(0);
   /* Mudar, Cancelar, escolher e Tirar desmontam o botão que tinha o foco:
@@ -455,7 +461,8 @@ export default function Perfil() {
   const startPlaceEdit = () => {
     resetPlaceSearch();
     // "Lisboa, Portugal" → "Lisboa": o ponto de partida para procurar outro.
-    setPlaceQuery(String(draft.training_city || '').split(',')[0].trim());
+    placeSeed.current = String(draft.training_city || '').split(',')[0].trim();
+    setPlaceQuery(placeSeed.current);
     setPlaceEditing(true);
     placeFocusNext.current = 'input';
   };
@@ -474,8 +481,9 @@ export default function Perfil() {
 
   const handleSave = async () => {
     if (isSaving || savingRef.current) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
-    if (!isDirty) return true;
+    if (!isDirty && !placePending) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
+    if (!isDirty) return true;
     savingRef.current = true;
     setIsSaving(true);
     setSaveError(null);
@@ -595,7 +603,7 @@ export default function Perfil() {
 
   const saveAndLeave = async () => {
     const pending = leavePrompt;
-    const saved = isDirty ? await handleSave() : true;
+    const saved = isDirty || placePending ? await handleSave() : true;
     if (!saved) return; // mantém o aviso aberto para o utilizador decidir
     if (memoryPending && !(await memoryPending.save())) return;
     setMemoryPending(null);
@@ -667,7 +675,7 @@ export default function Perfil() {
 
   /* Só no Design v2 (a v1 fica como era): desativado sem estar a gravar, o leitor de ecrã ouve porquê.
      É o estado de repouso, por isso não se mostra: a barra não cresce. */
-  const saveHint = v2 && !isDirty && !isSaving ? 'Sem alterações para guardar' : null;
+  const saveHint = v2 && !isDirty && !placePending && !isSaving ? 'Sem alterações para guardar' : null;
   /* A regra dos registos (11.ª crítica, P2): o valor que não serve diz-se ao sair do campo e trava o
      guardar, com a frase também na barra. Um valor antigo em que ninguém mexeu não trava. */
   const bodyProblems = profileValueProblems(draft, profile);
@@ -691,8 +699,8 @@ export default function Perfil() {
       /* No v2, sem nada por guardar, aria-disabled e não disabled (14.ª crítica, P3): guardado, o botão
          desativava-se e o foco caía no topo da página. Assim fica nele, que diz «Sem alterações para
          guardar»; tocar não faz nada (handleSave sai sem alterações). */
-      disabled={v2 ? false : !isDirty || isSaving}
-      aria-disabled={(v2 && (!isDirty || isSaving)) || undefined}
+      disabled={v2 ? false : (!isDirty && !placePending) || isSaving}
+      aria-disabled={(v2 && ((!isDirty && !placePending) || isSaving)) || undefined}
       keepFocusWhileLoading={v2}
       aria-describedby={saveHint ? 'perfil-save-hint' : undefined}
       isLoading={isSaving}
@@ -925,6 +933,7 @@ export default function Perfil() {
                         enterKeyHint="search"
                         autoComplete="address-level2"
                         className="flex-1 min-w-0"
+                        data-problem={placePending ? 'Toca em «Procurar» e escolhe a cidade.' : undefined}
                         aria-describedby={placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                       />
                       {/* O «Procurar» desativado diz porquê (7.ª crítica): à vista e no nome acessível. */}
