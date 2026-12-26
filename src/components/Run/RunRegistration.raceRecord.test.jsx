@@ -36,7 +36,8 @@ vi.mock('../../lib/supabase', () => ({
         update: (patch) => { op.kind = 'update'; op.patch = patch; return q; },
         insert: (row) => {
           const feita = () => { if (temTabela() && row?.id) mocks.db[table][row.id] = structuredClone(row); mocks.ops.push({ table, kind: 'insert', patch: row, filters: {} }); };
-          return { select: () => ({ single: () => Promise.resolve({ data: null, error: null }), then: (res, rej) => { feita(); return Promise.resolve({ data: [{ id: row?.id }], error: null }).then(res, rej); } }) };
+          // O insert com .single() também fica registado (uma prova criada sozinha via-se só assim).
+          return { select: () => ({ single: () => { feita(); return Promise.resolve({ data: null, error: null }); }, then: (res, rej) => { feita(); return Promise.resolve({ data: [{ id: row?.id }], error: null }).then(res, rej); } }) };
         },
         select: () => { if (!op.kind) op.kind = 'select'; sel = true; return q; },
         eq: (col, val) => { op.filters[col] = val; return q; },
@@ -369,6 +370,67 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     expect(useAppStore.getState().runs[0]).toMatchObject({ id: 'run-1', race_id: null, details: { race_type: '10k', avg_hr: 160 } });
     // Um termo por coisa (textos do bloco C, aprovados a 2026-12-25): «Eliminar», como o botão.
     expect(await screen.findByText('Resultado eliminado. A corrida ficou como treino.')).toBeInTheDocument();
+  });
+
+  /* Decisão de 2026-12-26: uma edição já não liga provas sozinha. Depois de «Eliminar só o resultado», corrigir a FC
+     deixa a prova agendada; e o «Registar» da prova abre a MESMA corrida (antes criava uma segunda). */
+  const eliminarSoResultado = async () => {
+    const r = renderReg({ runIdToEdit: 'run-1' });
+    fireEvent.click(screen.getByTestId('race-record-remove-button'));
+    const popup = await screen.findByTestId('race-remove-record');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
+    await waitFor(() => expect(mocks.db.race_events['race-1'].status).toBe('agendada'));
+    r.unmount();
+  };
+  const guardarEdicao = async (id, mudar) => {
+    const onClose = vi.fn();
+    const r = renderReg({ runIdToEdit: id, onClose });
+    await waitFor(() => expect(document.getElementById('rr-fc-media-bpm')).not.toBeNull());
+    mudar();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    const continuar = await screen.findByRole('button', { name: /^(Continuar|Prosseguir)/ }, { timeout: 2000 }).catch(() => null);
+    if (continuar) fireEvent.click(continuar);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 8000 });
+    r.unmount();
+  };
+
+  it('eliminar só o resultado e corrigir a FC: a prova continua agendada, e nenhuma outra nasce', async () => {
+    await eliminarSoResultado();
+    mocks.ops.length = 0;
+    mocks.invoke.mockReset();
+    mocks.invoke.mockImplementation(() => Promise.resolve({ data: { run: { ...mocks.db.runs['run-1'], avg_heart_rate_bpm: 158 } }, error: null }));
+    await guardarEdicao('run-1', () => fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '158' } }));
+    expect(mocks.db.race_events['race-1'].status).toBe('agendada');
+    expect(mocks.db.runs['run-1'].race_id).toBeNull();
+    expect(mocks.ops.some((o) => o.table === 'race_events' && (o.kind === 'insert' || o.patch?.status === 'concluida'))).toBe(false);
+  });
+
+  it('eliminar a prova e corrigir a FC: nenhuma prova nova', async () => {
+    // A prova eliminada: a corrida fica solta (a FK põe race_id a null).
+    delete mocks.db.race_events['race-1'];
+    mocks.db.runs['run-1'].race_id = null;
+    useAppStore.setState({ raceEvents: [], runs: [{ ...CORRIDA, race_id: null }] });
+    mocks.invoke.mockReset();
+    mocks.invoke.mockImplementation(() => Promise.resolve({ data: { run: { ...mocks.db.runs['run-1'], avg_heart_rate_bpm: 158 } }, error: null }));
+    await guardarEdicao('run-1', () => fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '158' } }));
+    expect(mocks.ops.some((o) => o.table === 'race_events' && o.kind === 'insert')).toBe(false);
+    expect(mocks.db.runs['run-1'].race_id).toBeNull();
+  });
+
+  it('eliminar só o resultado e «Registar» na prova: abre a mesma corrida, e no fim há uma corrida e uma prova concluída', async () => {
+    await eliminarSoResultado();
+    useAppStore.setState({ dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {}, navGuard: null, setActiveTab: () => true });
+    useAppStore.getState().openRaceRun('race-1');
+    expect(useAppStore.getState().editingRunId).toBe('run-1');
+    mocks.ops.length = 0;
+    mocks.invoke.mockReset();
+    mocks.invoke.mockImplementation(() => Promise.resolve({ data: { run: { ...mocks.db.runs['run-1'] } }, error: null }));
+    await guardarEdicao('run-1', () => fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:23:00' } }));
+    expect(mocks.db.runs['run-1'].race_id).toBe('race-1');
+    expect(mocks.db.race_events['race-1'].status).toBe('concluida');
+    expect(Object.keys(mocks.db.runs)).toEqual(['run-1']);
+    expect(mocks.ops.some((o) => o.table === 'runs' && o.kind === 'insert')).toBe(false);
+    expect(useAppStore.getState().runs.filter((r) => r.date === DATA)).toHaveLength(1);
   });
 
   it('a registar uma prova nova não há «Eliminar registo»', () => {

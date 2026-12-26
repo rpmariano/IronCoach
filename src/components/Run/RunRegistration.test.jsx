@@ -2721,26 +2721,38 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     expect(new Set(mocks.updates.filter((u) => u.table === 'runs' && u.payload.race_id).map((u) => u.payload.race_id))).toEqual(new Set(['race-auto-1']));
   });
 
-  it('uma competição por ligar, editada duas vezes: uma só prova nesse dia', async () => {
+  /* Decisão de 2026-12-26: uma edição não liga nem cria provas sozinha. Uma competição que já o era ao abrir fica como
+     está (liga-se pelas Provas, em registar o resultado); só a edição que a passa de treino a competição liga ou cria. */
+  it('uma competição por ligar, editada duas vezes: nenhuma prova', async () => {
     mocks.insertResult = { data: { id: 'race-auto-e', name: 'Corrida', date: '2026-09-20', race_type: 'estrada', distance_km: 10, status: 'concluida' }, error: null };
     const base = { id: 'run-e', user_id: 'user-1', kind: 'competicao', name: 'Corrida', date: '2026-09-20', distance_km: 10, duration_seconds: 3000, race_id: null };
     useAppStore.setState({ runs: [base] });
     servidorDevolve(base);
     await editarFc('run-e', 158);
-    expect(useAppStore.getState().runs.find((r) => r.id === 'run-e').race_id).toBe('race-auto-e');
     await editarFc('run-e', 159);
-    expect(provasCriadas()).toBe(1);
+    expect(provasCriadas()).toBe(0);
+    expect(mocks.updates.some((u) => u.table === 'runs' && u.payload.race_id)).toBe(false);
   });
 
-  it('o contrário: duas provas a sério no mesmo dia continuam a ser duas', async () => {
+  it('uma edição que passa o treino a competição cria a prova; e duas provas a sério no mesmo dia continuam duas', async () => {
     const a = { id: 'race-a', name: 'Corrida A', date: '2026-09-20', race_type: 'estrada', distance_km: 10, status: 'concluida' };
     mocks.insertResult = { data: { id: 'race-b', name: 'Corrida B', date: '2026-09-20', race_type: 'estrada', distance_km: 5, status: 'concluida' }, error: null };
-    const outra = { id: 'run-b', user_id: 'user-1', kind: 'competicao', name: 'Corrida B', date: '2026-09-20', distance_km: 5, duration_seconds: 1500, race_id: null };
+    const outra = { id: 'run-b', user_id: 'user-1', kind: 'treino', training_type: 'continuo', name: 'Corrida B', date: '2026-09-20', distance_km: 5, duration_seconds: 1500, race_id: null };
     useAppStore.setState({ raceEvents: [a], runs: [{ id: 'run-a', kind: 'competicao', date: '2026-09-20', distance_km: 10, duration_seconds: 3000, race_id: 'race-a' }, outra] });
-    servidorDevolve(outra);
-    await editarFc('run-b', 158);
+    servidorDevolve({ ...outra, kind: 'competicao', training_type: null });
+    onClose.mockClear();
+    const r = render(<RunRegistration onClose={onClose} runIdToEdit="run-b" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Prova$/i }));
+    const oficial = await waitFor(() => { const el = document.getElementById('rr-tempo-oficial'); expect(el).not.toBeNull(); return el; });
+    fireEvent.change(oficial, { target: { value: '25:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    const continuar = await screen.findByRole('button', { name: /^Continuar$/ }, { timeout: 2500 }).catch(() => null);
+    if (continuar) fireEvent.click(continuar);
+    await dispensarConfirmacao(ESPERA);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), ESPERA);
+    r.unmount();
     expect(provasCriadas()).toBe(1);
-    expect(useAppStore.getState().runs.find((r) => r.id === 'run-b').race_id).toBe('race-b');
+    expect(useAppStore.getState().runs.find((r2) => r2.id === 'run-b').race_id).toBe('race-b');
   });
 
   it('sem distância ou duração, não tenta criar prova nenhuma', async () => {
