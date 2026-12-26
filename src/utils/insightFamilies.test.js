@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { detectCoachInsights } from './biEngine';
 import { adoptOldSilences, insightStateForCarol, isInsightHidden, silenceFor, silencesNow } from './insightState';
-import { INSIGHT_FAMILIES, isSilenced, knownFamilyDays, settleSilence } from './insightFamilies';
+import { INSIGHT_FAMILIES, isSilenced, closedFamilyDays, settleSilence } from './insightFamilies';
 
 /* «Percebi» esconde um aviso até a condição passar (decisão do Rui). A primeira regra (3 dias fechados) falhou na
    revisão: um aviso nascido hoje não se calava, e um mais grave do que o calado nunca chegava a aparecer. */
@@ -9,8 +9,9 @@ afterEach(() => { vi.useRealTimers(); });
 const D = (n) => new Date(Date.UTC(2026, 10, 2 + n)).toISOString().slice(0, 10); // D(0) é uma segunda-feira
 
 /* A tabela: um sinal por dia. R reds_risk, L ea_low, S ea_subclinical, P acwr_danger, C acwr_caution, . sem aviso,
-   ? dia que não se conhece. `hoje`: o que está ativo durante o dia, se for diferente do que fica ao fechar. */
+   ? dia sem registos. Em minúscula, o mesmo nível num dia com registo parcial, que não se conhece. `hoje`: o que está ativo durante o dia, se for diferente do que fica ao fechar. */
 const SINAL = { R: 'reds_risk', L: 'ea_low', S: 'ea_subclinical', P: 'acwr_danger', C: 'acwr_caution', '.': null };
+const diasDe = (letras) => [...letras].map((c, n) => ({ day: D(n), level: SINAL[c.toUpperCase()] ?? null, known: c !== '?' && c === c.toUpperCase() }));
 const semEspacos = (s) => s.replace(/\s/g, '');
 /* O atleta abre a app todos os dias e carrega em «Percebi» sempre que vê o aviso. Devolve os dias em que o viu.
    `abre(i)`: os dias em que abre a app. */
@@ -19,8 +20,8 @@ function vistos(key, fechados, { hoje = fechados, abre = () => true, vezes = 1 }
   let silence = null; const out = [];
   for (let i = 0; i < h.length; i += 1) {
     if (!abre(i)) continue;
-    const days = [...f.slice(0, i)].map((c, n) => ({ day: D(n), c })).filter((d) => d.c !== '?').map((d) => ({ day: d.day, level: SINAL[d.c] }));
-    const active = h[i] === '?' ? null : SINAL[h[i]];
+    const days = diasDe(f.slice(0, i));
+    const active = SINAL[h[i].toUpperCase()] ?? null;
     for (let v = 0; v < vezes; v += 1) {
       if (silence) silence = settleSilence(key, silence, days, active);
       if (active && !isSilenced(key, silence, days, active)) { out.push(`${i}${h[i]}`); silence = { level: active, since: D(i) }; }
@@ -47,6 +48,12 @@ describe('a regra, dia a dia: em que dias o atleta vê o aviso, se o calar sempr
     ['3. na energia, o mais grave só hoje a meio não aparece', 'energia', 'LLLLLL', '0L', 'LRRRRR'],
     ['3. na energia, visto num dos 3 últimos dias e ativo hoje: aparece', 'energia', 'L R L L R', '0L 4R', 'L L L L R'],
     ['3. o contrário: visto há 4 dias', 'energia', 'L R L L L R', '0L', 'L L L L L R'],
+    ['3. na energia, mais grave só em dias parciais: aparece com 5 seguidos', 'energia', 'S rrrrrrrr', '0S 6r'],
+    ['3. a meio caminho, ea_low e reds_risk contam os dois como mais graves', 'energia', 'S llrrrr', '0S 6r'],
+    ['3. o contrário: só 4 dias seguidos', 'energia', 'S rrrr . S', '0S'],
+    ['3. o contrário: um dos 5 dias não é mais grave', 'energia', 'S rrsrrrr', '0S'],
+    ['3. o contrário: o mesmo nível em dias parciais fica calado', 'energia', 'L llllllllll', '0L'],
+    ['3. o contrário: 5 dias parciais mais graves, mas hoje já não', 'energia', 'S rrrrr s', '0S'],
     ['3. na carga, o mais grave aparece no próprio dia', 'carga', 'C C P', '0C 2P'],
     ['longo todos os domingos: aviso ao domingo, uma vez só', 'carga', '......C ......C ......C ......C', '6C'],
     ['longo todos os domingos, com perigo num deles', 'carga', '......C ......C ......P ......P ......C', '6C 20P'],
@@ -70,8 +77,7 @@ describe('a regra, dia a dia: em que dias o atleta vê o aviso, se o calar sempr
     for (let n = 0; n < 3000; n += 1) {
       const key = n % 2 ? 'energia' : 'carga';
       const letras = key === 'energia' ? [...'RLS....?'] : [...'PC....'];
-      const days = Array.from({ length: 25 }, (_, i) => ({ day: D(i), c: letras[Math.floor(rnd() * rnd() * letras.length)] }))
-        .filter((d) => d.c !== '?').map((d) => ({ day: d.day, level: SINAL[d.c] }));
+      const days = diasDe(Array.from({ length: 25 }, () => letras[Math.floor(rnd() * rnd() * letras.length)]));
       const inicio = { level: INSIGHT_FAMILIES[key][0], since: D(2) };
       let passo = inicio;
       for (let i = 1; i <= days.length && passo; i += 1) passo = settleSilence(key, passo, days.slice(0, i), 'x');
@@ -139,13 +145,14 @@ describe('com registos: energia', () => {
   it('um dia sem refeições ou com o registo a meio não se conhece; os outros sim', () => {
     const meals = [];
     for (let n = -28; n < 6; n++) if (n !== 2) meals.push(...(n === 3 ? [refeicao(3, 300, 'pequeno-almoco')] : diaDe(n, 2700)));
-    const days = knownFamilyDays({ ...vazio, meals }, { energia: { since: D(-1) } }, D(6), goalsFor);
-    expect(days.energia.map((d) => d.day)).toEqual([D(0), D(1), D(4), D(5)]);
+    const days = closedFamilyDays({ ...vazio, meals }, { energia: { since: D(-1) } }, D(6), goalsFor);
+    expect(days.energia.filter((d) => d.known).map((d) => d.day)).toEqual([D(0), D(1), D(4), D(5)]);
+    expect(days.energia.filter((d) => !d.known).map((d) => d.day)).toEqual([D(2), D(3)]);
     expect(days.carga).toEqual([]); // sem silêncio na carga não se calcula nada
   });
 
   it('na carga, um dia sem corrida é descanso e conhece-se', () => {
-    const days = knownFamilyDays({ ...vazio, runs: [corrida(0, 10)] }, { carga: { since: D(-1) } }, D(4), goalsFor);
+    const days = closedFamilyDays({ ...vazio, runs: [corrida(0, 10)] }, { carga: { since: D(-1) } }, D(4), goalsFor);
     expect(days.carga.map((d) => d.day)).toEqual([D(0), D(1), D(2), D(3)]);
   });
 
@@ -155,7 +162,7 @@ describe('com registos: energia', () => {
     const meals = []; for (let n = -28; n <= 13; n++) meals.push(...diaDe(n, n < 1 ? 1300 : 3200));
     const runs = []; for (let n = -28; n <= 13; n++) runs.push(corrida(n, 6));
     const bom = { ...vazio, meals, runs };
-    const niveis = knownFamilyDays(bom, st, D(13), goalsFor).energia;
+    const niveis = closedFamilyDays(bom, st, D(13), goalsFor).energia;
     const errado = { ...bom, meals: meals.map((m) => (m.date > D(0) ? { ...m, calories: 430 } : m)) };
     expect(abrir(st, errado, D(13)).silences).toBe(st);
     const depois = abrir(st, bom, D(13)).silences;
@@ -166,9 +173,74 @@ describe('com registos: energia', () => {
 
   it('os dias fechados não leem o que foi registado depois deles', () => {
     const meals = []; for (let n = -28; n < 6; n++) meals.push(...diaDe(n, 2700));
-    const antes = knownFamilyDays({ ...vazio, meals }, { energia: { since: D(-1) } }, D(6), goalsFor).energia;
-    const hoje = knownFamilyDays({ ...vazio, meals: [...meals, refeicao(6, 200, 'pequeno-almoco')], runs: [corrida(6, 30)] }, { energia: { since: D(-1) } }, D(6), goalsFor).energia;
+    const antes = closedFamilyDays({ ...vazio, meals }, { energia: { since: D(-1) } }, D(6), goalsFor).energia;
+    const hoje = closedFamilyDays({ ...vazio, meals: [...meals, refeicao(6, 200, 'pequeno-almoco')], runs: [corrida(6, 30)] }, { energia: { since: D(-1) } }, D(6), goalsFor).energia;
     expect(hoje).toEqual(antes);
+  });
+});
+
+/* Com «Percebi» num aviso leve, quem passa a comer pouco e a saltar refeições só tem dias parciais: o risco subia e
+   nunca aparecia. */
+describe('com registos: o agravamento que só se vê em dias parciais', () => {
+  const TIPOS = ['pequeno-almoco', 'almoco', 'lanche', 'jantar'];
+  const cheio = [0.22, 0.34, 0.14, 0.3];
+  const padroes = [
+    ['almoço e jantar, 1000 kcal', [0, 0.45, 0, 0.55], 1000],
+    ['almoço e lanche, 900 kcal', [0, 0.8, 0.2, 0], 900],
+    ['só o pequeno-almoço, 400 kcal', [1, 0, 0, 0], 400],
+  ];
+  const seguir = (partes, kcal, silence, dias = 30) => {
+    vi.useFakeTimers();
+    const meals = []; const junta = (n, total, ps) => ps.forEach((p, i) => { if (p) meals.push(refeicao(n, total * p, TIPOS[i])); });
+    for (let n = -28; n < 0; n++) junta(n, 2300, cheio);
+    let st = { energia: silence }; const vistos = []; let ativo = 0;
+    for (let n = 0; n < dias; n++) {
+      junta(n, kcal, partes);
+      const r = carregar(st, { ...vazio, meals: [...meals] }, D(n), ENERGIA_RE, '21:10');
+      st = r.silences; r.vis.forEach((id) => vistos.push([n, id])); if (r.ativos.includes('reds_risk')) ativo += 1;
+    }
+    return { vistos, ativo };
+  };
+  const ENERGIA_RE = /^(reds_risk$|ea_)/;
+  it.each(padroes)('%s, com ea_subclinical calado: reds_risk aparece até ao dia 10, uma vez', (_n, partes, kcal) => {
+    const { vistos, ativo } = seguir(partes, kcal, { level: 'ea_subclinical', since: D(-1), pressed: 'ea_subclinical' });
+    expect(ativo).toBeGreaterThan(20);
+    const reds = vistos.filter(([, id]) => id === 'reds_risk');
+    expect(reds).toHaveLength(1);
+    expect(reds[0][0]).toBeLessThanOrEqual(10);
+  });
+  it.each(padroes)('%s, com reds_risk já calado: não volta', (_n, partes, kcal) => {
+    expect(seguir(partes, kcal, { level: 'reds_risk', since: D(-1), pressed: 'reds_risk' }).vistos).toEqual([]);
+  });
+  it('um «Percebi» da versão de antes, sem dia, dá o mesmo', () => {
+    const { silences } = adoptOldSilences({ ea_subclinical: 'understood' }, {}, D(0));
+    for (const [, partes, kcal] of padroes) expect(seguir(partes, kcal, silences.energia).vistos.map(([, id]) => id)).toContain('reds_risk');
+  });
+  it('relógio adiantado 30 dias: o silêncio passa a contar de hoje, e fica guardado assim', () => {
+    const { silences } = silencesNow(vazio, [], { energia: { level: 'ea_subclinical', since: D(30), pressed: 'ea_subclinical' } }, { today: D(0) });
+    expect(silences.energia).toEqual({ level: 'ea_subclinical', since: D(0), pressed: 'ea_subclinical' });
+    const { vistos } = seguir(padroes[0][1], 1000, { level: 'ea_subclinical', since: D(30), pressed: 'ea_subclinical' });
+    expect(vistos[0][0]).toBeLessThanOrEqual(10);
+    // Sem dados lidos o dia também se corrige; o de hoje e os de antes ficam como estão.
+    const st = { energia: { level: 'ea_low', since: D(0) } };
+    expect(silencesNow(vazio, [], st, { today: D(0), loaded: [] }).silences).toBe(st);
+  });
+  it('dia da atualização: o mais grave que estava à vista continua à vista, e o calado continua calado', () => {
+    vi.useFakeTimers();
+    const meals = []; for (let n = -28; n <= 0; n++) meals.push(...diaDe(n, n < -10 ? 2300 : 1100));
+    const data = { ...vazio, meals };
+    for (const [antigos, espera] of [[['ea_subclinical'], ['reds_risk']], [['ea_low'], ['reds_risk']], [['reds_risk'], []], [['ea_subclinical', 'reds_risk'], []]]) {
+      const { silences } = adoptOldSilences(Object.fromEntries(antigos.map((id) => [id, 'understood'])), {}, D(0));
+      const r = abrir(silences, data, D(0));
+      expect(r.silences, antigos.join()).toBe(silences);
+      expect(r.ids.filter((id) => ENERGIA_RE.test(id) && !isInsightHidden(id, { silences: r.silences, days: r.days })), antigos.join()).toEqual(espera);
+    }
+  });
+  it('dia da atualização: com a condição passada, o silêncio antigo não se larga nesse dia', () => {
+    const { silences } = adoptOldSilences({ acwr_caution: 'understood' }, {}, D(0));
+    expect(silencesNow(vazio, [], silences, { today: D(0) }).silences).toBe(silences);
+    expect(silencesNow(vazio, [], silences, { today: D(4) }).silences).toBe(silences);
+    expect(silencesNow(vazio, [], silences, { today: D(5) }).silences).toEqual({});
   });
 });
 
@@ -197,9 +269,9 @@ describe('com registos: carga', () => {
 });
 
 describe('o que se guarda e o que a Carol lê', () => {
-  it('um «Percebi» antigo, sem dia, conta como de hoje, no mais grave da família', () => {
+  it('um «Percebi» antigo, sem dia, conta de há 3 dias, no mais grave da família', () => {
     expect(adoptOldSilences({ ea_low: 'understood', reds_risk: 'understood', bf_low: 'understood', acwr_danger: 'ignored' }, {}, D(0)))
-      .toEqual({ states: { bf_low: 'understood', acwr_danger: 'ignored' }, silences: { energia: { level: 'reds_risk', since: D(0), pressed: 'reds_risk' } } });
+      .toEqual({ states: { bf_low: 'understood', acwr_danger: 'ignored' }, silences: { energia: { level: 'reds_risk', since: D(-3), pressed: 'reds_risk' } } });
     expect(adoptOldSilences({ bf_low: 'understood' }, {}, D(0))).toBeNull();
   });
 

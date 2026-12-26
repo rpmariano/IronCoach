@@ -16,7 +16,8 @@ import { partialMealDays } from './partialMealDays';
    1. ao fim de 7 dias conhecidos seguidos, o silêncio desce para o pior nível que houve neles, que pode ser nenhum;
    2. sem nenhum nível calado e sem nenhum aviso da família hoje, larga-se;
    3. um nível mais grave do que o calado aparece: na carga, logo que esteja ativo; na energia, ativo hoje e visto em
-      qualquer dos 3 últimos dias conhecidos (o dia de hoje a meio não chega).
+      qualquer dos 3 últimos dias conhecidos (o dia de hoje a meio não chega), ou então em todos os 5 últimos dias
+      fechados, conhecidos ou não: quem passa a comer pouco e a saltar refeições só tem dias com registo parcial.
 
    Os outros avisos não oscilam assim (leem semanas fechadas, avaliações, datas ou km acumulados): largam quando
    deixam de se aplicar (insightState.js). */
@@ -26,6 +27,7 @@ export const INSIGHT_FAMILIES = {
 };
 export const DAYS_TO_SETTLE = 7;
 export const DAYS_TO_CONFIRM = 3;
+export const DAYS_TO_CONFIRM_ANY = 5;
 // Quem não abre a app há mais tempo do que isto não precisa de mais dias para trás.
 const MAX_DAYS_BACK = 90;
 
@@ -54,12 +56,13 @@ export function acwrInsightId(acwr) {
 }
 
 const rankIn = (key, id) => { const r = INSIGHT_FAMILIES[key].indexOf(id); return r < 0 ? Infinity : r; };
+const daysAfter = (silence, days) => (days || []).filter((d) => d.day > silence.since);
 /** Os níveis dos dias conhecidos depois do «Percebi», do mais antigo para o mais recente. */
-const ranksAfter = (key, silence, days) => (days || []).filter((d) => d.day > silence.since).map((d) => rankIn(key, d.level));
+const ranksAfter = (key, silence, days) => daysAfter(silence, days).filter((d) => d.known !== false).map((d) => rankIn(key, d.level));
 
 /**
  * O silêncio de hoje. `silence`: `{ level, since }`, com `level` null quando já não cala nível nenhum; `days`: os dias
- * fechados que se conhecem, `[{ day, level }]`, do mais antigo para o mais recente; `active`: o aviso da família que se
+ * fechados, `[{ day, level, known }]`, do mais antigo para o mais recente (os de `known: false` não contam); `active`: o aviso da família que se
  * aplica hoje, ou null. Devolve o silêncio novo, ou null quando se larga. Corre todos os dias desde o «Percebi»: dá o
  * mesmo a quem abre a app todos os dias e a quem a abre ao fim de um mês, e correr duas vezes não muda nada.
  */
@@ -79,7 +82,10 @@ export function isSilenced(key, silence, days, id) {
   const muted = rankIn(key, silence.level);
   if (rankIn(key, id) >= muted) return true;
   if (key === 'carga') return false;
-  return !ranksAfter(key, silence, days).slice(-DAYS_TO_CONFIRM).some((r) => r < muted);
+  const worse = (r) => r < muted;
+  const any = daysAfter(silence, days).slice(-DAYS_TO_CONFIRM_ANY).map((d) => rankIn(key, d.level));
+  return !ranksAfter(key, silence, days).slice(-DAYS_TO_CONFIRM).some(worse)
+    && !(any.length === DAYS_TO_CONFIRM_ANY && any.every(worse));
 }
 
 const between = (list, from, to) => (list || []).filter((x) => { const d = String(x?.date || '').slice(0, 10); return d >= from && d <= to; });
@@ -100,11 +106,11 @@ export function familyIdOnDay(key, data, day) {
 }
 
 /**
- * Os dias fechados que se conhecem depois de cada silêncio, para as duas funções de cima: `{ energia: [{ day, level }],
- * carga: […] }`. `silences`: `{ energia: { since }, carga: … }`; sem silêncio não há nada a contar. `goalsFor(dia)`: o
+ * Os dias fechados depois de cada silêncio, para as duas funções de cima: `{ energia: [{ day, level, known }],
+ * carga: […] }`, com `known` false num dia sem refeições ou com o registo a meio. `silences`: `{ energia: { since }, carga: … }`; sem silêncio não há nada a contar. `goalsFor(dia)`: o
  * objetivo de cada dia (goalHistory.js), que ajuda a dizer se um dia ficou com o registo a meio.
  */
-export function knownFamilyDays(data, silences, today = todayISO(), goalsFor = null) {
+export function closedFamilyDays(data, silences, today = todayISO(), goalsFor = null) {
   const out = {};
   const first = addDaysISO(today, -MAX_DAYS_BACK);
   for (const key of Object.keys(INSIGHT_FAMILIES)) {
@@ -125,7 +131,7 @@ export function knownFamilyDays(data, silences, today = todayISO(), goalsFor = n
       known = (day) => logged.has(day) && !isPartial(day);
     }
     for (let day = start; day < today; day = addDaysISO(day, 1)) {
-      if (known(day)) out[key].push({ day, level: familyIdOnDay(key, recent, day) });
+      out[key].push({ day, level: familyIdOnDay(key, recent, day), known: known(day) });
     }
   }
   return out;

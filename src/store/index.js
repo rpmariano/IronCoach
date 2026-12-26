@@ -55,6 +55,14 @@ const PLAN_ANSWER = Object.freeze({
 /* Outro aparelho mudou a proposta entre ler e escrever: lê-se tudo outra vez. */
 const PLAN_CHANGED = Object.freeze({ again: true });
 
+/* Um objeto guardado neste telemóvel. Lê-se ao criar o store: um JSON cortado a meio impedia a app de arrancar. */
+const readStoredObject = (key) => {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+};
+
 const getInitialDashboardTab = () => {
   try {
     const saved = localStorage.getItem('ironcoach_last_module');
@@ -308,7 +316,7 @@ function applyImpressionRows(set, get, rows) {
 }
 
 /* O que o atleta disse dos avisos, guardado neste telemóvel. Os «Percebi» da energia e da carga de antes não tinham
-   dia: contam como de hoje e gravam-se logo, para o dia não andar a cada abertura. */
+   dia: contam de há 3 dias e gravam-se logo, para o dia não andar a cada abertura. */
 function saveInsightMarks(states, silences) {
   try {
     localStorage.setItem('ironcoach_insight_states', JSON.stringify(states));
@@ -316,8 +324,8 @@ function saveInsightMarks(states, silences) {
   } catch { /* sem storage */ }
 }
 function readInsightMarks() {
-  const insightStates = JSON.parse(localStorage.getItem('ironcoach_insight_states') || '{}');
-  const insightSilences = JSON.parse(localStorage.getItem('ironcoach_insight_silences') || '{}');
+  const insightStates = readStoredObject('ironcoach_insight_states');
+  const insightSilences = readStoredObject('ironcoach_insight_silences');
   const adopted = adoptOldSilences(insightStates, insightSilences, todayISO());
   if (!adopted) return { insightStates, insightSilences };
   saveInsightMarks(adopted.states, adopted.silences);
@@ -435,13 +443,13 @@ export const useAppStore = create((set, get) => ({
   // amanhã, e volta se ainda se aplicar. O estado 'ignored' continua em
   // insightStates — a Carol lê-o (utils/insightState.js); aqui fica só o
   // dia em que foi posto de lado. { [insightId]: 'YYYY-MM-DD' }
-  insightSnoozes: JSON.parse(localStorage.getItem('ironcoach_insight_snoozes') || '{}'),
+  insightSnoozes: readStoredObject('ironcoach_insight_snoozes'),
   snoozeInsight: (insightId, dayISO) => set((s) => {
     const next = { ...s.insightSnoozes, [insightId]: dayISO };
     try { localStorage.setItem('ironcoach_insight_snoozes', JSON.stringify(next)); } catch { /* sem storage */ }
     return { insightSnoozes: next };
   }),
-  dismissedInterventions: JSON.parse(localStorage.getItem('ironcoach_dismissed_interventions') || '{}'),
+  dismissedInterventions: readStoredObject('ironcoach_dismissed_interventions'),
   dismissIntervention: (recordId, notes) => set((s) => {
     if (!recordId) return {};
     const next = { ...s.dismissedInterventions, [recordId]: notes || 'dismissed' };
