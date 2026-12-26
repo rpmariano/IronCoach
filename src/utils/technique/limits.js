@@ -20,7 +20,10 @@ export const SEEN = {
 export const FRAMING = {
   minTorso: 0.12,       // tronco / lado menor da imagem: abaixo, está longe demais
   maxShoulders: 0.3,    // distância entre os ombros / tronco: acima, a câmara está a mais de 20 a 25° do perfil
-  maxHips: 0.155,       // o mesmo pelas ancas, mais estreitas, quando o ombro de lá não se vê
+  /* O mesmo pelas ancas, quando o ombro de lá não se vê. São mais estreitas, e um erro de 0,1 troncos na de lá chega para
+     parecer outro ângulo: acima de `maxHips` não se diz que está bem, e só acima de `farHips` se recusa. */
+  maxHips: 0.155,
+  farHips: 0.25,
   minPairs: 0.3,        // fração das imagens em que o par se tem de ver para dizer de que lado se filma
   maxFeetDrift: 0.3,    // os tornozelos, em troncos: acima, a câmara mexeu-se
   maxHipDrift: 0.5,     // sem tornozelos à vista (curl e press), pela anca, que mexe mais
@@ -42,7 +45,9 @@ export const TEMPO_EDGES = { ofPeak: 0.15, ofRangePerS: 0.12, pausedLeft: 0.25, 
 export const MIN_RANGE = { curl: 40, squat: 35, hinge: 30, press: 0.3 };
 
 /** Meio press: move-se pouco, mas com a mão sempre acima do ombro (em troncos). Sem isto não se sabe se é a série. */
-export const HALF_PRESS = { minRange: 0.13, above: 0.3 };
+export const HALF_PRESS = { minRange: 0.13, inside: (v) => v >= 0.3 };
+/** O mesmo no peso morto: quem nunca abre a anca em cima move-se pouco, mas sempre dobrado (graus na anca). */
+export const HALF_HINGE = { minRange: 15, inside: (v) => v <= 140 };
 
 /* Pontos que saltam de lado por umas imagens (sides.js). `swapped`: o que custa, por imagem, dizer que os lados estão
    trocados, em troncos: abaixo disso, fica como veio. */
@@ -74,7 +79,8 @@ export const HINGE = {
 export const PRESS = {
   top: { bad: 145 },                     // cotovelo em cima; limite 155. Sem «está bem»: ver exercises.js
   bottom: { bad: 0.5, good: 0.3 },       // mão acima do ombro em baixo, em troncos; limite 0,4
-  oneHand: { reach: 1, noise: 0.05 },    // só com a mão de cá: até onde pode estar do ombro, em larguras de ombros
+  // Só com a mão de cá: até onde pode estar do ombro, em larguras de ombros. `level`: até quanto as duas estão à mesma altura.
+  oneHand: { reach: 1, noise: 0.05, level: 0.1 },
   trunk: { bad: 20, good: 5, held: 8 },           // quanto o tronco recua ao empurrar; limite 10
 };
 

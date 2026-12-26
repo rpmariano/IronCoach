@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTechnique } from './analyze';
-import { body, cena, DOWN_FIRST, ease, ID, mix, phase, POSE, shoot } from './simkit';
+import { body, cena, DOWN_FIRST, ease, ID, mix, phase, POSE, shoot, uneven } from './simkit';
 
 /* A medição contra um corpo em 3D filmado em perspetiva, onde se sabe a verdade. O critério é do Rui:
    nenhum «está bem» falso, e menos de 1 % de «a afinar» falsos nas filmagens dentro das regras.
@@ -157,9 +157,25 @@ describe('o lado de lá, que de perfil se vê mal', () => {
     expect(diz(r, 'nao_vi')).toEqual(['press_baixo']);
   });
 
-  it.each(Object.keys(ID))('%s: sem o ombro de lá, a 40° do perfil continua a pedir para se virar', (kind) => {
-    [40, -40].forEach((yaw) => expect(limpa(kind, {}, {}, { cam: { yaw }, hide: (name, t, lado) => lado === -1 && name === 'shoulder' })).toMatchObject({ ok: false, reason: 'de_lado' }));
-    expect(limpa(kind, {}, {}, { hide: (name, t, lado) => lado === -1 && name === 'shoulder' }).ok).toBe(true);
+  /* As ancas são estreitas: a 30° já não se diz que está bem, mas só se recusa quando não há dúvida, para um erro do
+     motor não recusar quem está de lado. */
+  it.each(Object.keys(ID))('%s: sem o ombro de lá, as ancas calam o «está bem» na dúvida e recusam a 50° do perfil', (kind) => {
+    const hide = (name, t, lado) => lado === -1 && name === 'shoulder';
+    [50, -50].forEach((yaw) => expect(limpa(kind, {}, {}, { cam: { yaw }, hide })).toMatchObject({ ok: false, reason: 'de_lado' }));
+    [30, -30].forEach((yaw) => expect(diz(limpa(kind, {}, {}, { cam: { yaw }, hide }), 'bem')).toEqual([]));
+    expect(diz(limpa(kind, {}, {}, { hide }), 'bem')).not.toEqual([]);
+  });
+
+  it.each(Object.keys(ID))('%s: sem o ombro de lá e com a anca de lá mal posta 0,08 troncos, de lado não se recusa', (kind) => {
+    sementes.forEach((seed) => [10, -10].forEach((yaw) => [1, -1].forEach((sinal) => {
+      const df = DOWN_FIRST[kind];
+      const ph = phase({ there: df ? 2.4 : 1, back: df ? 1 : 2.4, reps: 3 });
+      const v = shoot((t) => POSE[kind]()(ph(t)), { T: ph.end + 0.6, seed, cam: { yaw }, hide: (name, t, lado) => lado === -1 && name === 'shoulder' });
+      const [s, h] = [v.frames[0].points[12], v.frames[0].points[24]];
+      const tronco = Math.hypot((s.x - h.x) * v.width, (s.y - h.y) * v.height);
+      v.frames.forEach((f) => { f.points[23].x += (sinal * 0.08 * tronco) / v.width; });
+      expect(analyzeTechnique({ ...v, exerciseId: ID[kind] }).ok).toBe(true);
+    })));
   });
 
   it.each(Object.keys(ID))('%s: sem ombro nem anca de lá, não diz que está bem', (kind) => {
@@ -179,7 +195,53 @@ describe('o lado de lá, que de perfil se vê mal', () => {
   });
 });
 
+/* Com halteres, empurra-se muitas vezes um braço de cada vez: com a mão de cá em baixo e a de lá em cima, a média das duas
+   é meio caminho, e um press certo ouvia «Desce até aos ombros». */
+describe('os braços desfasados', () => {
+  const RITMOS = {
+    'desfasados 0,4 s': { lag: () => 0.4 },
+    'desfasados 0,8 s': { lag: () => 0.8 },
+    'à vez': { lag: (c) => c / 2 },
+    'um à espera em baixo enquanto o outro empurra': { lag: (c) => c / 2, tempo: { hold: 0.1, rest: 3.2, reps: 2 } },
+  };
+  const filma = (kind, pose, { lag, tempo = {} }, seed, o) => {
+    const t = { there: 1, back: 2.1, hold: 0.3, rest: 0.3, reps: 3, ...tempo };
+    const ph = phase(t);
+    const atraso = lag(t.there + t.hold + t.back + t.rest);
+    return analisa(kind, uneven(POSE[kind](pose), ph, (s) => ph(s - atraso)), Math.min(15, ph.end + atraso + 0.5), { seed, ...o });
+  };
+  const cameras = [-15, 0, 15].flatMap((yaw) => [0.3, 1.2].map((h) => ({ yaw, h })));
+
+  it.each(Object.keys(RITMOS))('press certo, %s: não manda descer mais', (ritmo) => {
+    [30, 40, 50].forEach((elev0) => cameras.forEach((cam) => sementes.forEach((seed) => {
+      const r = filma('press', { elev0 }, RITMOS[ritmo], seed, { cam });
+      expect(r.ok).toBe(true);
+      expect(diz(r, 'afinar')).not.toContain('press_baixo');
+    })));
+  });
+
+  it.each(Object.keys(RITMOS))('press que para muito acima dos ombros, %s: diz para descer', (ritmo) => {
+    sementes.forEach((seed) => expect(diz(filma('press', { elev0: 105 }, RITMOS[ritmo], seed), 'afinar')).toContain('press_baixo'));
+  });
+
+  it.each(Object.keys(RITMOS))('curl certo, %s: nada a afinar', (ritmo) => {
+    cameras.forEach((cam) => sementes.forEach((seed) => expect(diz(filma('curl', {}, RITMOS[ritmo], seed, { cam }), 'afinar')).toEqual([])));
+  });
+});
+
 describe('os erros claros também se dizem', () => {
+  it.each([118, 124, 130])('peso morto que nunca passa de %i° na anca: conta as repetições e diz para a abrir', (lock) => {
+    sementes.forEach((seed) => [88, 98].forEach((low) => {
+      const r = limpa('hinge', { lock, low }, {}, { seed });
+      expect(r).toMatchObject({ ok: true, reps: 3 });
+      expect(diz(r, 'afinar')).toContain('morto_cima');
+    }));
+  });
+
+  it('dobrado e parado, à espera de começar, não são repetições', () => {
+    sementes.forEach((seed) => expect(limpa('hinge', { lock: 96, low: 90 }, {}, { seed })).toMatchObject({ ok: false, reason: 'sem_repeticoes' }));
+  });
+
   it.each([
     ['curl', { trunk1: -45 }, 'curl_tronco'],
     ['curl', { trunk1: -58 }, 'curl_tronco'],
