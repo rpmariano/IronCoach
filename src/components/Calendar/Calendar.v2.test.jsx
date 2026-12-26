@@ -209,6 +209,32 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     }
   });
 
+  /* Revisão de aa1aa603: não saber só vale para a ausência. Com os treinos falhados, o item concluído dizia «No plano»
+     e a corrida acabada de gravar tinha «No plano» por cima: a pessoa julgava que não gravou. */
+  it('treinos falhados: o que se sabe feito continua «Feito», e o que aí vem continua no mês', () => {
+    useAppStore.setState((s) => ({
+      dataPending: false, loadedSlices: { training: true }, failedSlices: { training: true }, readSlices: {},
+      coachPlanItems: [...s.coachPlanItems,
+        { id: 'i3', plan_id: 'p1', planned_date: '2026-12-08', kind: 'ginasio', status: 'concluido' },
+        { id: 'i4', plan_id: 'p1', planned_date: '2026-12-09', kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' }],
+      runs: [{ id: 'run-novo', user_id: 'user-1', date: '2026-12-09', distance_km: 8, duration_seconds: 2700 }],
+    }));
+    try {
+      renderCalendario();
+      fireEvent.click(screen.getByTestId('calendar-day-2026-12-08'));
+      expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('GinásioNo plano, feito');
+      // Hoje, com a corrida no store: o item do plano não fica por cima a dizer «No plano».
+      fireEvent.click(screen.getByTestId('calendar-day-2026-12-09'));
+      expect(screen.queryByTestId('calendar-plan-item')).toBeNull();
+      // O que aí vem continua marcado no mês, e a legenda está lá desde o início.
+      expect(screen.getByTestId('calendar-day-2026-12-11').getAttribute('aria-label')).toMatch(/no plano: corrida/);
+      expect(screen.getByTestId('calendar-legend')).toBeInTheDocument();
+      expect(screen.getByTestId('calendar-day-2026-12-07').querySelector('.is-hollow')).toBeNull();
+    } finally {
+      useAppStore.setState({ failedSlices: {} });
+    }
+  });
+
   // 9.ª crítica, P2: um dia futuro com treino dizia «Sem registos neste dia».
   it('um dia que ainda vem mostra o treino do plano, sem «Registar»', () => {
     renderCalendario();

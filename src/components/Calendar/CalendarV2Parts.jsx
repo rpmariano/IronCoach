@@ -32,7 +32,7 @@ const NOME = { corrida: 'corrida', ginasio: 'ginásio', prova: 'prova' };
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus, allRuns = null, allGym = null, planByDay = null, canceladas = [], onToday = null,
+  filter, onChooseType, onChooseRaceStatus, allRuns = null, allGym = null, planByDay = null, canceladas = [], onToday = null, treinosIncertos = false,
 }) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
@@ -71,8 +71,10 @@ export function CalendarMonthV2({
           // tinha marca, porque o openPlanItems só conta treinos).
           const faltam = !estadoPlano ? [] : estadoPlano.kind === 'prova' && (estadoPlano.state === 'porRegistar' || estadoPlano.state === 'planeado') ? ['prova']
             : [...new Set(openPlanItems(dayStr, { items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }).map((i) => i.kind))];
-          const porRegistar = dayStr < todayStr ? faltam.filter(passa) : [];
-          const noPlano = dayStr >= todayStr ? faltam.filter(passa) : [];
+          /* Com os treinos por ler, falhados ou presos (revisão de aa1aa603), hoje e os dias passados ficam sem as marcas do
+             que falta; o que aí vem continua no plano. */
+          const porRegistar = dayStr < todayStr && !treinosIncertos ? faltam.filter(passa) : [];
+          const noPlano = (treinosIncertos ? dayStr > todayStr : dayStr >= todayStr) ? faltam.filter(passa) : [];
           const marks = [
             // O que aí vem no plano: o ponto cheio, sem visto (o feito) nem anel (o que falta).
             ...noPlano.map((k) => ({ key: k, planned: true, color: TYPE_COLOR[k] })),

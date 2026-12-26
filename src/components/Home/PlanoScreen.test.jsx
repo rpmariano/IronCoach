@@ -131,6 +131,18 @@ describe('PlanoScreen', () => {
   });
 
   // Revisão de c4295d30: com os itens nunca lidos, os dias vazios não são «Por planear» (nem «Sem treino»).
+  /* Revisão de aa1aa603: presos sem falhar (dataPending desligado e nada carregado), o sliceKnown dava os treinos como
+     conhecidos e voltava a contar «0/3» e a pôr «Registar». E o que se sabe feito continua «Feito». */
+  it('treinos presos: sem contagens nem «Registar», e o item concluído continua «Feito»', () => {
+    setup({ dataPending: false, loadedSlices: {}, failedSlices: {}, readSlices: {} });
+    expect(screen.queryByTestId('plano-sessoes')).toBeNull();
+    expect(screen.queryByTestId('plano-km')).toBeNull();
+    abrirSemanaDe(today);
+    expect(screen.queryByTestId(`plano-registar-${hoje.id}`)).toBeNull();
+    abrirSemanaDe(outroDia);
+    expect(screen.getByTestId(`plano-dia-${outroDia}`)).toHaveTextContent('Feito');
+  });
+
   it('itens nunca lidos: sem «Por planear» nem «Sem treino»; o contrário, lidos, «Por planear»', () => {
     const amanha = addDaysISO(today, 1);
     const curto = { id: 'p1', status: 'aceite', race_id: 'r1', period_start: today, period_end: addDaysISO(today, 2) };

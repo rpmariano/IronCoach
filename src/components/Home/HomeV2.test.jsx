@@ -488,6 +488,24 @@ describe('Início — a carregar', () => {
         expect(screen.queryByTestId('home-v2-day-state')).toBeNull();
         expect(screen.queryByTestId('home-v2-day-register')).toBeNull();
       });
+      /* Revisão de aa1aa603: não saber só vale para a ausência. A corrida acabada de gravar com os treinos falhados
+         mostrava só «Corrida · 8 km», e o item já concluído também: a pessoa julgava que não gravou. */
+      it('treinos falhados: a corrida de hoje no store e o item de ontem concluído dizem «Feito»', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({
+          coachPlans: PLANO_ONTEM.coachPlans,
+          coachPlanItems: [{ ...PLANO_ONTEM.coachPlanItems[0], status: 'concluido' },
+            { id: 'h1', plan_id: 'p1', planned_date: QUARTA, kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' }],
+          runs: [{ id: 'r-hoje', user_id: 'user-1', date: QUARTA, distance_km: 8, duration_seconds: 2700 }],
+          dataPending: false, loadedSlices: TODAS, failedSlices: { training: true },
+        });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        expect(screen.getByTestId('home-v2-today-state')).toHaveTextContent('Feito');
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Feito');
+        expect(screen.queryByTestId('home-v2-day-register')).toBeNull();
+      });
       it('o contrário: com os treinos lidos, ontem diz «Por registar» e oferece «Registar»', async () => {
         act(() => setDesignV2(true));
         useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: TODAS, failedSlices: {} });
