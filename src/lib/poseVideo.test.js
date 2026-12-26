@@ -6,7 +6,7 @@ import { video as movimento } from '../utils/technique/testkit';
 const motor = vi.hoisted(() => ({ criar: null }));
 vi.mock('@mediapipe/tasks-vision', () => ({ PoseLandmarker: { createFromOptions: (...a) => motor.criar(...a) } }));
 
-import { grabVideoFrames, measurePoseVideo } from './poseVideo';
+import { codeFailure, grabVideoFrames, measurePoseVideo } from './poseVideo';
 import { evaluateTechnique } from './techniqueVideo';
 
 const ficheiro = new Blob(['x'], { type: 'video/quicktime' });
@@ -331,6 +331,15 @@ describe('measurePoseVideo: o que falha num telemóvel', () => {
     rede.mockResolvedValue({ ok: false, status: 404 });
     await expect(measurePoseVideo(ficheiro)).rejects.toMatchObject({ code: 'motor' });
     tudoLiberto();
+  });
+
+  it.each([
+    ['Failed to fetch dynamically imported module: https://x/assets/vision_bundle.js', 'rede'],
+    ['error loading dynamically imported module: https://x/assets/vision_bundle.js', 'rede'],
+    ['Importing a module script failed.', 'rede'],
+    ["Cannot read properties of undefined (reading 'a')", 'motor'],
+  ])('o código do motor: «%s» é «%s»', (message, code) => {
+    expect(codeFailure(new TypeError(message))).toMatchObject({ code });
   });
 });
 
