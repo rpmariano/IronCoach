@@ -420,6 +420,19 @@ describe('Perfil — a carregar', () => {
     semCamposDoPerfil();
   });
 
+  // Revisão de 77a398b4: sem o perfil, guardar criava um perfil só com os campos mexidos.
+  it('com alterações e o perfil perdido entretanto, «Guardar alterações» não grava', async () => {
+    ligarV2();
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Outro nome' } });
+    act(() => useAppStore.setState({ profile: null, failedSlices: { profile: true } }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(mocks.updates).toHaveLength(0);
+    expect(useAppStore.getState().profile).toBeNull();
+    useAppStore.setState({ failedSlices: {} });
+  });
+
   it('o contrário: com o perfil lido, os campos e sem «A carregar…»', () => {
     ligarV2();
     useAppStore.setState({ dataPending: true, loadedSlices: { profile: true } });

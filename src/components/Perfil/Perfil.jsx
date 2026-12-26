@@ -486,6 +486,9 @@ export default function Perfil() {
 
   const handleSave = async () => {
     if (isSaving || savingRef.current) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
+    /* Sem o perfil lido não se guarda (revisão de 77a398b4): o update ia com o id por definir e, sem erro, o
+       setProfile criava um perfil só com os campos mexidos, que passava por lido e mostrava o resto vazio. */
+    if (!perfilLido) return false;
     if (!isDirty && !placePending) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
     if (!isDirty) return true;
