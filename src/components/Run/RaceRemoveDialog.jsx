@@ -47,6 +47,14 @@ async function restoreRaceResult({ prova, runs, userId, deleteRuns, feito }) {
   const back = { status: prova.status ?? 'concluida', coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null };
   const runAntes = (r) => ({ race_id: r.race_id ?? null, details: r.details ?? null });
   const ids = runs.map((r) => r.id);
+  /* Antes de gravar a prova (revisão de af5f4e2f, 5): registada de novo com outra corrida, a prova ficava concluída com
+     o balanço antigo e a corrida de outra. */
+  const porLigar = runs.filter((r) => !feito.runs.has(r.id));
+  if (porLigar.length && !demo && porLigar.some((r) => r.race_id === prova.id)) {
+    const outras = await gravar(supabase.from('runs').select('id').eq('race_id', prova.id).eq('user_id', userId));
+    if (outras.error) return 'falhou';
+    if ((outras.data || []).some((r) => !ids.includes(r.id))) return 'mudou';
+  }
   if (!feito.prova) {
     let gravada = back;
     if (!demo) {
@@ -62,22 +70,18 @@ async function restoreRaceResult({ prova, runs, userId, deleteRuns, feito }) {
       }
     }
     feito.prova = true;
+    // Outra conta entretanto: o ecrã já não é desta (revisão de af5f4e2f, 6).
+    if (contaAtual() !== userId) return 'mudou';
     const st = useAppStore.getState();
     st.setRaceEvents((st.raceEvents || []).map((e) => (e.id === prova.id ? { ...e, ...gravada } : e)));
   }
-  const porLigar = runs.filter((r) => !feito.runs.has(r.id));
-  if (porLigar.length && !demo && porLigar.some((r) => r.race_id === prova.id)) {
-    const outras = await gravar(supabase.from('runs').select('id').eq('race_id', prova.id).eq('user_id', userId));
-    if (outras.error) return 'falhou';
-    if ((outras.data || []).some((r) => !ids.includes(r.id))) return 'mudou';
-  }
   for (const r of porLigar) {
-    const antes = runAntes(r);
+    let antes = runAntes(r);
     if (!demo) {
       const { data, error } = await gravar(supabase.from('runs').update(antes).eq('id', r.id).eq('user_id', userId).is('race_id', null).select('id'));
       if (error) return 'falhou';
       if (!(data || []).length) {
-        const lida = await gravar(supabase.from('runs').select('id, race_id').eq('id', r.id).eq('user_id', userId).maybeSingle());
+        const lida = await gravar(supabase.from('runs').select('id, race_id, details').eq('id', r.id).eq('user_id', userId).maybeSingle());
         if (lida.error) return 'falhou';
         if (!lida.data && deleteRuns) {
           // Já eliminada no servidor: volta a ser criada, como estava.
@@ -85,10 +89,11 @@ async function restoreRaceResult({ prova, runs, userId, deleteRuns, feito }) {
           if (e2) return 'falhou';
         } else if (!lida.data || (lida.data.race_id ?? null) !== antes.race_id) {
           return 'mudou';
-        }
+        } else antes = { race_id: lida.data.race_id ?? null, details: lida.data.details ?? null }; // o que lá está (ligada noutro telemóvel)
       }
     }
     feito.runs.add(r.id);
+    if (contaAtual() !== userId) return 'mudou';
     const now = useAppStore.getState();
     const existe = (now.runs || []).some((x) => x.id === r.id);
     now.setRuns(existe ? (now.runs || []).map((x) => (x.id === r.id ? { ...x, ...antes } : x)) : [...(now.runs || []), { ...r }]);
@@ -170,6 +175,9 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
         if (r === 'ok') { showToast('Anulado.'); return; }
         if (r === 'mudou') { if (TEXTO_MUDOU) showToast(TEXTO_MUDOU); return; }
         // Fica até repor (revisão de ffd7d1f0): saía com o tempo, e o tempo oficial, a posição e o dorsal perdiam-se.
+        /* Nunca por cima de um registo aberto (revisão de af5f4e2f): a corrida grava-se antes de a análise acabar e o
+           store só muda no fim; tocar-lhe nesse intervalo gravava o antigo por cima. */
+        if (useAppStore.getState().openCreationMode) return;
         const fechar = showToast('Não consegui guardar. Tenta de novo.', { type: 'error', sticky: true, action: { label: 'Tentar de novo', onClick: anular } });
         /* Sai com qualquer gravação na prova ou numa corrida dela, com outra conta e sem sessão, pelo acontecimento e
            não por comparar com o de antes (revisão de 896a747d). O balanço que chega não é uma gravação da pessoa. */
@@ -180,13 +188,14 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
           const p = antesS;
           antesS = s;
           if ((s.session?.user?.id || s.profile?.id || null) !== userId) { largarAviso(); return; }
+          if (s.openCreationMode) { largarAviso(); return; }
           const eAgora = (s.raceEvents || []).find((x) => x.id === race.id);
           const eAntes = (p.raceEvents || []).find((x) => x.id === race.id);
           if (eAgora !== eAntes && mudouLinha(semBalanco(eAgora), semBalanco(eAntes))) { largarAviso(); return; }
           if (s.runs !== p.runs) {
             const antesPorId = new Map(daProva(p).map((x) => [x.id, x]));
             const agora = daProva(s);
-            if (agora.length !== antesPorId.size || agora.some((x) => antesPorId.get(x.id) !== x)) largarAviso();
+            if (agora.length !== antesPorId.size || agora.some((x) => mudouLinha(antesPorId.get(x.id), x))) largarAviso();
           }
         });
         aviso = { fechar, desligar };
