@@ -142,6 +142,32 @@ describe('não se avalia', () => {
     expect(analyzeTechnique(v).reason).toBe('corpo');
   });
 
+  /* Revisão de d4cc7a2e: a câmara a mexer só na primeira repetição encurta a série, e na que sobra as articulações
+     necessárias também têm de se ver. Saíam pontos por ver sem nome. */
+  it('sem a primeira repetição, o que sobra quase não se vê: diz que é o corpo, e nunca um ponto sem nome', () => {
+    const NEEDS = { 'curl-biceps': [13, 14, 15, 16], agachamento: [25, 26], 'peso-morto-romeno': [25, 26], 'press-ombros': [13, 14, 15, 16] };
+    const motivos = [];
+    for (const id of Object.keys(NEEDS)) {
+      for (const pan of [0.2, 0.3, 0.45]) {
+        for (const edge of [2, 3, 4]) {
+          for (const duty of [3, 4]) {
+            const v = video(id, { reps: 4 });
+            const end = v.frames.at(-1).t;
+            const frames = v.frames.map((f, i) => {
+              const k = f.t < edge ? (edge - f.t) / edge : 0;
+              const tapado = f.t > edge && f.t < end - 1.5 && i % 10 < duty;
+              return { ...f, points: f.points.map((p, j) => ({ ...p, x: p.x + pan * k, visibility: tapado && NEEDS[id].includes(j) ? 0 : p.visibility })) };
+            });
+            const r = analyzeTechnique({ ...v, frames });
+            if (r.ok) r.points.forEach((p) => expect(p.title, `${id} ${p.id}`).toBeTruthy());
+            else motivos.push(r.reason);
+          }
+        }
+      }
+    }
+    expect(motivos).toContain('corpo');
+  });
+
   it('ninguém na imagem, ou nenhuma imagem', () => {
     const v = video('curl-biceps');
     expect(analyzeTechnique({ ...v, frames: v.frames.map((f) => ({ ...f, points: null })) }).reason).toBe('corpo');

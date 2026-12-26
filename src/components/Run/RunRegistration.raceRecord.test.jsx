@@ -405,6 +405,15 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     expect(mocks.ops.slice(n).some((o) => o.table === 'race_events' && o.kind === 'update')).toBe(false);
     expect(mocks.db.race_events['race-1'].status).toBe('agendada');
   });
+  it('a prova repõe-se e a corrida foi entretanto para outra prova: não diz que não repôs', async () => {
+    const anular = await eliminar();
+    mocks.db.runs['run-1'].race_id = 'race-9';
+    fireEvent.click(anular);
+    await waitFor(() => expect(mocks.db.race_events['race-1'].status).toBe('concluida'));
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(mocks.db.runs['run-1'].race_id).toBe('race-9');
+    expect(screen.queryByText(/Anulado\.|Não repus o antigo/)).toBeNull();
+  });
   it('outra conta enquanto a prova se repõe: o ecrã não recebe nada desta', async () => {
     const anular = await eliminar();
     mocks.aoReporProva = () => useAppStore.setState({ session: { user: { id: 'user-2' } }, profile: { id: 'user-2' }, raceEvents: [], runs: [] });

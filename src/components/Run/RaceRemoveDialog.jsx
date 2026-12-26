@@ -169,7 +169,8 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
         }
         if (contaAtual() !== userId) return;
         if (r === 'ok') { showToast('Anulado.'); return; }
-        if (r === 'mudou') { showToast('O resultado mudou entretanto. Não repus o antigo.', 'info'); return; }
+        // Com a prova ou uma corrida já repostas, «não repus» era mentira: não se diz nada (revisão de d4cc7a2e).
+        if (r === 'mudou') { if (!feito.prova && !feito.runs.size) showToast('O resultado mudou entretanto. Não repus o antigo.', 'info'); return; }
         // Fica até repor (revisão de ffd7d1f0): saía com o tempo, e o tempo oficial, a posição e o dorsal perdiam-se.
         /* Nunca por cima de um registo de corrida aberto; o hub da prova também põe openCreationMode, com 'race' (revisões
            de af5f4e2f e 0c147335): a corrida grava-se antes de a análise acabar e o

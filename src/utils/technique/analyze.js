@@ -166,7 +166,8 @@ export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
   const during = (list, set = turns) => (reps >= REPS.min ? list.slice(set[0].i, set[set.length - 1].i + 1) : list);
 
   if (torso / Math.min(width, height) < FRAMING.minTorso) return refuse('longe');
-  if (1 - share(during(mine), (p) => sees(p, exercise.needs)) > SEEN.maxUnseen) return refuse('corpo');
+  const unseen = () => 1 - share(during(mine), (p) => sees(p, exercise.needs)) > SEEN.maxUnseen;
+  if (unseen()) return refuse('corpo');
   const moved = (list) => cameraMoved(both.map(list), exercise.kind, torso);
   if (reps < REPS.min) {
     // As pontas do vídeo são de quem anda até ao sítio: olha-se só para o meio.
@@ -176,6 +177,7 @@ export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
     const inner = turns.slice(1, -1).map((t, k, all) => ({ ...t, edge: k === 0 || k === all.length - 1 }));
     if (inner.length < 3 || moved((list) => during(list, inner))) return refuse('camara');
     turns = inner;
+    if (unseen()) return refuse('corpo'); // o que sobra também tem de se ver
   }
   const moves = movements(turns, exercise.downTo);
   /* De que lado se filma: pela distância entre os ombros; sem o de lá à vista, entre as ancas. Sem nenhum dos pares, não
