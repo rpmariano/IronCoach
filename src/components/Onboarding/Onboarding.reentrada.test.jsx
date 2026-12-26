@@ -172,6 +172,17 @@ describe('reentrada: o fecho conta só as memórias novas', () => {
     irPara('prova'); clicar('Ainda não tenho prova marcada');
     expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
   });
+
+  // A nova igual a uma já guardada (outras maiúsculas) não se envia: também não se conta.
+  it('uma nova igual a uma guardada, e outra nova: «1 memória para guardar», e só essa vai', async () => {
+    rascunho({ coach_notes_list: [c1, c2, { category: 'contexto_vida', note: ' tem dois filhos PEQUENOS ' }, { category: 'saude', note: 'Asma ligeira' }], notes_shown_ids: ['c1', 'c2'] });
+    abre([c1, c2]);
+    irPara('prova'); clicar('Ainda não tenho prova marcada');
+    expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(fim).toHaveBeenCalled());
+    expect(extras().map((n) => n.note)).toEqual(['Asma ligeira']);
+  });
 });
 
 /* Revisão de 66242a85: na reentrada sem nada mudado, «O que vou guardar» listava dados que não se enviam. */
