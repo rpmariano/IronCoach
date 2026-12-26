@@ -68,7 +68,9 @@ export function exerciseSummary(ex) {
     return min === max ? fmtNum(min) : `${fmtNum(min)}–${fmtNum(max)}`;
   };
   const reps = range(ex.sets.map((s) => numOr(s.reps) ?? numOr(s.plan?.reps)));
-  const kg = range(ex.sets.map((s) => numOr(s.weight) ?? numOr(s.plan?.weight)));
+  /* O kg do plano só numa série por mexer (21.ª crítica, n.º 11): com as repetições escritas e o peso apagado de
+     propósito, o resumo dizia um peso que não está nos campos. */
+  const kg = range(ex.sets.map((s) => numOr(s.weight) ?? (numOr(s.reps) == null ? numOr(s.plan?.weight) : null)));
   const n = ex.sets.length;
   const unit = repUnitOf(ex) === 's' ? 's' : 'reps';
   return [n ? `${n} ${n === 1 ? 'série' : 'séries'}` : null, reps ? `${reps} ${unit}` : null, kg ? `${kg} kg` : null].filter(Boolean).join(' × ');
@@ -125,6 +127,20 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
 
 function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null }) {
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
+  /* Série sem peso que parecia ter peso (21.ª crítica, n.º 11, decisão do Rui): o peso sugerido era só o texto de
+     exemplo, e a série gravava-se sem ele. Ao escrever as repetições, o peso sugerido entra no campo, à vista e
+     corrigível. Um peso apagado de propósito fica vazio (weightCleared). */
+  const weightCleared = useRef(new Set());
+  const typeReps = (s, sug, v) => {
+    const blankW = s.weight === '' || s.weight == null;
+    const sugW = sug?.weight;
+    const assume = String(v ?? '').trim() !== '' && blankW && !weightCleared.current.has(s.key) && sugW !== '' && sugW != null;
+    patchSet(s.key, assume ? { reps: v, weight: sugW } : { reps: v });
+  };
+  const typeWeight = (s, v) => {
+    if (String(v ?? '').trim() === '') weightCleared.current.add(s.key); else weightCleared.current.delete(s.key);
+    patchSet(s.key, { weight: v });
+  };
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
   /* Ao marcar ou desmarcar o ✓ a série troca de forma (linha verde ↔ campos) e o botão onde
@@ -207,7 +223,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                   placeholder={ph(sug?.reps, 's')}
                   step={SECONDS_STEP}
                   inputMode="numeric"
-                  onType={(v) => patchSet(s.key, { reps: v })}
+                  onType={(v) => typeReps(s, sug, v)}
                   onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
                   minusLabel={`Menos ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
                   plusLabel={`Mais ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
@@ -222,7 +238,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                   placeholder={ph(sug?.reps, 'Reps')}
                   step={REPS_STEP}
                   inputMode="numeric"
-                  onType={(v) => patchSet(s.key, { reps: v })}
+                  onType={(v) => typeReps(s, sug, v)}
                   onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
                   minusLabel={`Menos 1 repetição da série ${idx + 1}, ${name}`}
                   plusLabel={`Mais 1 repetição da série ${idx + 1}, ${name}`}
@@ -237,7 +253,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                 placeholder={ph(sug?.weight, 'kg')}
                 step={WEIGHT_STEP}
                 inputMode="decimal"
-                onType={(v) => patchSet(s.key, { weight: v })}
+                onType={(v) => typeWeight(s, v)}
                 onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'weight', d, last))}
                 minusLabel={`Menos 2,5 kg da série ${idx + 1}, ${name}`}
                 plusLabel={`Mais 2,5 kg da série ${idx + 1}, ${name}`}

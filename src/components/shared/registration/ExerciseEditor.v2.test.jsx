@@ -150,3 +150,29 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(b).toHaveClass('v2-exed-ex');
   });
 });
+
+/* 21.ª crítica, n.º 11 (decisão do Rui): o peso sugerido era só o texto de exemplo, e a série gravava-se sem ele, com o
+   resumo a dizer «120 kg». Agora, ao escrever as repetições, o peso sugerido entra no campo; apagado de propósito, fica. */
+describe('Ginásio v2 — o peso sugerido ao escrever as repetições (21.ª crítica, n.º 11)', () => {
+  const reps = () => screen.getByLabelText('Repetições da série 1, Leg press');
+  const kg = () => screen.getByLabelText('Peso da série 1 (kg), Leg press');
+  it('escritas as repetições, o peso sugerido entra no campo, à vista e corrigível', () => {
+    render(<Harness />);
+    open('Leg press');
+    expect(kg()).toHaveValue('');
+    fireEvent.change(reps(), { target: { value: '10' } });
+    expect(kg()).toHaveValue('120');
+    fireEvent.change(kg(), { target: { value: '110' } });
+    fireEvent.change(reps(), { target: { value: '9' } });
+    expect(kg()).toHaveValue('110');
+  });
+  it('o contrário: o peso apagado de propósito fica vazio, e o resumo não diz um peso', () => {
+    render(<Harness />);
+    open('Leg press');
+    fireEvent.change(reps(), { target: { value: '10' } });
+    fireEvent.change(kg(), { target: { value: '' } });
+    fireEvent.change(reps(), { target: { value: '8' } });
+    expect(kg()).toHaveValue('');
+    expect(within(block('Leg press')).getByTestId('exercicio-resumo')).not.toHaveTextContent('kg');
+  });
+});
