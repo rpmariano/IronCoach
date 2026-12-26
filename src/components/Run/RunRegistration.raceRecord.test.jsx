@@ -481,8 +481,14 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
 
   it('eliminar só o resultado e «Registar» na prova: abre a mesma corrida, e no fim há uma corrida e uma prova concluída', async () => {
     await eliminarSoResultado();
-    useAppStore.setState({ dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {}, navGuard: null, setActiveTab: () => true });
-    useAppStore.getState().openRaceRun('race-1');
+    // O item de prova do plano desse dia conclui-se com o registo da prova (completeRacePlanItem).
+    const completePlanItem = vi.fn(() => Promise.resolve(true));
+    useAppStore.setState({
+      dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {}, navGuard: null, setActiveTab: () => true,
+      coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [{ id: 'i1', plan_id: 'p1', planned_date: DATA, kind: 'corrida', training_type: 'prova', status: 'pendente' }],
+      completePlanItem,
+    });
+    useAppStore.getState().registerPlanItem(useAppStore.getState().coachPlanItems[0]);
     expect(useAppStore.getState().editingRunId).toBe('run-1');
     mocks.ops.length = 0;
     mocks.invoke.mockReset();
@@ -493,6 +499,7 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     expect(Object.keys(mocks.db.runs)).toEqual(['run-1']);
     expect(mocks.ops.some((o) => o.table === 'runs' && o.kind === 'insert')).toBe(false);
     expect(useAppStore.getState().runs.filter((r) => r.date === DATA)).toHaveLength(1);
+    expect(completePlanItem).toHaveBeenCalledWith('i1', expect.objectContaining({ runId: 'run-1' }));
   });
 
   it('a registar uma prova nova não há «Eliminar registo»', () => {

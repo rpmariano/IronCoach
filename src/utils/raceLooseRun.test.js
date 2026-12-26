@@ -51,3 +51,20 @@ describe('openRaceRun com a corrida solta', () => {
     expect(useAppStore.getState().editingRunId).toBeNull();
   });
 });
+
+describe('registerPlanItem num item de prova do plano', () => {
+  beforeEach(() => {
+    hiddenRecords.clear();
+    useAppStore.setState({ raceEvents: [PROVA], runs: [solta()], navGuard: null, setActiveTab: () => true, editingRunId: null, runRacePrefill: null, planItemPrefill: null, dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {} });
+  });
+  const ITEM = { id: 'i1', plan_id: 'p1', planned_date: '2026-12-20', kind: 'corrida', training_type: 'prova', status: 'pendente' };
+  it('com a prova na agenda: vai pelo registo da prova (a corrida solta abre em edição), sem prefill do plano', () => {
+    useAppStore.getState().registerPlanItem(ITEM);
+    expect(useAppStore.getState()).toMatchObject({ editingRunId: 'run-1', runRacePrefill: { raceId: 'race-1' }, planItemPrefill: null });
+  });
+  it('sem prova na agenda nesse dia: o registo do plano, como antes', () => {
+    useAppStore.setState({ raceEvents: [] });
+    useAppStore.getState().registerPlanItem(ITEM);
+    expect(useAppStore.getState()).toMatchObject({ planItemPrefill: { id: 'i1' }, runRacePrefill: null });
+  });
+});
