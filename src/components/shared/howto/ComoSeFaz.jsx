@@ -4,6 +4,12 @@ import { Sheet } from '../Sheet';
 import { FieldTextarea } from '../registration/Field';
 import { isMeasurableGoal } from '@formulas/goalCheck.ts';
 import { findExerciseGuide as findDefault } from '../../../data/exerciseGuide';
+import { useAppStore } from '../../../store';
+import { useDraftUserId } from '../../../utils/useDraftUserId';
+import { isTester } from '../../../utils/isTester';
+import { hasTechnique } from '../../../utils/technique/ids';
+import { readTechniqueAdvice } from '../../../utils/techniqueAdvice';
+import { LastAdvice, TechniqueButton } from './TechniqueEntry';
 import '../../../styles/v2-como-se-faz.css';
 
 /* «Como se faz» (pedido do Rui, 2026-12-23; specs/como-se-faz-exercicio.md, «Decisão do Rui»): um botão
@@ -69,6 +75,10 @@ function Anatomia({ guide }) {
 export function HowToSheet({ name, target = '', goal = '', goalMet = null, editable = false, onGoal, onGoalMet, onClose, findGuide = findDefault }) {
   const guide = findGuide(name);
   const [editing, setEditing] = useState(false);
+  // Avaliar a técnica por vídeo: só para testers, e só nos exercícios que se medem (specs/avaliar-tecnica.md).
+  const canAssess = useAppStore(isTester) && hasTechnique(guide?.id);
+  const userId = useDraftUserId();
+  const [advice, setAdvice] = useState(() => (canAssess ? readTechniqueAdvice(userId, guide.id) : null));
   const temObjetivo = !!String(goal || '').trim();
   const mostraObjetivo = temObjetivo || editable;
   const pedeCumpriste = editable && temObjetivo && !isMeasurableGoal(goal);
@@ -113,9 +123,12 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
       maxHeight="92dvh"
       title={<span className="v2-howto-title">{name}{target ? <small className="v2-num">{target}</small> : null}</span>}
       footer={(
+        <>
+        {canAssess && <TechniqueButton name={name} exerciseId={guide.id} userId={userId} onClosed={() => setAdvice(readTechniqueAdvice(userId, guide.id))} />}
         <a className="v2-howto-vid" href={videosUrl(name)} target="_blank" rel="noopener noreferrer" data-testid="howto-videos">
           <Video size={18} aria-hidden="true" /> Ver vídeos no YouTube
         </a>
+        </>
       )}
     >
       <div className="v2-howto">
@@ -130,6 +143,7 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
             </div>
             {/* A pergunta logo a seguir ao objetivo, antes dos passos (revisão da persiana): no fim ficava longe dele. */}
             {cumpriste}
+            {canAssess && <LastAdvice advice={advice} />}
             <div className="v2-howto-blk">
               {/* Um nome que serve a mais de uma versão diz qual é a explicada (`versao`). */}
               <h3>{guide.versao ? `Como se faz: ${guide.versao}` : 'Como se faz'}</h3>

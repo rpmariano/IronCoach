@@ -194,10 +194,13 @@ function useLayerAbove() {
   return layer ? { scrim: { zIndex: layer + 1 }, panel: { zIndex: layer + 2 }, attr: layer + 2 } : { scrim: null, panel: null, attr: undefined };
 }
 
-/* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»). */
-export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null, keepScrollOnBack = false }) {
+/* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»).
+   `fullHeight`: ocupa sempre a altura toda (uma folha aberta por cima de outra não a deixa espreitar, e não salta quando
+   o conteúdo muda). `closeRef`: recebe a função que a fecha com a animação, para quem fecha por um botão do corpo. */
+export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null, keepScrollOnBack = false, fullHeight = false, closeRef = null }) {
   const layer = useLayerAbove();
   const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS, keepScrollOnBack);
+  if (closeRef) closeRef.current = requestClose;
   const panelRef = useRef(null);
   useDialogFocus(panelRef, requestClose);
   const bodyRef = useRef(null);
@@ -283,6 +286,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         style={{
           ...layer.panel,
           maxHeight,
+          height: fullHeight ? maxHeight : undefined,
           transform: `translate(-50%, ${visible ? dragY : '100%'}${visible ? 'px' : ''})`,
           transition: dragging ? 'none' : `transform ${visible ? 'var(--dur-sheet-open)' : 'var(--dur-sheet-close)'} var(--ease-out)`,
         }}
@@ -297,7 +301,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
             <X size={16} />
           </button>
         </div>
-        <div ref={bodyRef} className="v2-sh-body data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
+        <div ref={bodyRef} className={`v2-sh-body data-form overflow-y-auto no-scrollbar mt-1 min-h-0${fullHeight ? ' flex-1' : ''}`}><OwnForm>{children}</OwnForm></div>
         {footer && <div className="v2-sh-foot shrink-0">{footer}</div>}
       </div>
     </>

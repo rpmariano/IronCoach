@@ -44,6 +44,13 @@ html.design-v2[data-ui-theme="claro"] { --howto-ink: #ffffff; }
 .v2-howto-met span { flex: 1; min-width: 0; font-size: 14px; color: var(--v2-ink2); }
 .v2-howto-met button { min-width: 56px; min-height: 44px; border-radius: 12px; border: 1px solid var(--text-4); background: none; color: var(--v2-ink); font-size: 14px; font-weight: 700; cursor: pointer; }
 .v2-howto-met button[aria-pressed="true"] { background: color-mix(in srgb, var(--gym) 18%, transparent); border-color: var(--gym); }
+/* Avaliar a técnica (TechniqueEntry.jsx): o botão por cima dos vídeos, e o que ficou da última vez. */
+.v2-howto-tec { display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: 8px; }
+.v2-howto-tec-fail { margin: 0 0 10px; font-size: 14.5px; line-height: 1.4; }
+.v2-howto-last { margin-top: 14px; padding: 12px 14px; border-radius: var(--v2-radius); background: var(--v2-raise); }
+.v2-howto-last p { margin: 0; font-size: 15.5px; line-height: 1.4; font-weight: 600; }
+.v2-howto-last p.is-detail { font-weight: 400; }
+.v2-howto-last small { display: block; margin-top: 2px; font-size: 14px; color: var(--v2-ink2); }
 .v2-howto-vid { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: var(--v2-radius); border: 1px solid var(--text-4); color: var(--v2-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
 .v2-howto-vid:hover { background: var(--v2-raise); }
 .v2-howto-vid:focus-visible, .v2-howto-edit:focus-visible, .v2-howto-met button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }

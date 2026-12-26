@@ -1,0 +1,61 @@
+/* Avaliar a técnica (shared/howto/TechniqueSheet.jsx), o resultado A do protótipo. Só tokens, menos as linhas sobre a
+   imagem do vídeo: essa é escura ou clara conforme o sítio, e não conforme o tema, por isso têm cor e contorno fixos. */
+.v2-tec { color: var(--v2-ink); padding: 14px 0 4px; }
+/* O foco vai para o título para se ouvir o passo novo; não é um sítio onde se toque. */
+html.design-v2 .v2-tec-title:focus-visible { outline: none !important; }
+.v2-tec-actions { display: grid; gap: 8px; }
+.v2-tec-actions .v2-btn { margin: 0; display: flex; align-items: center; justify-content: center; gap: 9px; }
+
+/* As regras: a primeira manda */
+.v2-tec-fig { display: block; width: 100%; height: auto; max-height: 34dvh; border-radius: var(--v2-radius); background: var(--v2-raise); }
+.v2-tec-fig .is-view { fill: var(--coach); opacity: .16; }
+.v2-tec-fig .is-floor { stroke: var(--text-4); stroke-width: 2; }
+.v2-tec-fig .is-stand { fill: none; stroke: var(--text-4); stroke-width: 3; stroke-linejoin: round; }
+.v2-tec-fig .is-phone { fill: var(--v2-panel); stroke: var(--v2-ink); stroke-width: 3; }
+.v2-tec-fig .is-body { fill: none; stroke: var(--v2-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.v2-tec-fig .is-body.is-big { stroke-width: 4.5; }
+.v2-tec-first { margin: 14px 0 0; font-size: 21px; line-height: 1.25; font-weight: 700; }
+.v2-tec-rules, .v2-tec-notes { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.v2-tec-rules li, .v2-tec-notes li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15.5px; line-height: 1.4; }
+.v2-tec-rules svg, .v2-tec-notes svg { margin-top: 1px; color: var(--v2-ink2); }
+.v2-tec-notes { padding-top: 14px; border-top: 1px solid var(--v2-rule); gap: 8px; }
+.v2-tec-notes li { font-size: 14px; color: var(--v2-ink2); }
+
+/* A medir */
+.v2-tec-bar { height: 8px; margin-top: 20px; border-radius: 4px; background: var(--v2-raise); overflow: hidden; }
+.v2-tec-bar i { display: block; height: 100%; width: 100%; background: var(--v2-acc); transform: scaleX(0); transform-origin: left; transition: transform .25s linear; }
+.v2-tec-bar.is-waiting i { width: 32%; border-radius: 4px; transform: none; transition: none; animation: v2-tec-wait 1.5s ease-in-out infinite alternate; }
+@keyframes v2-tec-wait { to { transform: translateX(212%); } }
+@media (prefers-reduced-motion: reduce) {
+  .v2-tec-bar i { transition: none; }
+  .v2-tec-bar.is-waiting i { width: 100%; opacity: .45; animation: none; }
+}
+
+/* O resultado: a imagem presa em cima, a lista a passar por baixo */
+.v2-tec[data-step="resultado"] { padding-top: 0; }
+.v2-tec-pin { position: sticky; top: 0; z-index: 1; padding: 12px 0 10px; background: var(--v2-panel); border-bottom: 1px solid var(--v2-rule); }
+.v2-tec-pic { display: block; width: 100%; aspect-ratio: 1.2; max-height: 40dvh; border-radius: var(--v2-radius); background: #0b1016; }
+@media (max-height: 640px) { .v2-tec-pic { max-height: 32dvh; } }
+.v2-tec-pic line { stroke-linecap: round; }
+.v2-tec-pic .is-halo { stroke: rgb(11 16 22 / .8); }
+.v2-tec-pic .is-body, .v2-tec-pic .is-reference { stroke: #fff; }
+.v2-tec-pic circle { fill: #0b1016; stroke: #fff; }
+.v2-tec-pic.is-afinar .is-bend { stroke: #ff9a6b; }
+.v2-tec-pic.is-bem .is-bend { stroke: #4ade80; }
+.v2-tec-group { margin-top: 16px; }
+.v2-tec-group h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14.5px; font-weight: 700; color: var(--v2-ink); }
+.v2-tec-group.is-afinar h3 svg { color: var(--warn); }
+.v2-tec-group.is-bem h3 svg { color: var(--ok); }
+.v2-tec-group.is-nao_vi h3 svg { color: var(--v2-ink2); }
+.v2-tec-pt { display: grid; gap: 2px; width: 100%; min-height: 48px; margin-top: 6px; padding: 11px 12px; align-content: center; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); background: none; color: var(--v2-ink); text-align: left; cursor: pointer; scroll-margin-top: calc(min(40dvh, 300px) + 24px); }
+.v2-tec-pt b { font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.v2-tec-pt span { font-size: 14.5px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-tec-pt:hover { background: var(--v2-raise); }
+.v2-tec-pt[aria-pressed="true"] { border-color: var(--v2-ink); background: var(--v2-raise); }
+.v2-tec-foot { margin: 16px 0 0; font-size: 13.5px; line-height: 1.42; color: var(--v2-ink2); }
+.v2-tec-again { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--v2-ink); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.v2-tec-pt:focus-visible, .v2-tec-again:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* A falha */
+.v2-tec-why + .v2-tec-fig { margin-top: 16px; }
+.v2-tec-why { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
