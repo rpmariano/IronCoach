@@ -19,13 +19,13 @@ vi.mock('../../lib/image', () => ({ compressImage: () => Promise.resolve({ dataU
 
 /* `db`: o servidor, por tabela e id (revisão de 81ee7ce8: o «Anular» lê-o antes de repor). Uma tabela sem linhas
    responde como antes (o id do filtro), para os testes que não precisam dele. */
-const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn(), falhaLigar: false, db: {} }));
+const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn(), falhaLigar: false, falhaProva: null, db: {} }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table) => {
       const op = { table, kind: null, patch: null, filters: {} };
       let sel = false;
-      const linhas = () => Object.values(mocks.db[table] || {}).filter((r) => Object.entries(op.filters).every(([c, v]) => (v && v.in ? v.in.includes(r[c]) : r[c] === v)));
+      const linhas = () => Object.values(mocks.db[table] || {}).filter((r) => Object.entries(op.filters).every(([c, v]) => (v && v.in ? v.in.includes(r[c]) : v && v.is === null ? r[c] == null : r[c] === v)));
       const temTabela = () => !!mocks.db[table];
       const aplicar = () => {
         if (op.kind === 'update' && temTabela()) linhas().forEach((r) => { Object.assign(r, structuredClone(op.patch)); });
@@ -34,10 +34,14 @@ vi.mock('../../lib/supabase', () => ({
       const q = {
         delete: () => { op.kind = 'delete'; return q; },
         update: (patch) => { op.kind = 'update'; op.patch = patch; return q; },
-        insert: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
+        insert: (row) => {
+          const feita = () => { if (temTabela() && row?.id) mocks.db[table][row.id] = structuredClone(row); mocks.ops.push({ table, kind: 'insert', patch: row, filters: {} }); };
+          return { select: () => ({ single: () => Promise.resolve({ data: null, error: null }), then: (res, rej) => { feita(); return Promise.resolve({ data: [{ id: row?.id }], error: null }).then(res, rej); } }) };
+        },
         select: () => { if (!op.kind) op.kind = 'select'; sel = true; return q; },
         eq: (col, val) => { op.filters[col] = val; return q; },
         in: (col, vals) => { op.filters[col] = { in: vals }; return q; },
+        is: (col, val) => { op.filters[col] = { is: val }; return q; },
         single: () => q,
         maybeSingle: () => {
           mocks.ops.push(op);
@@ -48,6 +52,11 @@ vi.mock('../../lib/supabase', () => ({
         then: (res, rej) => {
           mocks.ops.push(op);
           if (mocks.falhaLigar && op.patch?.race_id) return Promise.resolve({ data: null, error: new Error('rede') }).then(res, rej);
+          // A prova: 'antes' falha sem gravar; 'resposta' grava e a resposta perde-se.
+          if (mocks.falhaProva && table === 'race_events' && op.kind === 'update' && op.patch?.status === 'concluida') {
+            if (mocks.falhaProva === 'resposta') aplicar();
+            return Promise.resolve({ data: null, error: new Error('rede') }).then(res, rej);
+          }
           if (op.kind === 'select') return Promise.resolve({ data: temTabela() ? structuredClone(linhas()) : [], error: null }).then(res, rej);
           const alvo = temTabela() ? linhas().map((r) => ({ id: r.id })) : [{ id: op.filters.id }];
           aplicar();
@@ -146,17 +155,18 @@ describe('Registo da prova — a ligação falha depois de gravar à mão', () =
 });
 
 describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
-  afterEach(() => { mocks.db = {}; mocks.falhaLigar = false; });
+  afterEach(() => { mocks.db = {}; mocks.falhaLigar = false; mocks.falhaProva = null; });
   beforeEach(() => {
     mocks.ops.length = 0;
     localStorage.clear();
     mocks.db = {
-      race_events: { 'race-1': structuredClone({ ...PROVA, user_id: 'user-1', status: 'concluida', coach_balance: 'Boa.', coach_balance_at: null, diploma_path: 'u/d.jpg' }) },
+      // O servidor devolve as horas com +00:00; o ecrã tem-nas com Z (revisão de 896a747d, 2).
+      race_events: { 'race-1': structuredClone({ ...PROVA, user_id: 'user-1', status: 'concluida', coach_balance: 'Boa.', coach_balance_at: '2026-12-20T10:00:00.123+00:00', diploma_path: 'u/d.jpg' }) },
       runs: { 'run-1': structuredClone(CORRIDA) },
     };
     useAppStore.setState({
       profile: PROFILE, session: { user: { id: 'user-1' } }, shoes: [], coachPlans: [], coachPlanItems: [],
-      raceEvents: [{ ...PROVA, status: 'concluida', coach_balance: 'Boa.', diploma_path: 'u/d.jpg' }],
+      raceEvents: [{ ...PROVA, status: 'concluida', coach_balance: 'Boa.', coach_balance_at: '2026-12-20T10:00:00.123Z', diploma_path: 'u/d.jpg' }],
       runs: [CORRIDA], runRacePrefill: null,
       setRaceEvents: (events) => useAppStore.setState({ raceEvents: events }),
     });
@@ -227,49 +237,114 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     }
   });
 
-  /* Revisão de 81ee7ce8 (bloqueador): o «Tentar de novo» fixo repunha os valores antigos por cima do que se guardou
-     entretanto, e dizia «Anulado.». Agora lê o servidor e só grava por cima do que o eliminar deixou. */
-  const eliminarSoResultadoEFalharAnular = async () => {
+  /* Revisão de 896a747d (bloqueadores): a reposição é uma gravação condicionada, sem ler antes. A prova só se repõe
+     se ainda estiver «agendada»; cada corrida, se ainda estiver sem prova. */
+  const eliminar = async ({ corrida = false } = {}) => {
     renderReg({ runIdToEdit: 'run-1' });
     fireEvent.click(screen.getByTestId('race-record-remove-button'));
     const popup = await screen.findByTestId('race-remove-record');
+    if (corrida) fireEvent.click(within(popup).getByLabelText(/Eliminar a corrida/));
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
-    const anular = await screen.findByRole('button', { name: 'Anular' });
-    mocks.falhaLigar = true;
-    fireEvent.click(anular);
-    return screen.findByRole('button', { name: 'Tentar de novo' });
+    return screen.findByRole('button', { name: 'Anular' });
   };
+  const ligada = () => mocks.db.runs['run-1'].race_id === 'race-1';
 
-  it('«Tentar de novo» depois de a corrida ser guardada com outros valores: não grava por cima, e o aviso sai', async () => {
-    const tentar = await eliminarSoResultadoEFalharAnular();
-    mocks.falhaLigar = false;
-    // Outro guardar da corrida, no servidor (49:00 e FC 161), sem passar pelo ecrã.
-    Object.assign(mocks.db.runs['run-1'], { details: { race_type: '10k', avg_hr: 161, official_time_seconds: 2940 } });
-    const antes = structuredClone(mocks.db);
-    fireEvent.click(tentar);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
-    await new Promise((r) => { setTimeout(r, 50); });
-    expect(mocks.db).toEqual(antes);
-    expect(screen.queryByText('Anulado.')).toBeNull();
-  });
-
-  it('o contrário: sem nada mudado, «Tentar de novo» repõe a corrida e diz «Anulado.»', async () => {
-    const tentar = await eliminarSoResultadoEFalharAnular();
-    mocks.falhaLigar = false;
-    fireEvent.click(tentar);
+  it('o balanço da Carol chega depois de eliminar: o «Anular» repõe na mesma', async () => {
+    const anular = await eliminar();
+    Object.assign(mocks.db.race_events['race-1'], { coach_balance: 'Outro balanço.', coach_balance_at: '2026-12-21T09:00:00+00:00' });
+    fireEvent.click(anular);
     expect(await screen.findByText('Anulado.')).toBeInTheDocument();
-    expect(mocks.db.runs['run-1']).toMatchObject({ race_id: 'race-1', details: CORRIDA.details });
+    expect(ligada()).toBe(true);
+    expect(mocks.db.runs['run-1'].details).toEqual(CORRIDA.details);
     expect(mocks.db.race_events['race-1']).toMatchObject({ status: 'concluida', coach_balance: 'Boa.' });
   });
 
-  it('um novo guardar da corrida no ecrã tira o «Tentar de novo»', async () => {
-    await eliminarSoResultadoEFalharAnular();
+  it('repõe a prova, a corrida falha; «Tentar de novo» liga só a corrida (a hora com +00:00 não conta como mudança)', async () => {
+    const anular = await eliminar();
+    mocks.falhaLigar = true;
+    fireEvent.click(anular);
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    mocks.falhaLigar = false;
+    const n = mocks.ops.length;
+    fireEvent.click(tentar);
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(ligada()).toBe(true);
+    // A prova, já reposta, não se grava outra vez.
+    expect(mocks.ops.slice(n).some((o) => o.table === 'race_events')).toBe(false);
+  });
+
+  it('prova sem balanço: o «Anular» falha, regista-se 49:00, e o «Tentar de novo» não volta a pôr 52:00 nem liga duas corridas', async () => {
+    mocks.db.race_events['race-1'].coach_balance = null;
+    mocks.db.race_events['race-1'].coach_balance_at = null;
+    useAppStore.setState({ raceEvents: [{ ...PROVA, status: 'concluida', coach_balance: null, coach_balance_at: null }] });
+    const anular = await eliminar();
+    mocks.falhaProva = 'antes';
+    fireEvent.click(anular);
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    mocks.falhaProva = null;
+    // Outro registo, noutro aparelho: a prova concluída com outra corrida de 49:00.
+    mocks.db.race_events['race-1'].status = 'concluida';
+    mocks.db.runs['run-2'] = { id: 'run-2', user_id: 'user-1', race_id: 'race-1', date: DATA, details: { official_time_seconds: 2940 } };
+    fireEvent.click(tentar);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(ligada()).toBe(false);
+    expect(Object.values(mocks.db.runs).filter((r) => r.race_id === 'race-1')).toHaveLength(1);
+    expect(screen.queryByText('Anulado.')).toBeNull();
+  });
+
+  it('a resposta da prova perde-se: o «Tentar de novo» conta-a como reposta e liga a corrida', async () => {
+    const anular = await eliminar();
+    mocks.falhaProva = 'resposta';
+    fireEvent.click(anular);
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    mocks.falhaProva = null;
+    expect(mocks.db.race_events['race-1'].status).toBe('concluida');
+    fireEvent.click(tentar);
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(ligada()).toBe(true);
+  });
+
+  it('rede lenta: grava logo, sem ler antes', async () => {
+    const anular = await eliminar();
+    const n = mocks.ops.length;
+    fireEvent.click(anular);
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    const depois = mocks.ops.slice(n);
+    // A prova grava-se logo; a única leitura é a de outra corrida já ligada, antes de ligar esta.
+    expect(depois[0]).toMatchObject({ table: 'race_events', kind: 'update' });
+    expect(depois.filter((o) => o.kind === 'select')).toEqual([expect.objectContaining({ table: 'runs', filters: { race_id: 'race-1', user_id: 'user-1' } })]);
+  });
+
+  it('dois toques no «Anular»: uma só gravação de cada', async () => {
+    const anular = await eliminar();
+    const n = mocks.ops.length;
+    fireEvent.click(anular);
+    fireEvent.click(anular);
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    await new Promise((r) => { setTimeout(r, 50); });
+    const depois = mocks.ops.slice(n).filter((o) => o.kind === 'update');
+    expect(depois.filter((o) => o.table === 'race_events')).toHaveLength(1);
+    expect(depois.filter((o) => o.table === 'runs')).toHaveLength(1);
+  });
+
+  it('o balanço que chega ao ecrã não tira o «Tentar de novo»; um novo guardar da corrida tira', async () => {
+    const anular = await eliminar();
+    mocks.falhaLigar = true;
+    fireEvent.click(anular);
+    await screen.findByRole('button', { name: 'Tentar de novo' });
+    act(() => { useAppStore.setState({ raceEvents: useAppStore.getState().raceEvents.map((e) => (e.id === 'race-1' ? { ...e, coach_balance: 'Mais um.', coach_balance_at: '2026-12-22T08:00:00Z' } : e)) }); });
+    await new Promise((r) => { setTimeout(r, 30); });
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     act(() => { useAppStore.setState({ runs: useAppStore.getState().runs.map((r) => (r.id === 'run-1' ? { ...r, details: { ...r.details, avg_hr: 161 } } : r)) }); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
   });
 
   it('outra conta (ou terminar sessão): o «Tentar de novo» sai, e nada se grava', async () => {
-    await eliminarSoResultadoEFalharAnular();
+    const anular = await eliminar();
+    mocks.falhaLigar = true;
+    fireEvent.click(anular);
+    await screen.findByRole('button', { name: 'Tentar de novo' });
     mocks.falhaLigar = false;
     const antes = structuredClone(mocks.db);
     act(() => { useAppStore.setState({ session: { user: { id: 'user-2' } }, profile: { id: 'user-2' } }); });
