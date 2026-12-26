@@ -7,7 +7,7 @@ import '../../styles/v2-inicio-semana.css';
 import DayRecordList from '../shared/DayRecordList';
 import { semTravessao } from '../../utils/noDash';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
-import { useAppStore, sliceKnown, sliceReady } from '../../store';
+import { useAppStore, sliceKnown, sliceReady, sliceRead } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
@@ -677,7 +677,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      releitura e escondia o que já estava lido. */
   const provasPorChegar = !useSlicesReady(['races']);
   const provasIncertas = !useAppStore((s) => sliceKnown(s, ['races']));
-  const treinosIncertos = !useAppStore((s) => sliceKnown(s, ['runs']));
+  /* Os treinos decidem o que se oferece registar e o que se diz em falta: só os lidos mesmo (sliceRead; revisão de
+     0e5e6a63). Presos sem falhar, depois dos 45 s o sliceKnown dava-os como conhecidos, e ontem dizia «Por registar». */
+  const treinosIncertos = !useAppStore((s) => sliceRead(s, ['runs']));
   const itensFalharam = useAppStore((s) => sliceReady(s, ['planItems']) && !sliceKnown(s, ['planItems']));
   const itensIncertos = !useAppStore((s) => sliceKnown(s, ['plans', 'planItems']));
   const perfilFalhou = !useAppStore((s) => sliceKnown(s, ['profile'])) || !profile?.id;

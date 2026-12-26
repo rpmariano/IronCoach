@@ -43,6 +43,8 @@ beforeEach(() => {
   window.localStorage.clear();
   setActiveTab = vi.fn(() => true); setPendingCalendarDate = vi.fn();
   useAppStore.setState({
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
     ...baseState, ...PLANO, runs: [CORRIDA],
     setActiveTab, setPendingCalendarDate, setCoachIntent: vi.fn(), setEditingRaceId: vi.fn(), setOpenCreationMode: vi.fn(),
     loadDailySummary: vi.fn().mockResolvedValue(null),

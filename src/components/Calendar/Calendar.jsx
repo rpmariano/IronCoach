@@ -3,7 +3,7 @@ import { useEscapeClose } from '../shared/Sheet';
 import { rescueFocusSoon, useReturnFocusToOpener } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
 import ACarregar, { useSlicesReady } from '../shared/ACarregar';
-import { useAppStore } from '../../store';
+import { useAppStore, sliceRead } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
@@ -84,6 +84,9 @@ export default function Calendar({ header = null }) {
   const v2 = useDesignV2();
   // Até os registos e o plano chegarem, «A carregar…» em vez do dia vazio (21.ª crítica, n.º 1 e 12).
   const diaLido = useSlicesReady(['runs', 'gym', 'meals', 'body', 'races', 'plans', 'planItems']);
+  /* Com os treinos por ler, falhados ou presos, não se sabe o que falta (revisão de 0e5e6a63): sem «Por registar»
+     nem «Registar» num dia que pode estar feito (registava a dobrar), nem as marcas de por registar no mês. */
+  const treinosLidos = useAppStore((s) => sliceRead(s, ['runs']));
 
   // Onde abrir. Gravar uma prova nova (RunAgenda) deixa aqui a data da
   // prova, para o Calendário abrir logo nesse dia/mês em vez do de hoje —
@@ -377,6 +380,14 @@ export default function Calendar({ header = null }) {
     const abertos = openPlanItems(selectedDayStr, { items, runs, gym: gymSessions });
     const temRegisto = (kind) => (kind === 'corrida' ? runs : gymSessions || [])?.some((r) => r?.date === selectedDayStr);
     const passou = selectedDayStr < hojeISO;
+    if (!treinosLidos) {
+      return liveItems(items).filter((i) => i.status !== 'cancelado' && i.kind !== 'descanso').map((item) => {
+        const prova = isRacePlanItem(item) || !!item.isRace;
+        if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
+        if (prova && provaNaAgenda) return null;
+        return { item, estado: null };
+      }).filter(Boolean);
+    }
     return liveItems(items).filter((i) => i.status !== 'cancelado').map((item) => {
       const prova = isRacePlanItem(item) || !!item.isRace;
       if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
@@ -408,7 +419,7 @@ export default function Calendar({ header = null }) {
           runsByDay={runsByDay}
           allRuns={runs}
           allGym={gymSessions}
-          planByDay={planByDay}
+          planByDay={treinosLidos ? planByDay : null}
           canceladas={canceladas}
           gymByDay={gymByDay}
           mealsByDay={mealsByDay}

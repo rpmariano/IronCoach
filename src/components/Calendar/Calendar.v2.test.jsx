@@ -35,6 +35,8 @@ beforeEach(() => {
     raceEvents: [PROVA], coachPlans: [], coachPlanItems: [],
     profile: { id: 'user-1' }, session: { user: { id: 'user-1' } },
     pendingCalendarDate: null, calendarView: null,
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
   });
 });
 afterEach(() => act(() => setDesignV2(false)));
@@ -188,6 +190,23 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registar: Corrida contínua · 8 km' }));
     expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'run', planItemPrefill: { id: 'i1', planned_date: '2026-12-07' } });
     act(() => useAppStore.setState({ openCreationMode: null, planItemPrefill: null }));
+  });
+
+  /* Revisão de 0e5e6a63: com os treinos falhados, um dia já feito oferecia «Registar: Corrida · 8 km» (a dobrar). */
+  it('treinos falhados: o treino do plano sem «por registar» nem «Registar», e sem a marca oca no mês', () => {
+    useAppStore.setState({ dataPending: false, loadedSlices: { training: true }, failedSlices: { training: true }, readSlices: {} });
+    try {
+      renderCalendario();
+      const dia = screen.getByTestId('calendar-day-2026-12-07');
+      expect(dia.getAttribute('aria-label')).not.toMatch(/por registar/);
+      expect(dia.querySelector('.is-hollow')).toBeNull();
+      fireEvent.click(dia);
+      expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('Corrida contínua · 8 kmNo plano');
+      expect(screen.getByTestId('calendar-plan-item').textContent).not.toMatch(/por registar/);
+      expect(screen.queryByRole('button', { name: /^Registar:/ })).toBeNull();
+    } finally {
+      useAppStore.setState({ failedSlices: {} });
+    }
   });
 
   // 9.ª crítica, P2: um dia futuro com treino dizia «Sem registos neste dia».

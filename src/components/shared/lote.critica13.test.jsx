@@ -44,6 +44,8 @@ beforeEach(() => {
   db.invoke = vi.fn(async () => ({ data: null, error: null }));
   Element.prototype.scrollIntoView = () => {};
   useAppStore.setState({
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
     runs: [], gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [], coachPlans: [], coachPlanItems: [], shoes: [], coachNotes: [],
     coachIntent: null, activeTab: 'home',
     profile: { id: 'u1' }, session: { user: { id: 'u1' } }, editingRaceId: null, runRacePrefill: null, racePrefill: null, planItemPrefill: null, openCreationMode: null, registerDay: null, navGuard: null,

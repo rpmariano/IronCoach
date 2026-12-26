@@ -39,7 +39,8 @@ let setActiveTab; let setEditingRaceId; let setOpenCreationMode;
 beforeEach(() => {
   window.localStorage.clear();
   setActiveTab = vi.fn(() => true); setEditingRaceId = vi.fn(); setOpenCreationMode = vi.fn();
-  useAppStore.setState({ ...baseState, setActiveTab, setEditingRaceId, setOpenCreationMode, setCoachIntent: vi.fn(), loadDailySummary: vi.fn().mockResolvedValue(null) });
+  // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+  useAppStore.setState({ ...baseState, loadedSlices: { training: true }, setActiveTab, setEditingRaceId, setOpenCreationMode, setCoachIntent: vi.fn(), loadDailySummary: vi.fn().mockResolvedValue(null) });
 });
 afterEach(() => act(() => setDesignV2(false)));
 
@@ -467,6 +468,21 @@ describe('Início — a carregar', () => {
         useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: TODAS, failedSlices: { training: true } });
         renderHome();
         await screen.findByTestId('home-v2');
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day-item')).toHaveTextContent('8 km');
+        expect(screen.queryByTestId('home-v2-day-state')).toBeNull();
+        expect(screen.queryByTestId('home-v2-day-register')).toBeNull();
+      });
+      /* Revisão de 0e5e6a63: presos sem falhar, depois dos 45 s (dataPending desligado), o sliceKnown dava-os como
+         conhecidos, e ontem dizia «Por registar» com «Registar» (gravava a dobrar). */
+      it('treinos presos depois dos 45 s: ontem sem «Por registar» nem «Registar», e sem «Registar a corrida de hoje»', async () => {
+        act(() => setDesignV2(true));
+        const semTreinos = Object.fromEntries(Object.entries(TODAS).filter(([k]) => k !== 'training'));
+        useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: semTreinos, failedSlices: {}, readSlices: {} });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        expect(screen.queryByText('Registar a corrida de hoje')).toBeNull();
+        for (const b of screen.getAllByTestId('home-v2-week-day')) expect(b.getAttribute('aria-label')).not.toMatch(/Livre|por registar/i);
         abrirOntem();
         expect(screen.getByTestId('home-v2-day-item')).toHaveTextContent('8 km');
         expect(screen.queryByTestId('home-v2-day-state')).toBeNull();

@@ -61,6 +61,8 @@ describe('Início', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(em('10:33'));
     useAppStore.setState({
+      // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+      loadedSlices: { training: true },
       session: { user: { id: 'u1' } },
       profile: { id: 'u1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160, experience_level: 'medio' },
       meals: [], waterLogs: [], runs: [], gymSessions: [], bodyAssessments: [], shoes: [], insightStates: {}, dailyCheckins: [],
