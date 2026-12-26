@@ -25,7 +25,11 @@ function wireSupabase() {
   profileUpdates = [];
   supabase.from.mockImplementation((table) => {
     if (table === 'profiles') {
-      return { update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; } };
+      return {
+        update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; },
+        // O check-in com o perfil por ler lê o estado da intervenção no servidor (revisão de ed155713): nenhuma.
+        select: () => { const q = { eq: () => q, maybeSingle: () => Promise.resolve({ data: { id: 'user-1', coach_intervention_status: null, coach_intervention_reason: null }, error: null }) }; return q; },
+      };
     }
     if (table === 'daily_checkins') {
       return { upsert: (row) => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'c1', ...row }, error: null }) }) }) };

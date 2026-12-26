@@ -2191,7 +2191,25 @@ export const useAppStore = create((set, get) => ({
     set({ dailyCheckins: after });
 
     const alarms = newCheckinAlarms(before, after, date, profile);
-    const pending = ['needed', 'in_progress'].includes(profile?.coach_intervention_status);
+    /* Com o perfil por ler, decide pelo que está no servidor (revisão de ed155713): sem isto, uma dor 6 posta por
+       engano e corrigida antes de o perfil chegar deixava a intervenção 'needed', e uma dor 6 substituía uma conversa
+       'in_progress'. Sem resposta, não abre nem fecha nada. */
+    let estado = profile?.id ? profile : null;
+    if (!estado) {
+      const { data: lido, error: lerErr } = await supabase
+        .from('profiles')
+        .select('id, coach_intervention_status, coach_intervention_reason')
+        .eq('id', userId)
+        .maybeSingle();
+      if (!still()) return { ok: true, alarms: [], opened: false };
+      if (lerErr || !lido) {
+        if (lerErr) console.error('Erro a ler a intervenção antes do check-in:', lerErr);
+        get().loadDailySummary({ force: true }).catch(() => {});
+        return { ok: true, alarms, opened: false };
+      }
+      estado = lido;
+    }
+    const pending = ['needed', 'in_progress'].includes(estado.coach_intervention_status);
     /* Corrigido o check-in que abriu a intervenção — uma dor 5 posta por
        engano e corrigida para 0 —, a intervenção fecha-se: o chat já não
        abre sobre uma dor que o atleta retirou (revisão de 2026-09-26). Só a
@@ -2199,7 +2217,7 @@ export const useAppStore = create((set, get) => ({
        A régua é a do popup (checkinReasonNow), e o update só pega se o
        motivo ainda for o mesmo, como no fecho das metas. */
     let fechou = false;
-    const aberto = profile?.coach_intervention_status === 'needed' ? readCheckinReason(profile?.coach_intervention_reason) : null;
+    const aberto = estado.coach_intervention_status === 'needed' ? readCheckinReason(estado.coach_intervention_reason) : null;
     if (aberto?.date === date && checkinReasonNow(aberto, after, date, profile).corrigido) {
       const resolved = { coach_intervention_status: 'resolved', coach_intervention_reason: null };
       const { data: rows, error: fechoErr } = await supabase
@@ -2207,7 +2225,7 @@ export const useAppStore = create((set, get) => ({
         // O desfecho vai só no update (5.5): o trigger consome-o.
         .update({ ...resolved, coach_intervention_outcome: INTERVENTION_OUTCOME.FALSO_POSITIVO })
         .eq('id', userId)
-        .eq('coach_intervention_reason', profile.coach_intervention_reason)
+        .eq('coach_intervention_reason', estado.coach_intervention_reason)
         .select('id');
       if (!still()) return { ok: true, alarms, opened: false };
       if (fechoErr) console.error('Erro a fechar a intervenção do check-in corrigido:', fechoErr);
