@@ -18,6 +18,9 @@ export default function AccountDeletionSection({ className = 'v2-perfil-sec' }) 
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const pendingDay = pendingDeletionDay(profile);
+  /* Sem o perfil lido não se sabe se já há pedido (revisão de 3d4bf6bc): o cancelar fica à vista ao lado do apagar,
+     para quem já tinha pedido. */
+  const semPerfil = !profile?.id;
   const previewDay = deletionDayISO(new Date().toISOString());
 
   const pedir = async () => {
@@ -73,6 +76,18 @@ export default function AccountDeletionSection({ className = 'v2-perfil-sec' }) 
           >
             <Trash2 size={16} aria-hidden="true" /> Apagar a conta
           </button>
+          {semPerfil && (
+            <button
+              type="button"
+              onClick={cancelar}
+              disabled={busy}
+              aria-busy={busy || undefined}
+              className="v2-pfs-btn"
+              data-testid="account-deletion-cancel-unknown"
+            >
+              {busy ? 'A cancelar…' : 'Cancelar e manter a conta'}
+            </button>
+          )}
         </>
       )}
       <ConfirmDeleteModal
