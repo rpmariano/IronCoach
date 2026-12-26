@@ -201,11 +201,12 @@ export default function Perfil() {
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
   /* Até o perfil chegar, «A carregar…» no lugar dos campos (21.ª crítica, n.º 1 e 12): vazios e editáveis, guardar
      escrevia por cima do que estava na base. */
-  const perfilLido = useSlicesReady(['profile']) && !!profile;
+  // Com id (revisão de 3d4bf6bc): um perfil sem id não veio da base, e guardar ia com o id por definir.
+  const perfilLido = useSlicesReady(['profile']) && !!profile?.id;
   /* O perfil que não chega (erro, sem rede, sem linha, ou o carregamento acabou sem ele) não é «A carregar…» para
      sempre: os campos do perfil ficam escondidos (vazios, guardar escrevia por cima do servidor), e a conta, o tema,
      a Memória e o acesso da assistente ficam à vista (revisão de 77a398b4). */
-  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile));
+  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile?.id));
   const perfilACarregar = !perfilLido && !perfilFalhou;
   const [tab, setTab] = useState('perfil');
   // O ecrã do consentimento das tabelas (Fase 5) — ecrã inteiro por portal,

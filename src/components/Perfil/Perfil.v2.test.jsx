@@ -420,6 +420,17 @@ describe('Perfil — a carregar', () => {
     semCamposDoPerfil();
   });
 
+  // Revisão de 3d4bf6bc: um perfil sem id (juntado em memória) não conta como lido.
+  it('um perfil sem id: os campos ficam escondidos, sem «A carregar…», e guardar não grava', async () => {
+    ligarV2();
+    useAppStore.setState({ profile: { display_name: 'Atleta', coach_intervention_status: 'needed' }, dataPending: false });
+    render(<Perfil />);
+    expect(screen.getByLabelText('Nome')).not.toBeVisible();
+    expect(screen.queryByText('A carregar…')).toBeNull();
+    expect(screen.getByRole('button', { name: /Terminar sessão/ })).toBeInTheDocument();
+    expect(mocks.updates).toHaveLength(0);
+  });
+
   // Revisão de 77a398b4: sem o perfil, guardar criava um perfil só com os campos mexidos.
   it('com alterações e o perfil perdido entretanto, «Guardar alterações» não grava', async () => {
     ligarV2();
