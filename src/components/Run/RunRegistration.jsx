@@ -43,7 +43,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitsTimeSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { zeroTimeProblem, clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitsTimeSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -429,11 +429,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // o tempo oficial compara-se com a distância dela, que aqui não se muda.
     const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
     const secs = parseDurationToSeconds(text);
-    if (saved && (official || Number(saved.distance_km) === Number(distanceKm))
+    // Só um tempo a sério: «0:00» batia com um tempo oficial que não havia (null vira 0) e passava (21.ª crítica, n.º 8).
+    if (secs > 0 && saved && (official || Number(saved.distance_km) === Number(distanceKm))
       && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
     // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica).
     if (!isRaceMode) return runTimeProblem({ text, distanceKm, walk: runKind === 'treino' && runTrainingType === WALK_TRAINING_TYPE });
-    const clock = clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
+    const clock = zeroTimeProblem(text) || clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
     if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;

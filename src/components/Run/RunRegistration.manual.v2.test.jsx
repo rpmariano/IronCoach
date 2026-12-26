@@ -733,6 +733,40 @@ describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () 
   });
 });
 
+/* 21.ª crítica, n.º 8: «0:00» guardava a corrida sem tempo e, a editar, apagava o que havia (o tempo oficial que não
+   havia, null, batia com o 0 e passava). Agora é um erro no campo, também no tempo oficial. */
+describe('21.ª crítica, n.º 8: o tempo zero é um erro no campo', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  // No v2 o campo do tempo apaga «0:00» sozinho (a máscara do cronómetro); «0» fica, lido como 0 minutos.
+  it('a criar, «0»: o campo diz «O tempo tem de ser mais de zero.» e não grava', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('O tempo tem de ser mais de zero.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('a editar, «0» por cima do tempo gravado: o mesmo erro, e não grava', async () => {
+    const antiga = { id: 'r-zero', name: 'Corrida', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
+    useAppStore.setState({ runs: [antiga] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-zero" />);
+    await screen.findByTestId('v2-reg-step5');
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('O tempo tem de ser mais de zero.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('o contrário: um tempo a sério passa, e o zero só é zero', async () => {
+    const { zeroTimeProblem } = await import('../../utils/plausibleValues');
+    expect(zeroTimeProblem('0:00')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0:00:00')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0:01')).toBeNull();
+    expect(zeroTimeProblem('45:00')).toBeNull();
+    expect(zeroTimeProblem('')).toBeNull();
+  });
+});
+
 describe('18.ª crítica (P2): as parciais verificam-se', () => {
   beforeEach(() => act(() => setDesignV2(true)));
   it('2×6 km numa corrida de 10 km, uma em 0:10: o campo diz e não grava', async () => {
