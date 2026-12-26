@@ -1713,7 +1713,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               ))}
               {/* 21.ª crítica, n.º 24: «Juntar ou mudar um escrito volta a pedir a leitura» era falso (o que se junta
                   depois vai em items_new); e a frase só quando há escritos que entraram na leitura. */}
-              {writtenAfterRead?.atRead.length > 0 && (
+              {/* Só com os escritos ainda na lista lida (revisão de ed380ec4): tirado o escrito, a frase ficava falsa.
+                  Um escrito que a leitura juntou com outro nome não se reconhece, e a frase não se diz. */}
+              {writtenAfterRead?.atRead.length > 0 && writtenAfterRead.atRead.every((w) => readState.items.some((i) => String(i.name || '').trim().toLowerCase() === w.name.toLowerCase())) && (
                 <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista.</p>
               )}
             </div>
