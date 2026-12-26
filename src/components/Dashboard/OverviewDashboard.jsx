@@ -243,7 +243,10 @@ function pillarsOf(view, v2 = false) {
       kpiUnit = 'calorias';
       /* Calorias no objetivo com a energia disponível abaixo do mínimo (< 30 kcal/kg, verdicts/nutrition.js) não é
          verde: «Calorias OK» contradizia a frase da energia por baixo (21.ª crítica, n.º 48). */
-      const eaLow = n.ea?.average != null && Number(n.ea.average) < 30;
+      /* Só com a massa magra de uma avaliação e com treino na semana (revisão de 838d75b2): sem avaliação a conta
+         assume 55 kg de massa magra, e uma mulher de 50 kg sem treinos, a 1600 kcal na meta, dava o aviso. */
+      const treinou = !!n.ea?.hasRuns || (Number(view.gym?.strength) || 0) + (Number(view.gym?.classes) || 0) > 0;
+      const eaLow = n.ea?.average != null && Number(n.ea.average) < 30 && n.ea.source !== 'omissao' && treinou;
       badge = n.status === 'ok'
         ? (eaLow ? { label: 'Na meta, pouco para o treino', color: 'yellow' } : { label: 'Calorias OK', color: 'green' })
         : n.status === 'above' ? { label: 'Acima do objetivo', color: 'yellow' } : { label: 'Abaixo do objetivo', color: 'yellow' };

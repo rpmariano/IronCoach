@@ -43,6 +43,7 @@ const aula = (daysAgo) => ({
 const corrida = (daysAgo, km = 5) => ({ id: `r${daysAgo}${km}`, date: ago(daysAgo), distance_km: km, duration_seconds: km * 330 });
 const pesagem = (daysAgo, kg) => ({ id: `p${daysAgo}`, date: ago(daysAgo), weight_kg: kg });
 // 1 000 g a 200 kcal/100 g = 2 000 kcal numa refeição.
+const treino = { id: 't1', date: addDaysISO(TODAY, -1), distance_km: 1, duration_seconds: 360 };
 const refeicao = (daysAgo, kcal = 2000) => ({
   id: `m${daysAgo}${kcal}`, date: ago(daysAgo),
   meal_items: [{ quantity_grams: kcal / 2, calories_per_100g: 200 }],
@@ -504,12 +505,27 @@ describe('OverviewDashboard — Nutrição: "X de N dias" com o objetivo de cada
     const { unmount } = renderOverview({ meals, profile: { calorie_goal: 2000 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 70, lean_body_mass_kg: 50 }] });
     const verde = within(pilar('Nutrição')).getByText('Calorias OK').closest('[data-testid="pillar-badge"]').style.color;
     unmount();
-    // Massa magra 70 kg → 2 000 / 70 = 28,6 kcal/kg.
-    renderOverview({ meals, profile: { calorie_goal: 2000 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 80, lean_body_mass_kg: 70 }] });
+    // Massa magra 70 kg → 2 000 / 70 = 28,6 kcal/kg, com um treino na semana (revisão de 838d75b2).
+    renderOverview({ meals, runs: [treino], profile: { calorie_goal: 2000 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 80, lean_body_mass_kg: 70 }] });
     const n = pilar('Nutrição');
     const badge = within(n).getByText('Na meta, pouco para o treino').closest('[data-testid="pillar-badge"]');
     expect(within(n).queryByText('Calorias OK')).toBeNull();
     expect(badge.style.color).not.toBe(verde);
+  });
+
+  /* Revisão de 838d75b2: sem avaliação a conta assume 55 kg de massa magra. Uma mulher de 50 kg sem treinos, a
+     1 600 kcal na meta, dava «Na meta, pouco para o treino». */
+  it('sem avaliação corporal, ou sem treinos na semana, a energia baixa não muda a etiqueta', () => {
+    const meals = [1, 2, 3, 4].map((d) => refeicao(d, 1600));
+    const { unmount } = renderOverview({ meals, profile: { calorie_goal: 1600, gender: 'F', weight_kg: 50 } });
+    expect(within(pilar('Nutrição')).getByText('Calorias OK')).toBeInTheDocument();
+    unmount();
+    const r2 = renderOverview({ meals, runs: [treino], profile: { calorie_goal: 1600, gender: 'F', weight_kg: 50 } });
+    expect(within(pilar('Nutrição')).getByText('Calorias OK')).toBeInTheDocument();
+    r2.unmount();
+    // Com a massa magra medida mas sem treinos: também não.
+    renderOverview({ meals, profile: { calorie_goal: 1600 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 70, lean_body_mass_kg: 60 }] });
+    expect(within(pilar('Nutrição')).getByText('Calorias OK')).toBeInTheDocument();
   });
 
   it('EA sem composição corporal diz que é uma estimativa', () => {
