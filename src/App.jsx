@@ -719,7 +719,15 @@ export default function App() {
   /* Aberto, o primeiro acesso fica até ao seu onDone (revisão de ed155713): um pedido preso que acabava por falhar
      tirava o needsOnboarding, e o arranque sumia a meio e aparecia o Início. Só para esta conta. */
   const primeiroAcessoRef = useRef(null);
-  if (needsOnboarding && !showTutorial && sessionUserId) primeiroAcessoRef.current = sessionUserId;
+  /* Revisão de a97946d6: com o perfil lido a dizer que o arranque está feito (acabado noutro aparelho), não fica
+     preso (o «Já uso a app noutro dispositivo» gravava valores velhos por cima); a gravação em curso já tem o
+     arranqueAGuardar. Outra conta, ou terminar sessão, também o larga: ao voltar a entrar via-o quem já o acabou. */
+  const contaDoPrimeiroAcessoRef = useRef(sessionUserId);
+  // Começou a gravar aqui: o `onboarding_done` é dele, não de outro aparelho (uma prova que falha depois fica aqui).
+  const primeiroAcessoGravouRef = useRef(false);
+  if (contaDoPrimeiroAcessoRef.current !== sessionUserId) { contaDoPrimeiroAcessoRef.current = sessionUserId; primeiroAcessoRef.current = null; primeiroAcessoGravouRef.current = false; }
+  if (profile?.id === sessionUserId && profile?.onboarding_done === true && !primeiroAcessoGravouRef.current) primeiroAcessoRef.current = null;
+  else if (needsOnboarding && !showTutorial && sessionUserId) primeiroAcessoRef.current = sessionUserId;
   const primeiroAcessoAberto = !!sessionUserId && primeiroAcessoRef.current === sessionUserId;
   const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen || primeiroAcessoAberto)) || !!arranqueAGuardar);
 
@@ -1474,9 +1482,9 @@ export default function App() {
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
             reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !(needsOnboarding || primeiroAcessoAberto)}
-            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !(needsOnboarding || primeiroAcessoAberto) } : null)}
+            onSaving={(aGuardar) => { if (aGuardar && primeiroAcessoAberto) primeiroAcessoGravouRef.current = true; setArranqueAGuardar(aGuardar ? { reentry: !(needsOnboarding || primeiroAcessoAberto) } : null); }}
             // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
-            onDone={() => { primeiroAcessoRef.current = null; setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
+            onDone={() => { primeiroAcessoRef.current = null; primeiroAcessoGravouRef.current = false; setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>

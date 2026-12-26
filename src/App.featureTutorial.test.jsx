@@ -85,4 +85,26 @@ describe('App — o tutorial com interruptor (v1 lite)', () => {
     expect(screen.getByTestId('onboarding')).toBeInTheDocument();
     act(() => { useAppStore.setState({ failedSlices: {} }); });
   });
+
+  /* Revisão de a97946d6: acabado noutro aparelho, o perfil relido diz `onboarding_done`, e o arranque fechava no
+     publicado; ficava aberto e o «Já uso a app noutro dispositivo» gravava valores velhos por cima. */
+  it('aberto o primeiro acesso, o perfil relido com o arranque feito fecha-o', async () => {
+    useAppStore.setState({ featureFlags: { ...FEATURE_BASE, tutorial: false } });
+    setUrl('?demo=true&onboarding=1');
+    render(<App />);
+    expect(await screen.findByTestId('onboarding', {}, waitLong)).toBeInTheDocument();
+    act(() => { useAppStore.setState((s) => ({ profile: { ...s.profile, onboarding_done: true } })); });
+    await waitFor(() => expect(screen.queryByTestId('onboarding')).toBeNull());
+  });
+  it('outra sessão (sair e voltar a entrar) larga o primeiro acesso', async () => {
+    useAppStore.setState({ featureFlags: { ...FEATURE_BASE, tutorial: false } });
+    setUrl('?demo=true&onboarding=1');
+    render(<App />);
+    expect(await screen.findByTestId('onboarding', {}, waitLong)).toBeInTheDocument();
+    const { session, profile } = useAppStore.getState();
+    act(() => { useAppStore.setState({ session: null }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    act(() => { useAppStore.setState({ session, profile: { ...profile, onboarding_done: true } }); });
+    await waitFor(() => expect(screen.queryByTestId('onboarding')).toBeNull());
+  });
 });

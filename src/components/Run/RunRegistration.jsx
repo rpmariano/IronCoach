@@ -341,6 +341,9 @@ const runFormValues = (r) => {
 const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
 const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s) => [String(s.distance_km ?? ''), String(s.minutes ?? '')]));
 
+const PRINTS_FALHARAM = 'Não consegui carregar os prints.';
+const PRINTS_A_CARREGAR = 'Os prints ainda estão a carregar.';
+
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
@@ -763,6 +766,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [savingWithCarol, setSavingWithCarol] = useState(null);
   const showAnalysis = analyzingRun || !!savingWithCarol;
   const [errorMsg, setErrorMsg] = useState('');
+  /* A frase dos prints na barra sai quando deixa de ser verdade (revisão de f2d2c0f5): depois do «Tentar de novo»,
+     «Não consegui carregar os prints.» ficava com eles à vista; e «ainda estão a carregar» ficava depois de chegarem. */
+  useEffect(() => {
+    setErrorMsg((m) => {
+      if (m === PRINTS_FALHARAM && !serverPhotosFailed) return '';
+      if (m === PRINTS_A_CARREGAR && (serverPhotosLoaded || serverPhotosFailed)) return '';
+      return m;
+    });
+  }, [serverPhotosLoaded, serverPhotosFailed]);
   // #116: a gravação que falhou, para o «Tentar de novo» ao lado da mensagem dela.
   const [failedSave, setFailedSave] = useState(null);
   /* Um campo obrigatório em falta ao gravar era só uma linha vermelha no fundo
@@ -5223,7 +5235,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           const input = runIdToEdit ? editPhotoInputRef.current : addPhotoInputRef.current;
           if (input) input.click();
           // Os prints que falharam não estão «a carregar» (revisão de a06a3804): diz-se o mesmo que o aviso deles.
-          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? printsFull(MAX_PHOTOS) : serverPhotosFailed ? 'Não consegui carregar os prints.' : 'Os prints ainda estão a carregar.');
+          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? printsFull(MAX_PHOTOS) : serverPhotosFailed ? PRINTS_FALHARAM : PRINTS_A_CARREGAR);
           else if (runPhotos.length >= MAX_PHOTOS) setErrorMsg(printsFull(MAX_PHOTOS));
         }}
         onGoManual={() => {

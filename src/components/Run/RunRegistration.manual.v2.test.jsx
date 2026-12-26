@@ -18,7 +18,7 @@ const primeiro = vi.hoisted(() => ({ falha: 0 }));
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), signedFail: 0 }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), signedFail: 0, signedHold: null }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: () => ({
@@ -30,7 +30,7 @@ vi.mock('../../lib/supabase', () => ({
       from: () => ({
         upload: (path) => Promise.resolve({ data: { path }, error: null }),
         createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
-        createSignedUrls: (paths) => (mocks.signedFail > 0 && mocks.signedFail--
+        createSignedUrls: (paths) => (mocks.signedHold ? new Promise((r) => { mocks.signedHold = () => r({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null }); }) : mocks.signedFail > 0 && mocks.signedFail--
           ? Promise.resolve({ data: null, error: { message: 'sem rede' } })
           : Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null })),
         remove: () => Promise.resolve({ data: null, error: null }),
@@ -761,6 +761,31 @@ describe('21.ª crítica, n.º 25: os prints que não carregam a editar', () => 
     await waitFor(() => expect(screen.getAllByText('Não consegui carregar os prints.').length).toBe(2));
     expect(screen.queryByText('Os prints ainda estão a carregar.')).toBeNull();
   });
+  // Revisão de f2d2c0f5: a frase da barra ficava depois de deixar de ser verdade.
+  it('«Não consegui carregar os prints.» na barra sai quando o «Tentar de novo» os carrega', async () => {
+    mocks.signedFail = 1;
+    useAppStore.setState({ runs: [comPrint], runMoreData: { runId: 'r-print', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    const aviso = await screen.findByTestId('run-edit-prints-failed');
+    const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
+    fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
+    await waitFor(() => expect(screen.getAllByText('Não consegui carregar os prints.').length).toBe(2));
+    fireEvent.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByText('Não consegui carregar os prints.')).toBeNull());
+  });
+  it('«Os prints ainda estão a carregar.» sai quando chegam', async () => {
+    mocks.signedHold = true;
+    useAppStore.setState({ runs: [comPrint], runMoreData: { runId: 'r-print', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
+    fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
+    expect(await screen.findByText('Os prints ainda estão a carregar.')).toBeInTheDocument();
+    await waitFor(() => expect(typeof mocks.signedHold).toBe('function'));
+    act(() => { mocks.signedHold(); });
+    mocks.signedHold = null;
+    await waitFor(() => expect(screen.queryByText('Os prints ainda estão a carregar.')).toBeNull());
+  });
+
   it('o contrário: carregados à primeira, sem aviso', async () => {
     mocks.signedFail = 0;
     useAppStore.setState({ runs: [comPrint] });
