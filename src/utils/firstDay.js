@@ -143,8 +143,10 @@ export function firstDayAsk(goal, firstName, { vida = null, notasLidas = true } 
    o cartão do plano mostra o treino de hoje, ou diz que a proposta está no
    chat. O primeiro dia fica para quem ainda não tem nada: nem registos,
    nem prova, nem plano. */
-export function isFirstDay({ dataPending = false, hasRecords = false, hasUpcomingRace = false, planWindow = null, plans = [] } = {}) {
-  if (dataPending || hasRecords || hasUpcomingRace || planWindow) return false;
+/* Com uma fatia do carregamento falhada (`failed`, 21.ª crítica, n.º 2) também não: as listas vazias não querem dizer
+   que a conta é nova, e o cartão do primeiro dia apagava a história de quem a tem. */
+export function isFirstDay({ dataPending = false, failed = false, hasRecords = false, hasUpcomingRace = false, planWindow = null, plans = [] } = {}) {
+  if (dataPending || failed || hasRecords || hasUpcomingRace || planWindow) return false;
   return !(plans || []).some((p) => p?.status === 'proposto');
 }
 

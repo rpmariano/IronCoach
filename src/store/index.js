@@ -2445,6 +2445,22 @@ export const useAppStore = create((set, get) => ({
      só entra aqui no set único do fim do orçamento (ou quando tudo chega,
      se for antes). Até lá isto fica vazio — ver sliceReady. */
   loadedSlices: {},
+  /* As fatias do carregamento inicial que falharam (21.ª crítica, n.º 2), { fatia: true }. Uma falha conta como
+     chegada para os gráficos (loadedSlices), mas a conta não se dá por nova enquanto houver alguma (isFirstDay). */
+  failedSlices: {},
+  /** Repete só as fatias que falharam. Com um carregamento a meio, espera por ele. */
+  retryFailedSlices: () => {
+    const userId = get().session?.user?.id;
+    if (!userId) return Promise.resolve();
+    if (initialLoad && initialLoad.userId === userId) return initialLoad.promise;
+    const only = new Set(Object.keys(get().failedSlices || {}));
+    if (!only.size) return Promise.resolve();
+    const promise = runInitialLoad(set, get, userId, { only })
+      .catch((err) => console.error('Error retrying failed slices:', err))
+      .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
+    initialLoad = { userId, promise };
+    return promise;
+  },
   loadInitialData: (userId, { join = false } = {}) => {
     // Uma gravação que acabou depois de outra conta entrar pedia os dados de quem saiu, e limpava os de quem está.
     const active = get().session?.user?.id;
@@ -2471,6 +2487,7 @@ const EMPTY_DATA = {
   percentileSnapshots: [], leaderboardEntries: [],
   trainingLoadedFor: null,
   loadedSlices: {},
+  failedSlices: {},
   cup: CUP_EMPTY,
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
@@ -2582,7 +2599,7 @@ export function keepTransientCoachMessages(fromDb, current) {
   return keep.length ? [...fromDb, ...keep] : fromDb;
 }
 
-async function runInitialLoad(set, get, userId) {
+async function runInitialLoad(set, get, userId, { only = null } = {}) {
   const seq = ++loadSeq;
   // Só se limpa quando havia OUTRA conta carregada. No arranque a frio o
   // store já está vazio, e um set de listas vazias (arrays novos) fazia o
@@ -2597,72 +2614,77 @@ async function runInitialLoad(set, get, userId) {
 
   // [fatia, pedido, o que escrever com o resultado]. Um erro nunca escreve:
   // fica o que já lá estava (vazio, se a conta mudou).
-  const jobs = [
-    ['profile', supabase.from('profiles').select('*').eq('id', userId).single(),
+  const allJobs = [
+    ['profile', () => (supabase.from('profiles').select('*').eq('id', userId).single()),
       (data) => (data ? { profile: data, isAdmin: data.is_admin } : null)],
     /* meals, runs, workout_sessions, body_assessments e water_logs paginam
        (fetchAllPaged): o PostgREST corta em 1000 linhas. A ordem é a de
        sempre, com `id` como desempate para as páginas não se sobreporem. */
-    ['meals', fetchAllPaged(() => supabase.from('meals').select('*, meal_items(*)').eq('user_id', userId).order('date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false })),
+    ['meals', () => (fetchAllPaged(() => supabase.from('meals').select('*, meal_items(*)').eq('user_id', userId).order('date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ meals: list(data) })],
     // Corridas e ginásio juntos: o dailySummaryRefresh toma a primeira lista
     // que chega como ponto de partida — uma sem a outra fazia a segunda
     // parecer treinos novos e pedia um resumo ao modelo em vão.
-    ['training', both(
+    ['training', () => (both(
       fetchAllPaged(() => supabase.from('runs').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
       fetchAllPaged(() => supabase.from('workout_sessions').select('*, workout_session_sets(*)').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
-    ), (data) => ({ runs: list(data[0]), gymSessions: list(data[1]), trainingLoadedFor: userId })],
-    ['bodyAssessments', fetchAllPaged(() => supabase.from('body_assessments').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
+    )), (data) => ({ runs: list(data[0]), gymSessions: list(data[1]), trainingLoadedFor: userId })],
+    ['bodyAssessments', () => (fetchAllPaged(() => supabase.from('body_assessments').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ bodyAssessments: list(data) })],
-    ['waterLogs', fetchAllPaged(() => supabase.from('water_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false })),
+    ['waterLogs', () => (fetchAllPaged(() => supabase.from('water_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ waterLogs: list(data) })],
     // O histórico de objetivos (#51, F3): lido uma vez com o resto, para a
     // Nutrição (e as vistas pré-calculadas) o terem pronto antes de entrar.
     // Poucas linhas (uma por mudança de objetivos): sem paginação.
-    ['goalHistory', queryGoalHistory(userId), (data) => ({ goalHistory: list(data) })],
-    ['coachMessages', supabase.from('coach_messages').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
+    ['goalHistory', () => (queryGoalHistory(userId)), (data) => ({ goalHistory: list(data) })],
+    ['coachMessages', () => (supabase.from('coach_messages').select('*').eq('user_id', userId).order('created_at', { ascending: true })),
       (data) => ({ coachMessages: keepTransientCoachMessages(list(data), get().coachMessages) })],
-    ['raceEvents', supabase.from('race_events').select('*').eq('user_id', userId).order('date', { ascending: true }),
+    ['raceEvents', () => (supabase.from('race_events').select('*').eq('user_id', userId).order('date', { ascending: true })),
       (data) => ({ raceEvents: list(data) })],
-    ['coachPlans', supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false }),
+    ['coachPlans', () => (supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false })),
       (data) => ({ coachPlans: list(data) })],
     /* As propostas de objetivos chegam com as mensagens. Relatado a
        2026-10-01: o atleta saiu da app com a Carol a pensar; ao voltar, a
        recarga trouxe a mensagem dela ("enviei uma proposta…") mas não a
        proposta — só o Coach a lia, ao montar — e o "Objetivos por rever"
        não aparecia. Mesma consulta de reloadCoachGoalProposals. */
-    ['coachGoalProposals', supabase.from('coach_goal_proposals').select('*').eq('user_id', userId).eq('status', 'proposto').order('created_at', { ascending: false }),
+    ['coachGoalProposals', () => (supabase.from('coach_goal_proposals').select('*').eq('user_id', userId).eq('status', 'proposto').order('created_at', { ascending: false })),
       (data) => ({ coachGoalProposals: list(data) })],
-    ['coachPlanItems', supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true }),
+    ['coachPlanItems', () => (supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true })),
       (data) => ({ coachPlanItems: list(data) })],
-    ['shoes', supabase.from('shoes').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    ['shoes', () => (supabase.from('shoes').select('*').eq('user_id', userId).order('created_at', { ascending: false })),
       (data) => ({ shoes: list(data) })],
     /* O resumo é o do dia de Lisboa, o mesmo que o servidor grava; sem o
        de hoje, o de outro dia sai do store — não fica lá a passar por o de
        hoje (pedido 2026-09-26; o cartão da Carol já o ignora). */
-    ['dailySummary', supabase.from('coach_daily_summary').select('*').eq('user_id', userId).eq('date', lisbonTodayISO()).maybeSingle(),
+    ['dailySummary', () => (supabase.from('coach_daily_summary').select('*').eq('user_id', userId).eq('date', lisbonTodayISO()).maybeSingle()),
       (data) => (data ? { dailySummary: data } : (get().dailySummary && get().dailySummary.date !== lisbonTodayISO() ? { dailySummary: null } : null))],
     // 120 dias: o ciclo precisa de 90 para dizer alguma coisa.
-    ['dailyCheckins', supabase.from('daily_checkins').select('*').eq('user_id', userId)
+    ['dailyCheckins', () => (supabase.from('daily_checkins').select('*').eq('user_id', userId)
       .gte('date', new Date(Date.now() - 119 * 86400000).toISOString().slice(0, 10))
-      .order('date', { ascending: true }),
+      .order('date', { ascending: true })),
       (data) => ({ dailyCheckins: list(data) })],
     // O que já foi mostrado e dispensado, em qualquer dispositivo (ação 5.1).
     // Em erro ficam os conjuntos que já havia: um falhanço passageiro numa
     // recarga não pode fazer a app esquecer o que já saudou.
-    ['impressions', queryImpressionKeys(userId), (data) => () => applyImpressionRows(set, get, data)],
+    ['impressions', () => (queryImpressionKeys(userId)), (data) => () => applyImpressionRows(set, get, data)],
     // A Vitrina. Separados: um erro nas tabelas (ex.: antes da migração) não
     // pode apagar as distribuições. As colunas nomeadas são obrigatórias — os
     // GRANTs por coluna recusam um select('*') em percentile_snapshots.
-    ['percentileSnapshots', supabase.from('percentile_snapshots')
+    ['percentileSnapshots', () => (supabase.from('percentile_snapshots')
       .select('metric, age_band, gender, terrain, window_start, window_end, n_band, boundaries, computed_at')
-      .eq('metric', 'plan_execution').order('window_start', { ascending: false }).limit(400),
+      .eq('metric', 'plan_execution').order('window_start', { ascending: false }).limit(400)),
       (data) => ({ percentileSnapshots: list(data) })],
-    ['leaderboardEntries', supabase.from('leaderboard_entries')
+    ['leaderboardEntries', () => (supabase.from('leaderboard_entries')
       .select('window_start, window_end, rank, score, age_band, gender, terrain')
-      .eq('user_id', userId).order('window_start', { ascending: false }).limit(8),
+      .eq('user_id', userId).order('window_start', { ascending: false }).limit(8)),
       (data) => ({ leaderboardEntries: list(data) })],
   ];
+  /* Os pedidos só se fazem aqui (21.ª crítica, n.º 2): repetir as fatias que falharam (`only`) não volta a pedir as
+     que chegaram bem. */
+  const jobs = allJobs
+    .filter(([slice]) => !only || only.has(slice))
+    .map(([slice, request, toPatch]) => [slice, request(), toPatch]);
 
   // dataPending só no primeiro carregamento completo de cada conta: num
   // regresso à app os dados que já lá estão chegam para tirar conclusões, e
@@ -2689,6 +2711,17 @@ async function runInitialLoad(set, get, userId) {
   let inTime = true;
   const onTime = {};
   const settledOnTime = new Set(); // fatias que responderam (bem ou mal) dentro do prazo
+  const failedOnTime = new Set(); // e, dessas, as que falharam
+  /* As fatias que falharam (21.ª crítica, n.º 2): continuam a contar como chegadas para os gráficos (loadedSlices),
+     mas a conta não se dá por nova (isFirstDay) e retryFailedSlices repete só estas. */
+  const markFailed = (slice, failed) => {
+    if (!canWrite(slice)) return;
+    const atual = get().failedSlices || {};
+    if (!!atual[slice] === failed) return;
+    const next = { ...atual };
+    if (failed) next[slice] = true; else delete next[slice];
+    set({ failedSlices: next });
+  };
   const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= seq;
   const done = () => {
     if (seq !== loadSeq) return {};
@@ -2717,12 +2750,12 @@ async function runInitialLoad(set, get, userId) {
         if (canWrite(slice)) sliceSeq[slice] = seq;
         // Falhou: não há mais nada a esperar desta fatia — conta como
         // chegada (o gráfico anima com o que há, não fica 45 s à espera).
-        if (inTime) settledOnTime.add(slice);
-        else writeLate(slice, null);
+        if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
+        else { writeLate(slice, null); markFailed(slice, true); }
         return;
       }
       if (inTime) { onTime[slice] = toPatch(res?.data); settledOnTime.add(slice); }
-      else writeLate(slice, toPatch(res?.data));
+      else { writeLate(slice, toPatch(res?.data)); markFailed(slice, false); }
     })
     .catch((err) => {
       console.warn(`Carregamento inicial (${slice}):`, err);
@@ -2730,9 +2763,9 @@ async function runInitialLoad(set, get, userId) {
       // também é "nada mais a esperar desta fatia" — igual ao caminho de
       // erro acima. Antes ficava fora de loadedSlices e o gráfico esperava
       // que o dataPending descesse (até 45 s).
-      if (inTime) settledOnTime.add(slice);
+      if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
       else {
-        try { writeLate(slice, null); } catch { /* nada a fazer */ }
+        try { writeLate(slice, null); markFailed(slice, true); } catch { /* nada a fazer */ }
       }
     })
     .finally(() => {
@@ -2750,11 +2783,14 @@ async function runInitialLoad(set, get, userId) {
   // e os ecrãs veem uma mudança, não treze).
   const merged = {};
   let loadedSlices = null;
+  let failedSlices = null;
   for (const [slice] of jobs) {
     const patch = onTime[slice];
     if (settledOnTime.has(slice) && canWrite(slice)) {
       loadedSlices = loadedSlices || { ...get().loadedSlices };
       loadedSlices[slice] = true;
+      failedSlices = failedSlices || { ...(get().failedSlices || {}) };
+      if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
     }
     if (!patch || !canWrite(slice)) continue;
     sliceSeq[slice] = seq;
@@ -2762,6 +2798,7 @@ async function runInitialLoad(set, get, userId) {
     else Object.assign(merged, shareUnchanged(patch, get()));
   }
   if (loadedSlices) merged.loadedSlices = loadedSlices;
+  if (failedSlices) merged.failedSlices = failedSlices;
   if (pending === 0) Object.assign(merged, done());
   set(merged);
 }

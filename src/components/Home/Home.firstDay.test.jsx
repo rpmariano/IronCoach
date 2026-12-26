@@ -69,6 +69,17 @@ describe('Home — o primeiro dia não nega o plano que ela escreveu', () => {
     expect(screen.queryByTestId('day-plan-card')).not.toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 2: uma fatia falhada deixava as listas vazias, e a conta parecia nova.
+  it('com uma fatia do carregamento falhada: sem o cartão do primeiro dia', () => {
+    useAppStore.setState({ failedSlices: { training: true } });
+    try {
+      renderHome();
+      expect(screen.queryByTestId('first-day-card')).toBeNull();
+    } finally {
+      useAppStore.setState({ failedSlices: {} });
+    }
+  });
+
   /* 2026-10-05: "Falar com a Carol" leva a origem — é ela que abre a
      conversa do primeiro dia (onboarding_start, tratado no Coach.jsx). */
   it('"Falar com a Carol" no primeiro dia abre o chat com o pedido do arranque', () => {

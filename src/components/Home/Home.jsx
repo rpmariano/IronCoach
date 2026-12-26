@@ -78,7 +78,9 @@ export default function Home() {
   // 2026-09-26): o cartão do primeiro dia negava o plano que a Carol tinha
   // acabado de escrever, e escondia o "O que faço hoje" (utils/firstDay.js).
   const acceptedWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
-  const firstDay = isFirstDay({ dataPending, hasRecords, hasUpcomingRace, planWindow: acceptedWindow, plans: coachPlans });
+  // Com uma fatia falhada, as listas vazias não dizem que a conta é nova (21.ª crítica, n.º 2).
+  const failed = useAppStore((s) => Object.keys(s.failedSlices || {}).length > 0);
+  const firstDay = isFirstDay({ dataPending, failed, hasRecords, hasUpcomingRace, planWindow: acceptedWindow, plans: coachPlans });
 
   /* No primeiro dia a Carol lembra-se do arranque (utils/firstDay.js): o
      objetivo e o que o atleta contou vêm da Memória do Coach, que o

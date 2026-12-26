@@ -78,6 +78,14 @@ describe('GettingStartedCard', () => {
     useAppStore.setState({ dataPending: false });
   });
 
+  // 21.ª crítica, n.º 2: com uma fatia falhada, listas vazias não são «nada registado».
+  it('não aparece com uma fatia do carregamento falhada', () => {
+    useAppStore.setState({ failedSlices: { training: true } });
+    const { container } = render(<GettingStartedCard onAction={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+    useAppStore.setState({ failedSlices: {} });
+  });
+
   it('sem utilizador não grava a dispensa; trocar de conta repõe o cartão', () => {
     useAppStore.setState({ profile: null });
     const { container, rerender } = render(<GettingStartedCard onAction={() => {}} />);

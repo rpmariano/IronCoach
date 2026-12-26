@@ -442,6 +442,8 @@ const minutosAte = (hora, hour, minute) => {
 
 /** O primeiro dia do Início (Home.jsx): sem registos nem prova marcada. */
 function isFirstDay(data, hoje) {
+  // Com uma fatia do carregamento falhada, vazio não é a conta nova (21.ª crítica, n.º 2; o mesmo do Home).
+  if (Object.keys(data.failedSlices || {}).length) return false;
   const provaMarcada = (data.raceEvents || []).some((e) => e?.status !== 'concluida' && String(e?.date).slice(0, 10) >= hoje);
   return !hasAnyRecord(data) && !provaMarcada;
 }

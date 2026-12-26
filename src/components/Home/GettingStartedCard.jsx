@@ -27,6 +27,8 @@ export default function GettingStartedCard({ onAction }) {
   const started = useAppStore((s) => [s.runs, s.meals, s.gymSessions, s.bodyAssessments].some((l) => l?.length > 0));
   // 2026-10-04: enquanto os dados não chegaram, listas vazias não são "nada registado".
   const dataPending = useAppStore((s) => s.dataPending);
+  // Com uma fatia falhada, listas vazias também não são «nada registado» (21.ª crítica, n.º 2).
+  const failed = useAppStore((s) => Object.keys(s.failedSlices || {}).length > 0);
   const userId = profile?.id;
   const today = useTodayISO();
 
@@ -39,7 +41,7 @@ export default function GettingStartedCard({ onAction }) {
     () => buildGettingStarted({ profile, raceEvents, runs, meals, todayISO: today }),
     [profile, raceEvents, runs, meals, today],
   );
-  const complete = !dataPending && isGettingStartedComplete(items);
+  const complete = !dataPending && !failed && isGettingStartedComplete(items);
 
   // As refeições são uma janela móvel de 7 dias, logo "feito" não é monótono:
   // lembra-se a primeira conclusão para o cartão de arranque não voltar como
@@ -49,7 +51,7 @@ export default function GettingStartedCard({ onAction }) {
     writeFlag(gettingStartedCompletedKey(userId));
   }, [complete, userId]);
 
-  if (dataPending || started) return null;
+  if (dataPending || failed || started) return null;
   const dismissed = !!session.dismissed[userId] || (userId && readFlag(gettingStartedDismissKey(userId)));
   const wasCompleted = complete || (userId && readFlag(gettingStartedCompletedKey(userId)));
   if (dismissed || wasCompleted) return null;
