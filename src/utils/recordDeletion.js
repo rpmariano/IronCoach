@@ -161,5 +161,11 @@ export function deleteRecordWithUndo(kind, record, showToast) {
   setTimeout(() => rescueFocus(), 400);
 }
 
+/* Para quem precisa do esconder com «Anular» com um aviso seu (o «Eliminar registo» da prova, 21.ª crítica, n.º 27):
+   esconde já; repõe; ou elimina no servidor (com «Tentar de novo» se falhar). */
+export const hideForUndo = (kind, record, userId) => (RECORD_KINDS[kind] && record?.id && userId ? hide(kind, record, userId) : null);
+export const restoreHidden = (kind, id) => restore(kind, id);
+export const commitHidden = (kind, id, userId, showToast) => commit(kind, id, userId, showToast);
+
 /** Para os testes: esquece o que está escondido. */
 export const __resetDeletionsForTests = () => hidden.clear();

@@ -135,31 +135,49 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     });
   });
 
-  it('só aparece a editar; por omissão apaga a corrida — a prova fica, agendada, com as memórias', async () => {
+  /* 21.ª crítica, n.º 27 (decisão do Rui): «Eliminar só o resultado» vem marcado, e eliminar a corrida tem «Anular»:
+     o resultado sai já (desfaz-se no servidor) e a corrida só se elimina no servidor quando o aviso acaba. */
+  it('só aparece a editar; por omissão «Eliminar só o resultado»; «Eliminar a corrida» esconde-a, e no servidor só a desliga até o aviso acabar', async () => {
     const onClose = vi.fn();
     renderReg({ runIdToEdit: 'run-1', onClose });
     fireEvent.click(screen.getByTestId('race-record-remove-button'));
     const popup = await screen.findByTestId('race-remove-record');
-    expect(within(popup).getByLabelText(/Eliminar a corrida/)).toBeChecked();
+    expect(within(popup).getByLabelText(/Eliminar só o resultado/)).toBeChecked();
+    expect(within(popup).getByText('Sai do histórico e dos totais. Podes anular logo a seguir.')).toBeInTheDocument();
+    fireEvent.click(within(popup).getByLabelText(/Eliminar a corrida/));
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     // A prova primeiro, a corrida depois: se a prova falhasse, a corrida não se perdia.
     expect(mocks.ops.slice(0, 2)).toEqual([
       { table: 'race_events', kind: 'update', patch: { status: 'agendada', coach_balance: null, coach_balance_at: null }, filters: { id: 'race-1', user_id: 'user-1' } },
-      { table: 'runs', kind: 'delete', patch: null, filters: { id: 'run-1', user_id: 'user-1' } },
+      { table: 'runs', kind: 'update', patch: { race_id: null, details: { race_type: '10k', avg_hr: 160 } }, filters: { id: 'run-1', user_id: 'user-1' } },
     ]);
-    expect(mocks.ops.some((o) => o.table === 'race_events' && o.kind === 'delete')).toBe(false);
+    expect(mocks.ops.some((o) => o.kind === 'delete')).toBe(false);
     const prova = useAppStore.getState().raceEvents[0];
     expect(prova).toMatchObject({ id: 'race-1', status: 'agendada', coach_balance: null, diploma_path: 'u/d.jpg' });
     expect(useAppStore.getState().runs).toEqual([]);
+    expect(await screen.findByText('Registo eliminado. A prova voltou a agendada.')).toBeInTheDocument();
+  });
+
+  it('«Anular» depois de eliminar a corrida: a corrida volta com o resultado, e a prova concluída com o balanço', async () => {
+    renderReg({ runIdToEdit: 'run-1' });
+    fireEvent.click(screen.getByTestId('race-record-remove-button'));
+    const popup = await screen.findByTestId('race-remove-record');
+    fireEvent.click(within(popup).getByLabelText(/Eliminar a corrida/));
+    fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(useAppStore.getState().runs).toHaveLength(1));
+    await waitFor(() => expect(useAppStore.getState().runs[0]).toMatchObject({ id: 'run-1', race_id: CORRIDA.race_id, details: CORRIDA.details }));
+    expect(useAppStore.getState().raceEvents[0]).toMatchObject({ status: 'concluida', coach_balance: 'Boa.' });
+    expect(mocks.ops.some((o) => o.kind === 'delete')).toBe(false);
   });
 
   it('«Eliminar só o resultado»: a corrida fica como treino, sem os campos do resultado', async () => {
     renderReg({ runIdToEdit: 'run-1' });
     fireEvent.click(screen.getByTestId('race-record-remove-button'));
     const popup = await screen.findByTestId('race-remove-record');
-    fireEvent.click(within(popup).getByLabelText(/Eliminar só o resultado/));
+    expect(within(popup).getByLabelText(/Eliminar só o resultado/)).toBeChecked();
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
 
     await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('agendada'));
