@@ -8,6 +8,11 @@ import { createHash } from 'node:crypto';
    arranque, no index.html) entra pelo seu hash sha256, calculado aqui sobre o HTML final — se
    alguém o mudar, o hash acompanha.
 
+   'wasm-unsafe-eval' (2026-12-25): o motor que mede a técnica por vídeo é WebAssembly, e sem isto
+   o browser recusa compilá-lo. Só deixa compilar WebAssembly: eval() e new Function() continuam
+   proibidos ('unsafe-eval' não entra). O motor e o modelo são ficheiros da própria app
+   (src/lib/poseEngine.js), por isso connect-src e o resto não mudam.
+
    style-src leva 'unsafe-inline': o React escreve style={{…}} pelo CSSOM (que a CSP não
    bloqueia), mas as cenas da Carol (CarolCena.jsx) entram por innerHTML com style="--i:N"
    nos caminhos (o atraso de cada traço), e o <style> do logo de arranque vive no index.html.
@@ -43,7 +48,7 @@ export function cspFor(html) {
   const { scripts } = inlineHashes(html);
   const directives = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", ...scripts],
+    ["script-src", "'self'", "'wasm-unsafe-eval'", ...scripts],
     // Sem hashes de <style>: com um hash na lista, o browser ignora o 'unsafe-inline'.
     ["style-src", "'self'", "'unsafe-inline'"],
     ["img-src", "'self'", 'data:', 'blob:', SUPABASE_ORIGIN],

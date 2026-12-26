@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { entryBuildId } from './src/lib/buildId.js';
 import { injectCsp } from './src/lib/csp.js';
+import { poseEngine } from './src/lib/poseEngine.js';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
@@ -89,6 +90,7 @@ export default defineConfig({
     react(),
     appBuildId(),
     contentSecurityPolicy(),
+    poseEngine(),
   ],
   resolve: {
     alias: {
