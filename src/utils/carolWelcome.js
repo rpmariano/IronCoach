@@ -440,10 +440,16 @@ const minutosAte = (hora, hour, minute) => {
   return (hh * 60 + mm) - (hour * 60 + minute);
 };
 
+/* As fatias que decidem se a conta é nova: treinos, refeições, corpo, provas e planos (nomes dos pedidos do store).
+   Só uma destas falhada tira o «primeiro dia»; a água, os check-ins ou as sapatilhas não dizem nada sobre isso
+   (revisão de 3d4bf6bc). */
+export const FIRST_DAY_SLICES = ['training', 'meals', 'bodyAssessments', 'raceEvents', 'coachPlans', 'coachPlanItems'];
+export const firstDaySliceFailed = (failedSlices) => FIRST_DAY_SLICES.some((k) => !!failedSlices?.[k]);
+
 /** O primeiro dia do Início (Home.jsx): sem registos nem prova marcada. */
 function isFirstDay(data, hoje) {
-  // Com uma fatia do carregamento falhada, vazio não é a conta nova (21.ª crítica, n.º 2; o mesmo do Home).
-  if (Object.keys(data.failedSlices || {}).length) return false;
+  // Com uma fatia que o decide falhada, vazio não é a conta nova (21.ª crítica, n.º 2; o mesmo do Home).
+  if (firstDaySliceFailed(data.failedSlices)) return false;
   const provaMarcada = (data.raceEvents || []).some((e) => e?.status !== 'concluida' && String(e?.date).slice(0, 10) >= hoje);
   return !hasAnyRecord(data) && !provaMarcada;
 }

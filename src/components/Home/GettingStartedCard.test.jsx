@@ -79,6 +79,14 @@ describe('GettingStartedCard', () => {
   });
 
   // 21.ª crítica, n.º 2: com uma fatia falhada, listas vazias não são «nada registado».
+  // Revisão de 3d4bf6bc: a água falhada não decide nada sobre «começar».
+  it('aparece com uma fatia que não o decide falhada (água)', () => {
+    useAppStore.setState({ failedSlices: { waterLogs: true } });
+    const { container } = render(<GettingStartedCard onAction={() => {}} />);
+    expect(container).not.toBeEmptyDOMElement();
+    useAppStore.setState({ failedSlices: {} });
+  });
+
   it('não aparece com uma fatia do carregamento falhada', () => {
     useAppStore.setState({ failedSlices: { training: true } });
     const { container } = render(<GettingStartedCard onAction={() => {}} />);

@@ -70,6 +70,17 @@ describe('Home — o primeiro dia não nega o plano que ela escreveu', () => {
   });
 
   // 21.ª crítica, n.º 2: uma fatia falhada deixava as listas vazias, e a conta parecia nova.
+  // Revisão de 3d4bf6bc: só as fatias que o decidem; a água ou os check-ins falhados não tiram o primeiro dia.
+  it('com uma fatia que não o decide falhada (água, check-ins): o cartão do primeiro dia fica', () => {
+    useAppStore.setState({ failedSlices: { waterLogs: true, dailyCheckins: true } });
+    try {
+      renderHome();
+      expect(screen.getByTestId('first-day-card')).toBeInTheDocument();
+    } finally {
+      useAppStore.setState({ failedSlices: {} });
+    }
+  });
+
   it('com uma fatia do carregamento falhada: sem o cartão do primeiro dia', () => {
     useAppStore.setState({ failedSlices: { training: true } });
     try {

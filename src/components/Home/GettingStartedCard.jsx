@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { buildGettingStarted, isGettingStartedComplete } from '../../utils/gettingStarted';
+import { firstDaySliceFailed } from '../../utils/carolWelcome';
 import useTodayISO from '../../utils/useTodayISO';
 import '../../styles/v2-inicio-pecas.css';
 
@@ -28,7 +29,7 @@ export default function GettingStartedCard({ onAction }) {
   // 2026-10-04: enquanto os dados não chegaram, listas vazias não são "nada registado".
   const dataPending = useAppStore((s) => s.dataPending);
   // Com uma fatia falhada, listas vazias também não são «nada registado» (21.ª crítica, n.º 2).
-  const failed = useAppStore((s) => Object.keys(s.failedSlices || {}).length > 0);
+  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices));
   const userId = profile?.id;
   const today = useTodayISO();
 
