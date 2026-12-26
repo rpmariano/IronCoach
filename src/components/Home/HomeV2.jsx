@@ -218,7 +218,7 @@ function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, 
             item={item}
             raceName={raceName}
             testPrefix="home-v2-today"
-            state={semEstado ? null : <span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
+            state={semEstado && !feito ? null : <span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
           />
         );
         /* Com os treinos por ler ou falhados (revisão de 3d4bf6bc), o treino mostra-se sem estado e sem o toque que
@@ -466,7 +466,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
   /* Com os treinos nunca lidos, não se sabe o que falta (revisão de c4295d30): ontem dizia «Por registar» com
      «Registar», e a corrida ficava gravada duas vezes. A regra do «Hoje» (semEstado). */
-  const abertos = semEstado ? [] : openPlanItems(iso, { items, runs: records.allRuns || records.runs, gym: records.gym });
+  const abertos = openPlanItems(iso, { items, runs: records.allRuns || records.runs, gym: records.gym });
   const provaNoPlano = treinos.some((i) => isRacePlanItem(i) || i.isRace);
   const temRegistos = records.runs.length + records.gym.length + records.meals.length + records.body.length > 0;
   const passado = iso < today;
@@ -503,10 +503,10 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
                   item={item}
                   raceName={raceName}
                   testPrefix="home-v2-day"
-                  state={prova ? provaEstado : semEstado ? null : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'porRegistar' ? ' is-pending' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
+                  state={prova ? provaEstado : semEstado && estado !== 'feito' ? null : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'porRegistar' ? ' is-pending' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
                 />
                 {prova && registarProva}
-                {aberto && passado && onRegisterItem && (
+                {aberto && passado && !semEstado && onRegisterItem && (
                   <RegisterButton data-testid="home-v2-day-register" onClick={() => onRegisterItem(item)} what={planItemTitle(item, raceName)} />
                 )}
               </div>
@@ -698,10 +698,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* O que não se sabe fica de fora (revisão de 3d4bf6bc). Com os treinos por ler ou falhados, o dia mostra o que o
      plano diz, sem estado (feito, por registar, parcial): a corrida de hoje parecia por fazer. Com as provas por ler
      ou falhadas, um dia sem treino não diz «Livre» nem «Descanso»: pode ser dia de prova. */
+  /* Não saber só vale para a ausência (revisão de aa1aa603): o que o store já mostra feito (um item concluído, ou o dia
+     com o registo desse tipo) continua feito; o resto fica planeado. */
   const statusOf = (iso, items) => {
-    let e = treinosIncertos
-      ? { ...dayStatus(iso, { today, items, raceEvents, runs: [], gym: [], agora: new Date(agoraMin * 60000) }), state: 'planeado' }
-      : statusLido(iso, items);
+    let e = statusLido(iso, items);
+    if (treinosIncertos && e.state !== 'feito' && e.state !== 'provaRegistada') e = { ...e, state: 'planeado' };
     if (provasIncertas && (e.kind === 'livre' || e.kind === 'descanso')) e = { ...e, kind: null };
     // «Livre» quer dizer sem plano e sem treino: com os itens ou os treinos nunca lidos, não se sabe (revisão de c4295d30).
     else if ((itensIncertos || treinosIncertos) && e.kind === 'livre') e = { ...e, kind: null };

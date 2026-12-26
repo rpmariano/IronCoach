@@ -380,14 +380,6 @@ export default function Calendar({ header = null }) {
     const abertos = openPlanItems(selectedDayStr, { items, runs, gym: gymSessions });
     const temRegisto = (kind) => (kind === 'corrida' ? runs : gymSessions || [])?.some((r) => r?.date === selectedDayStr);
     const passou = selectedDayStr < hojeISO;
-    if (!treinosLidos) {
-      return liveItems(items).filter((i) => i.status !== 'cancelado' && i.kind !== 'descanso').map((item) => {
-        const prova = isRacePlanItem(item) || !!item.isRace;
-        if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
-        if (prova && provaNaAgenda) return null;
-        return { item, estado: null };
-      }).filter(Boolean);
-    }
     return liveItems(items).filter((i) => i.status !== 'cancelado').map((item) => {
       const prova = isRacePlanItem(item) || !!item.isRace;
       if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
@@ -395,7 +387,9 @@ export default function Calendar({ header = null }) {
       if (item.kind === 'descanso') return isMealOnlyItem(item) || hasRecords || passou ? null : { item, estado: null };
       /* Um treino do plano no dia da prova (18.ª crítica, P2: a rodagem de 18 km não se assinalava). */
       const naProva = provaNaAgenda && !prova;
-      if (abertos.includes(item) || (prova && item.status === 'pendente')) return { item, estado: passou ? 'Por registar' : 'Por fazer', registar: !prova && selectedDayStr <= hojeISO, naProva };
+      /* Com os treinos por ler, falhados ou presos, não se sabe o que falta (revisão de 0e5e6a63): sem estado nem
+         «Registar» (registava a dobrar). O que se sabe feito continua «Feito» (revisão de aa1aa603). */
+      if (abertos.includes(item) || (prova && item.status === 'pendente')) return treinosLidos ? { item, estado: passou ? 'Por registar' : 'Por fazer', registar: !prova && selectedDayStr <= hojeISO, naProva } : { item, estado: null, naProva };
       return temRegisto(item.kind) ? null : { item, estado: 'Feito' };
     }).filter(Boolean);
   })();
@@ -419,7 +413,8 @@ export default function Calendar({ header = null }) {
           runsByDay={runsByDay}
           allRuns={runs}
           allGym={gymSessions}
-          planByDay={treinosLidos ? planByDay : null}
+          planByDay={planByDay}
+          treinosIncertos={!treinosLidos}
           canceladas={canceladas}
           gymByDay={gymByDay}
           mealsByDay={mealsByDay}
