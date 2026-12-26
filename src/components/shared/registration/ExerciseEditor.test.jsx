@@ -179,7 +179,7 @@ describe('ExerciseEditor', () => {
     abrir('Prensa');
     fireEvent.click(screen.getByLabelText(/^Remover série 2 /));
     expect(state()[0].sets).toHaveLength(1);
-    menu('Prensa', 'Eliminar Prensa');
+    menu('Prensa', 'Remover Prensa');
     expect(state()).toHaveLength(0);
   });
 
@@ -355,11 +355,11 @@ describe('o foco ao eliminar um exercício', () => {
   it('vai ao vizinho; sem nenhum, a «Adicionar exercício»', async () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' }), newExercise({ name: 'Remo', type: 'forca' })]} />);
     abrir('Prensa');
-    menu('Prensa', 'Eliminar Prensa');
+    menu('Prensa', 'Remover Prensa');
     await new Promise((r) => setTimeout(r, 5));
     expect(document.activeElement?.textContent).toMatch(/Remo/);
     abrir('Remo');
-    menu('Remo', 'Eliminar Remo');
+    menu('Remo', 'Remover Remo');
     await new Promise((r) => setTimeout(r, 5));
     expect(screen.getByTestId('exed-add')).toHaveFocus();
   });

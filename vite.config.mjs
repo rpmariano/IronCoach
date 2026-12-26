@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { entryBuildId } from './src/lib/buildId.js';
 import { injectCsp } from './src/lib/csp.js';
+import { externalHosts } from './src/lib/externalHosts.js';
 import { poseEngine } from './src/lib/poseEngine.js';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -91,6 +92,7 @@ export default defineConfig({
     appBuildId(),
     contentSecurityPolicy(),
     poseEngine(),
+    externalHosts(),
   ],
   resolve: {
     alias: {

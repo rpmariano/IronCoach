@@ -35,6 +35,8 @@ const kneeAngle = (p) => angleAt(p.hip, p.knee, p.ankle);
 const hipAngle = (p) => angleAt(p.shoulder, p.hip, p.knee);
 const trunkLean = (p) => leanUp(p.hip, p.shoulder);
 
+const handHeight = (p) => p.shoulder.y - p.wrist.y;
+
 const curl = {
   kind: 'curl',
   needs: ['shoulder', 'elbow', 'wrist', 'hip'],
@@ -76,7 +78,8 @@ const curl = {
           const moved = (s) => s[turn.i] - Math.min(...rest.map((i) => s[i]));
           const alone = moved(upper);
           const toTrunk = moved(upper.map((v, i) => (v == null || trunk[i] == null ? null : v + trunk[i])));
-          return { i: turn.i, value: Math.min(alone, toTrunk), calm: Math.max(Math.abs(alone), Math.abs(toTrunk)) };
+          const there = [turn.i, ...rest].map((i) => Math.max(Math.abs(upper[i]), Math.abs(upper[i] + trunk[i])));
+          return { i: turn.i, value: Math.min(alone, toTrunk), calm: Math.max(Math.abs(alone), Math.abs(toTrunk)), held: Math.max(...there) };
         });
       },
       draw: (p) => [...arm(p), bar(p.shoulder, p.hip, 'reference')],
@@ -92,7 +95,9 @@ const curl = {
           const lo = Math.min(...part);
           const mid = median(part);
           const i = before.i + part.indexOf(hi - mid > mid - lo ? hi : lo);
-          return { i, value: hi - lo };
+          // Mais do que isto não é balanço: é baixar-se para o peso.
+          if (hi - lo > CURL.trunk.most) return { i, value: null };
+          return { i, value: hi - lo, held: Math.max(Math.abs(hi), Math.abs(lo)) };
         });
       },
       draw: (p) => [bar(p.hip, p.shoulder), vertical(p.hip, dist(p.hip, p.shoulder))],
@@ -105,6 +110,7 @@ const squat = {
   needs: ['hip', 'knee', 'ankle'],
   signal: kneeAngle,
   downTo: 'min',
+  rest: 'max',
   draw: leg,
   points: [
     {
@@ -137,6 +143,7 @@ const squat = {
           return {
             i: t.i,
             value: rise >= SQUAT.heelRise.bad ? turned : Math.min(turned, SQUAT.heel.bad - 1),
+            held: Math.abs(tilt[t.i]),
             calm: rise <= SQUAT.heelRise.good ? Math.abs(turned) : Math.max(turned, SQUAT.heel.good + 1),
           };
         });
@@ -164,6 +171,7 @@ const deadlift = {
 
 const romanian = {
   ...deadlift,
+  rest: 'max', // começa e acaba de pé: o que passa disso é apanhar ou pousar a barra
   points: [
     lockout,
     {
@@ -184,7 +192,8 @@ const press = {
   needs: ['shoulder', 'elbow', 'wrist', 'hip'],
   // A altura da mão acima do ombro, em troncos: com os cotovelos abertos, o ângulo do cotovelo visto
   // de lado não acompanha o movimento.
-  signal: (p, { torso }) => (p.shoulder.y - p.wrist.y) / torso,
+  signal: handHeight,
+  inTorsos: true,
   downTo: 'min',
   draw: arm,
   points: [
@@ -200,7 +209,10 @@ const press = {
     {
       id: 'press_baixo',
       ...PRESS.bottom,
-      values: ({ turns }) => at(turns, 'min', { edges: false }).map((t) => ({ i: t.i, value: t.value })),
+      values: ({ turns, bothSides, scale }) => {
+        const height = bothSides(['shoulder', 'wrist'])(handHeight);
+        return at(turns, 'min', { edges: false }).map((t) => ({ i: t.i, value: height[t.i] == null ? null : height[t.i] / scale[t.i] }));
+      },
       draw: (p) => [...arm(p), bar({ x: p.wrist.x, y: p.shoulder.y }, p.shoulder, 'reference')],
     },
     {
@@ -214,7 +226,7 @@ const press = {
         return withSides(turns, 'max').filter((r) => !r.turn.edge).map(({ turn, before, after }) => {
           const rest = [before, after].filter(Boolean).map((t) => back[t.i]);
           const value = back[turn.i] - median(rest);
-          return { i: turn.i, value, calm: Math.abs(value) };
+          return { i: turn.i, value, calm: Math.abs(value), held: Math.max(Math.abs(back[turn.i]), ...rest.map(Math.abs)) };
         });
       },
       draw: (p) => [bar(p.hip, p.shoulder), vertical(p.hip, dist(p.hip, p.shoulder))],

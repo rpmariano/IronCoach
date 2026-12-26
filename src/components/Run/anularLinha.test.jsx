@@ -116,6 +116,6 @@ it('ginásio, o contrário: eliminar o exercício tira o aviso da série', async
   fireEvent.click(screen.getByLabelText(/^Remover série 1 /)); await sleep(10);
   expect(screen.getByText('Série removida.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Prensa' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar Prensa' })); await sleep(10);
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Prensa' })); await sleep(10);
   expect(screen.queryByText('Série removida.')).toBeNull();
 });

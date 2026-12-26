@@ -13,40 +13,47 @@ export const SEEN = {
   outside: 0.02,        // fora da imagem por mais do que isto (fração do lado): está cortada
   maxUnseen: 0.3,       // fração das imagens da série em que as necessárias podem faltar
   maxGapS: 0.4,         // um buraco maior do que isto não se mede por cima
+  blinkS: 0.15,         // um buraco até isto é uma imagem má: o resto da curva diz o que lá estava
+  nearS: 0.25,          // uma viragem a menos disto de um buraco pode ter sido lá dentro: não conta
 };
 
 export const FRAMING = {
   minTorso: 0.12,       // tronco / lado menor da imagem: abaixo, está longe demais
-  maxShoulders: 0.55,   // largura dos ombros / tronco: acima, está virado para a câmara
+  maxShoulders: 0.3,    // distância entre os ombros / tronco: acima, a câmara está a mais de 20 a 25° do perfil
   maxFeetDrift: 0.3,    // os tornozelos, em troncos: acima, a câmara mexeu-se
   maxHipDrift: 0.5,     // sem tornozelos à vista (curl e press), pela anca, que mexe mais
 };
 
 export const REPS = {
   min: 2,
-  hysteresis: 0.5,      // fração da amplitude da série que um movimento tem de fazer para contar
+  hysteresis: 0.35,     // fração dessa amplitude que conta como viragem lá dentro
+  alike: 0.55,          // o movimento mais pequeno da série, face ao maior: abaixo, é outra coisa
+  stray: 0.25,          // uma ponta que passa das outras viragens por mais do que isto é cortada
+  reached: 0.1,         // e a série começa quando se chega a isto do nível delas
   complete: 0.9,        // uma descida cortada pelo fim do vídeo só se cronometra se chegou a isto
 };
 
 /** Quando começa e acaba uma descida: a velocidade face à maior dessa descida e à amplitude. */
-export const TEMPO_EDGES = { ofPeak: 0.15, ofRangePerS: 0.12, pausedLeft: 0.25 };
+export const TEMPO_EDGES = { ofPeak: 0.15, ofRangePerS: 0.12, pausedLeft: 0.25, off: 0.06 };
 
 /** Amplitude mínima do sinal que conta as repetições (graus; no press, troncos). */
 export const MIN_RANGE = { curl: 40, squat: 35, hinge: 30, press: 0.3 };
 
-/** Descida: limite 1,7 s, com folga de 0,3 s. Precisa de duas descidas cronometradas. */
-export const TEMPO = { bad: 1.4, good: 2.0, minCount: 2 };
+/* Descida: limite 1,7 s, com folga de 0,3 s. Precisa de duas descidas cronometradas. As duas contas
+   (reps.js) deixam de fora o princípio e o fim, lentos demais para se verem: `whole` e `crossed`
+   repõem-nos, para um movimento que acelera e trava por igual. */
+export const TEMPO = { bad: 1.4, good: 2.0, minCount: 2, whole: 1.1, crossed: 1.45 };
 
 export const CURL = {
   bottom: { bad: 145, good: 165 },       // cotovelo em baixo; limite 155
   top: { bad: 75, good: 55 },            // cotovelo em cima; limite 65
-  elbow: { bad: 30, good: 10 },          // avanço do braço entre baixo e cima; limite 20
-  trunk: { bad: 20, good: 5 },           // vaivém do tronco em cada repetição; limite 10
+  elbow: { bad: 30, good: 10, held: 20 },          // avanço do braço entre baixo e cima; limite 20
+  trunk: { bad: 20, good: 5, held: 8, most: 40 }, // vaivém do tronco em cada repetição; limite 10
 };
 
 export const SQUAT = {
   depth: { bad: 20, good: 0 },           // coxa face à horizontal, em baixo (positivo: anca acima); limite 10
-  heel: { bad: 20, good: 5 },            // quanto o pé se inclina; limite 10
+  heel: { bad: 20, good: 5, held: 7 },            // quanto o pé se inclina; limite 10
   heelRise: { bad: 0.06, good: 0.04 },   // quanto o calcanhar sobe, em coxas: tem de concordar
 };
 
@@ -58,7 +65,7 @@ export const HINGE = {
 export const PRESS = {
   top: { bad: 145 },                     // cotovelo em cima; limite 155. Sem «está bem»: ver exercises.js
   bottom: { bad: 0.5, good: 0.3 },       // mão acima do ombro em baixo, em troncos; limite 0,4
-  trunk: { bad: 20, good: 5 },           // quanto o tronco recua ao empurrar; limite 10
+  trunk: { bad: 20, good: 5, held: 8 },           // quanto o tronco recua ao empurrar; limite 10
 };
 
 /** Quantos pontos se mostram, no máximo. */

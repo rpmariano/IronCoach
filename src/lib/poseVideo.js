@@ -7,25 +7,31 @@
    Safari no iPhone, que manda no desenho disto:
    - o vídeo só descodifica imagens fora do ecrã depois de um play(), calado e com playsInline; se o
      play() for recusado (modo de poupança), segue-se na mesma;
-   - `seeked` às vezes não chega: cada salto tem um prazo, e a imagem aproveita-se se estiver lá;
+   - `seeked` às vezes não chega: olha-se também para `video.seeking`, e cada salto tem um prazo;
    - `seeked` pode chegar antes de a imagem nova estar pronta: espera-se por ela, com um teto curto;
    - a rotação já vem aplicada em videoWidth/videoHeight e no drawImage. Mede-se sempre sobre um
      canvas, por isso a largura e a altura que saem daqui são as da imagem direita;
-   - as páginas têm pouca memória: um canvas só, pequeno, e tudo libertado no fim. */
+   - as páginas têm pouca memória, e poucos contextos WebGL: um canvas só para as imagens, um para o
+     motor, e tudo libertado no fim. */
 
 const MAX_SECONDS = 15;
 const SPARE_SECONDS = 0.5;     // um vídeo «de 15 s» do telemóvel traz mais uns décimos
 const FPS = 15;
 const MAX_SIDE = 720;          // o modelo reduz para 256: mais do que isto só gasta memória
 const OPEN_MS = 20000;
-const ENGINE_MS = 120000;      // inclui descarregar 23 MB numa rede fraca
-const MEASURE_MS = 120000;
+const DOWNLOAD_MS = 120000;    // 12 MB comprimidos, numa rede fraca
+const ENGINE_MS = 60000;       // já descarregado: compilar e carregar o modelo
+const WORK_MS = 150000;        // tudo o que vem depois de descarregar, num telemóvel lento
+const GRAB_MS = 20000;         // as imagens do resultado
+const RETRY_MS = 1000;         // quanto um motor cancelado ainda faz esperar o seguinte
 const SEEK_MS = 2000;
+const POLL_MS = 40;
 const PAINT_MS = 120;
 const MAX_LOST = 8;            // saltos seguidos sem imagem: o vídeo não se consegue percorrer
-const GPU_TRIAL = 12;          // sem ninguém nestas primeiras imagens, desconfia-se da placa gráfica
+const PROBE = 8;               // imagens em que a CPU confirma que não há mesmo ninguém
 
-/** `code`: 'video', 'longo', 'motor' ou 'cancelado'. Os três primeiros têm texto em technique/texts.js. */
+/** `code`: 'video', 'longo', 'motor', 'rede' ou 'cancelado'. Todos menos o último têm texto em
+ *  technique/texts.js. */
 export class PoseVideoError extends Error {
   constructor(code, cause) {
     super(code, { cause });
@@ -102,30 +108,52 @@ async function openVideo(file, signal) {
   }
 }
 
+/** Espera que o salto acabe, pelo evento ou por `seeking`: no iPhone o evento às vezes não chega. */
+function seekEnd(video) {
+  let stop;
+  const done = new Promise((resolve, reject) => {
+    const check = setInterval(() => { if (!video.seeking) resolve(); }, POLL_MS);
+    const fail = () => reject(video.error || new Error('video'));
+    video.addEventListener('seeked', resolve);
+    video.addEventListener('error', fail);
+    stop = () => {
+      clearInterval(check);
+      video.removeEventListener('seeked', resolve);
+      video.removeEventListener('error', fail);
+    };
+  });
+  done.catch(() => {}); // sem salto por fazer, ninguém está à espera
+  return { done, stop };
+}
+
 /** Leva o vídeo a `t`. Devolve o tempo da imagem que ficou, ou null se não há imagem. */
 async function seekTo(video, t, signal) {
   let painted = null;
   let onPaint = () => {};
   const paint = new Promise((resolve) => { onPaint = resolve; });
   const handle = video.requestVideoFrameCallback?.((_, meta) => { painted = meta?.mediaTime ?? null; onPaint(); });
+  const end = seekEnd(video);
   try {
     if (Math.abs(video.currentTime - t) > 1e-4 || video.seeking) {
-      const arrived = videoEvent(video, ['seeked']);
       video.currentTime = t;
       try {
-        await within(arrived, SEEK_MS, 'video', signal);
+        await within(end.done, SEEK_MS, 'video', signal);
       } catch (e) {
         if (e.code === 'cancelado' || video.error) throw e;
-        if (video.seeking || video.readyState < 2) return null;
       }
+      if (video.seeking || video.readyState < 2) return null;
       if (handle != null) await Promise.race([paint, pause(PAINT_MS)]);
     }
     // O tempo verdadeiro da imagem, se for desta: a do salto anterior pode chegar atrasada.
     return painted != null && painted > t - 0.05 && painted < t + 0.02 ? painted : t;
   } finally {
+    end.stop();
     if (handle != null) video.cancelVideoFrameCallback?.(handle);
   }
 }
+
+// O Safari guarda a memória de um canvas até lhe tirarem o tamanho.
+const emptyCanvas = (canvas) => { canvas.width = 0; canvas.height = 0; };
 
 function canvasFor(video, maxSide) {
   const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
@@ -135,60 +163,112 @@ function canvasFor(video, maxSide) {
   const context = canvas.getContext('2d');
   return {
     canvas,
-    draw: () => context.drawImage(video, 0, 0, canvas.width, canvas.height),
-    // O Safari guarda a memória de um canvas até lhe tirarem o tamanho.
-    free: () => { canvas.width = 0; canvas.height = 0; },
+    draw: () => {
+      if (!context) throw new PoseVideoError('motor'); // sem memória para mais um canvas
+      try {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      } catch (e) {
+        throw new PoseVideoError('video', e);
+      }
+    },
+    free: () => emptyCanvas(canvas),
   };
 }
 
+const enginePath = () => `${import.meta.env.BASE_URL}${__POSE_ENGINE_PATH__}/vision_wasm_internal`;
+
+/* Descarregar é a parte demorada e a que depende da rede: faz-se aqui, e não dentro do motor, para se
+   poder cancelar a sério e para uma falha de rede não parecer um telemóvel que não dá. O modelo e o
+   WebAssembly entregam-se já ao motor: são 23 MB, e não se podem descarregar outra vez se o browser não
+   os guardar. O arranque (vision_wasm_internal.js, 0,3 MB) é o motor que o põe na página. */
+async function download(signal) {
+  const stop = new AbortController();
+  const get = async (url) => {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new PoseVideoError('motor', new Error(`${res.status} ${url}`));
+    return res.arrayBuffer();
+  };
+  const files = Promise.all([
+    get(`${import.meta.env.BASE_URL}pose/pose_landmarker_full.task`),
+    get(`${enginePath()}.js`),
+    get(`${enginePath()}.wasm`),
+  ]);
+  // Se o código falha e os ficheiros chegam, a rede está boa: é outra coisa.
+  const code = import('@mediapipe/tasks-vision').catch(async (e) => { await files; throw new PoseVideoError('motor', e); });
+  try {
+    const [{ PoseLandmarker }, [model, , wasm]] = await within(Promise.all([code, files]), DOWNLOAD_MS, 'rede', signal);
+    return { PoseLandmarker, model: new Uint8Array(model), wasm };
+  } finally {
+    stop.abort(); // cancelado, sem tempo ou falhado: o que ainda vinha a caminho para já
+  }
+}
+
 /* O motor põe-se em variáveis globais enquanto arranca: dois ao mesmo tempo (cancelar e tentar outra
-   vez) trocavam-se. Arrancam um de cada vez, mas um que encrave não prende os seguintes para sempre. */
+   vez) trocavam-se. Arrancam um de cada vez, mas um que encrave não prende os seguintes: cancelado,
+   deixa de contar ao fim de um instante. */
 let starting = Promise.resolve();
 
-function startEngine(delegate) {
+function startEngine({ PoseLandmarker, model, wasm }, delegate, surface, signal) {
   const mine = starting.then(async () => {
-    const { PoseLandmarker } = await import('@mediapipe/tasks-vision');
-    const base = import.meta.env.BASE_URL;
-    const engine = `${base}${__POSE_ENGINE_PATH__}/vision_wasm_internal`;
+    stopIfCancelled(signal);
+    const engine = enginePath();
     const before = new Set(document.body.querySelectorAll('script'));
+    let fail;
+    const failed = new Promise((_, reject) => { fail = reject; });
+    const given = {
+      instantiateWasm: (imports, done) => {
+        WebAssembly.instantiate(wasm, imports).then(({ instance, module }) => done(instance, module)).catch(fail);
+        return {};
+      },
+    };
+    window.Module = given; // é daqui que o motor o lê ao arrancar
     try {
-      return await PoseLandmarker.createFromOptions(
+      return await Promise.race([failed, PoseLandmarker.createFromOptions(
         { wasmLoaderPath: `${engine}.js`, wasmBinaryPath: `${engine}.wasm` },
-        { baseOptions: { modelAssetPath: `${base}pose/pose_landmarker_full.task`, delegate }, runningMode: 'VIDEO', numPoses: 1 },
-      );
+        { baseOptions: { modelAssetBuffer: model, delegate }, canvas: surface, runningMode: 'VIDEO', numPoses: 1 },
+      )]);
     } finally {
+      if (window.Module === given) delete window.Module;
       document.body.querySelectorAll('script').forEach((s) => { if (!before.has(s) && s.src.includes(engine)) s.remove(); });
     }
   });
-  starting = Promise.race([mine.catch(() => {}), pause(ENGINE_MS)]);
+  const dropped = new Promise((resolve) => { signal?.addEventListener('abort', () => setTimeout(resolve, RETRY_MS), { once: true }); });
+  starting = Promise.race([mine.catch(() => {}), pause(ENGINE_MS), dropped]);
   return mine;
 }
 
-const closeQuietly = (engine) => { try { engine.close(); } catch { /* já estava fechado */ } };
-
-async function openEngine(delegate, signal) {
-  const work = startEngine(delegate);
+/** Fecha o motor e larga o contexto WebGL: o browser só deixa ter uns poucos, e o close() não o faz. */
+function closeEngine(engine, surface) {
+  try { engine?.close(); } catch { /* já estava fechado */ }
   try {
-    return await within(work, ENGINE_MS, 'motor', signal);
+    (surface.getContext('webgl2') || surface.getContext('webgl'))?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch { /* sem WebGL não há nada a largar */ }
+  emptyCanvas(surface);
+}
+
+async function openEngine(kit, delegate, signal, deadline) {
+  const surface = document.createElement('canvas');
+  const work = startEngine(kit, delegate, surface, signal);
+  try {
+    const engine = await within(work, Math.min(ENGINE_MS, Math.max(0, deadline - Date.now())), 'motor', signal);
+    return { engine, close: () => closeEngine(engine, surface) };
   } catch (e) {
-    work.then(closeQuietly, () => {}); // chegou tarde: ninguém o vai usar
+    work.then((late) => closeEngine(late, surface), () => closeEngine(null, surface)); // chegou tarde: ninguém o vai usar
     throw e;
   }
 }
 
-/** Percorre o vídeo com um motor. Lança 'gpu' (interno) se a placa gráfica não der conta. */
-async function walk({ video, picture, delegate, seconds, signal, onProgress, deadline }) {
-  const engine = await openEngine(delegate, signal);
+/** Percorre o vídeo com um motor, nos momentos dados. Lança 'gpu' (interno) se a placa gráfica falhar. */
+async function walk({ video, picture, kit, delegate, moments, signal, onProgress, deadline }) {
+  const { engine, close } = await openEngine(kit, delegate, signal, deadline);
   try {
-    const total = Math.max(1, Math.floor(seconds * FPS));
     const frames = [];
     let lost = 0;
     let stamp = 0;
-    let found = 0;
-    for (let k = 0; k < total; k += 1) {
+    for (let k = 0; k < moments.length; k += 1) {
       stopIfCancelled(signal);
       if (Date.now() > deadline) throw new PoseVideoError('motor');
-      const t = await seekTo(video, k / FPS, signal);
+      const t = await seekTo(video, moments[k], signal);
       if (t == null) {
         lost += 1;
         if (lost >= MAX_LOST) throw new PoseVideoError('video');
@@ -203,18 +283,18 @@ async function walk({ video, picture, delegate, seconds, signal, onProgress, dea
         } catch (e) {
           throw new PoseVideoError(delegate === 'GPU' ? 'gpu' : 'motor', e);
         }
-        if (points) found += 1;
         frames.push({ t, points: points && points.map(({ x, y, visibility }) => ({ x, y, visibility })) });
-        if (delegate === 'GPU' && frames.length === GPU_TRIAL && !found) throw new PoseVideoError('gpu');
       }
-      onProgress?.((k + 1) / total);
+      onProgress?.((k + 1) / moments.length);
       await pause(0); // o ecrã respira, e o botão de cancelar responde
     }
     return frames;
   } finally {
-    closeQuietly(engine);
+    close();
   }
 }
+
+const anyone = (frames) => frames.some((f) => f.points);
 
 /**
  * Os pontos do corpo ao longo do vídeo, prontos para analyzeTechnique.
@@ -232,17 +312,33 @@ export async function measurePoseVideo(file, { signal, onProgress } = {}) {
   try {
     if (video.duration > MAX_SECONDS + SPARE_SECONDS) throw new PoseVideoError('longo');
     const { width, height } = picture.canvas;
-    const run = (delegate) => {
+    onProgress?.(0);
+    const kit = await download(signal);
+    const deadline = Date.now() + WORK_MS;
+    const total = Math.max(1, Math.floor(Math.min(video.duration, MAX_SECONDS) * FPS));
+    const all = Array.from({ length: total }, (_, k) => k / FPS);
+    const run = (delegate, moments = all, progress = onProgress) => walk({ video, picture, kit, delegate, moments, signal, onProgress: progress, deadline });
+    const onCpu = async () => {
       onProgress?.(0);
-      return walk({ video, picture, delegate, signal, onProgress, seconds: Math.min(video.duration, MAX_SECONDS), deadline: Date.now() + ENGINE_MS + MEASURE_MS });
+      return { frames: await run('CPU'), width, height, delegate: 'CPU' };
     };
+    let frames;
     try {
-      return { frames: await run('GPU'), width, height, delegate: 'GPU' };
+      frames = await run('GPU');
     } catch (e) {
       // Só se tenta outra vez pelo que a placa gráfica pode ter causado.
       if (e.code !== 'gpu' && !(e.code === 'motor' && e.cause)) throw e;
-      return { frames: await run('CPU'), width, height, delegate: 'CPU' };
+      return await onCpu();
     }
+    /* Ninguém no vídeo todo: ou não há mesmo, ou a placa gráfica não dá conta. A CPU confirma em
+       poucas imagens. Desistir da placa logo no início não serve: quem se filma sozinho demora a
+       chegar ao lugar. */
+    if (!anyone(frames)) {
+      const some = Array.from({ length: Math.min(PROBE, total) }, (_, k) => all[Math.floor(((k + 0.5) * total) / Math.min(PROBE, total))]);
+      const seen = await run('CPU', some, null).catch((e) => { if (e.code === 'cancelado') throw e; return []; });
+      if (anyone(seen)) return await onCpu();
+    }
+    return { frames, width, height, delegate: 'GPU' };
   } finally {
     picture.free();
     close();
@@ -259,8 +355,9 @@ export async function grabVideoFrames(file, times, { signal, maxSide = MAX_SIDE 
   const picture = canvasFor(video, maxSide);
   try {
     const images = new Map();
+    const deadline = Date.now() + GRAB_MS;
     for (const t of [...new Set(times)].filter((x) => x != null).sort((a, b) => a - b)) {
-      if (await seekTo(video, t, signal) != null) {
+      if (Date.now() < deadline && await seekTo(video, t, signal) != null) {
         picture.draw();
         images.set(t, picture.canvas.toDataURL('image/jpeg', 0.85));
       }

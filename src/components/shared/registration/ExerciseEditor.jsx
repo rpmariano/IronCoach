@@ -12,7 +12,7 @@ import ComoSeFaz from '../howto/ComoSeFaz';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
   newExercise, newSet, nudgeSet, renameExercise, setSuggestion, toggleSetDone,
-  repUnitOf,
+  repUnitOf, typeSetValue, weightHint,
 } from '../../../utils/gymSets';
 
 /* Os exercícios de uma sessão de ginásio — registo unificado, F1
@@ -30,7 +30,8 @@ import {
      2026-10-18);
    · cardio: tempo, distância e voltas consoante o exercício (decisão 4);
    · "+ Do Armário": a pesquisa no catálogo pessoal (decisão 7).
-   O estado vive em quem o usa: `exercises` + `onChange(next)`. */
+   O estado vive em quem o usa: `exercises` + `onChange(next)`. `saved`: a editar um treino já gravado
+   (o peso sugerido não entra sozinho). */
 
 const quietBtn = 'v2-act is-icon shrink-0';
 
@@ -67,10 +68,11 @@ export function exerciseSummary(ex) {
     const min = Math.min(...v); const max = Math.max(...v);
     return min === max ? fmtNum(min) : `${fmtNum(min)}–${fmtNum(max)}`;
   };
-  const reps = range(ex.sets.map((s) => numOr(s.reps) ?? numOr(s.plan?.reps)));
-  /* O kg do plano só numa série por mexer (21.ª crítica, n.º 11): com as repetições escritas e o peso apagado de
-     propósito, o resumo dizia um peso que não está nos campos. */
-  const kg = range(ex.sets.map((s) => numOr(s.weight) ?? (numOr(s.reps) == null ? numOr(s.plan?.weight) : null)));
+  /* O alvo do plano só numa série por mexer (21.ª crítica, n.º 11): com um dos campos escrito, o outro vazio fica
+     vazio no pedido, e o resumo dizia um valor que não está nos campos. */
+  const porMexer = (s) => !s.done && numOr(s.reps) == null && numOr(s.weight) == null;
+  const reps = range(ex.sets.map((s) => numOr(s.reps) ?? (porMexer(s) ? numOr(s.plan?.reps) : null)));
+  const kg = range(ex.sets.map((s) => numOr(s.weight) ?? (porMexer(s) && !s.weightOff ? numOr(s.plan?.weight) : null)));
   const n = ex.sets.length;
   const unit = repUnitOf(ex) === 's' ? 's' : 'reps';
   return [n ? `${n} ${n === 1 ? 'série' : 'séries'}` : null, reps ? `${reps} ${unit}` : null, kg ? `${kg} kg` : null].filter(Boolean).join(' × ');
@@ -125,22 +127,9 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
   );
 }
 
-function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null }) {
-  const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
-  /* Série sem peso que parecia ter peso (21.ª crítica, n.º 11, decisão do Rui): o peso sugerido era só o texto de
-     exemplo, e a série gravava-se sem ele. Ao escrever as repetições, o peso sugerido entra no campo, à vista e
-     corrigível. Um peso apagado de propósito fica vazio (weightCleared). */
-  const weightCleared = useRef(new Set());
-  const typeReps = (s, sug, v) => {
-    const blankW = s.weight === '' || s.weight == null;
-    const sugW = sug?.weight;
-    const assume = String(v ?? '').trim() !== '' && blankW && !weightCleared.current.has(s.key) && sugW !== '' && sugW != null;
-    patchSet(s.key, assume ? { reps: v, weight: sugW } : { reps: v });
-  };
-  const typeWeight = (s, v) => {
-    if (String(v ?? '').trim() === '') weightCleared.current.add(s.key); else weightCleared.current.delete(s.key);
-    patchSet(s.key, { weight: v });
-  };
+function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, saved = false }) {
+  // Escrever e os botões passam pela mesma regra do peso (typeSetValue, utils/gymSets.js).
+  const type = (s, field, v) => onExercise(typeSetValue(ex, s.key, field, v, last, { saved }));
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
   /* Ao marcar ou desmarcar o ✓ a série troca de forma (linha verde ↔ campos) e o botão onde
@@ -154,7 +143,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
     setFocusSet(null);
   }, [focusSet, ex]);
   const toggleRef = (key) => (el) => { if (el) toggleRefs.current.set(key, el); };
-  const toggle = (key) => { onExercise(toggleSetDone(ex, key, last)); setFocusSet(key); };
+  const toggle = (key) => { onExercise(toggleSetDone(ex, key, last, { saved })); setFocusSet(key); };
   return (
     <div className="space-y-2 v2-exed-sets">
       {ex.sets.map((s, idx) => {
@@ -163,9 +152,8 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
         /* #95: a série feita fecha-se numa linha verde («Série 1 · 12 × 40 kg ✓»). Desmarcar o ✓
            reabre-a para corrigir. Com um valor impossível não se fecha: o erro ficava sem campo. */
         if (s.done && !setProblem(ex, s.key, 'reps') && !setProblem(ex, s.key, 'weight')) {
-          const reps = s.reps !== '' && s.reps != null ? s.reps : sug?.reps;
-          const kg = s.weight !== '' && s.weight != null ? s.weight : sug?.weight;
-          const txt = [reps ? `${reps} ${seconds ? 's' : 'reps'}` : null, kg ? `${String(kg).replace('.', ',')} kg` : null].filter(Boolean).join(' × ');
+          // Só o que está na série, que é o que se grava: a sugestão entrou nela com o ✓, ou não entrou.
+          const txt = [s.reps ? `${s.reps} ${seconds ? 's' : 'reps'}` : null, s.weight ? `${String(s.weight).replace('.', ',')} kg` : null].filter(Boolean).join(' × ');
           return (
             <div
               key={s.key}
@@ -223,8 +211,8 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                   placeholder={ph(sug?.reps, 's')}
                   step={SECONDS_STEP}
                   inputMode="numeric"
-                  onType={(v) => typeReps(s, sug, v)}
-                  onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
+                  onType={(v) => type(s, 'reps', v)}
+                  onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last, { saved }))}
                   minusLabel={`Menos ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
                   plusLabel={`Mais ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
                 />
@@ -238,8 +226,8 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                   placeholder={ph(sug?.reps, 'Reps')}
                   step={REPS_STEP}
                   inputMode="numeric"
-                  onType={(v) => typeReps(s, sug, v)}
-                  onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
+                  onType={(v) => type(s, 'reps', v)}
+                  onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last, { saved }))}
                   minusLabel={`Menos 1 repetição da série ${idx + 1}, ${name}`}
                   plusLabel={`Mais 1 repetição da série ${idx + 1}, ${name}`}
                 />
@@ -250,11 +238,11 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null })
                 text="Peso (kg)"
                 inputLabel={`Peso da série ${idx + 1} (kg), ${name}`}
                 value={s.weight}
-                placeholder={ph(sug?.weight, 'kg')}
+                placeholder={weightHint(ex, idx, last) || 'kg'}
                 step={WEIGHT_STEP}
                 inputMode="decimal"
-                onType={(v) => typeWeight(s, v)}
-                onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'weight', d, last))}
+                onType={(v) => type(s, 'weight', v)}
+                onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'weight', d, last, { saved }))}
                 minusLabel={`Menos 2,5 kg da série ${idx + 1}, ${name}`}
                 plusLabel={`Mais 2,5 kg da série ${idx + 1}, ${name}`}
               />
@@ -379,7 +367,7 @@ function CardioRow({ ex, onExercise, setProblem = null, onSetRemoved = null }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null, anularExercicio = null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null, anularExercicio = null, saved = false }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
@@ -484,7 +472,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
       alvo?.focus();
     }, 0);
     if (!ex) return;
-    const mensagem = `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`;
+    const mensagem = `${label(ex).replace(/^./, (c) => c.toUpperCase())} removido.`;
     const repor = () => {
       const cur = latestRef.current;
       if (cur.some(e => e.key === key)) return true;
@@ -677,7 +665,9 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     {type === 'forca' && (repUnitOf(ex) === 's'
                       ? menuItem('Contar em repetições', () => replace(ex.key, { ...ex, repUnit: 'reps' }))
                       : menuItem('Contar em segundos', () => replace(ex.key, { ...ex, repUnit: 's' })))}
-                    {menuItem(`Eliminar ${label(ex)}`, () => remove(ex.key), true)}
+                    {/* «Remover», também a editar um treino já gravado (21.ª crítica, n.º 69): o toque só o tira
+                        do formulário, como às séries, e o gravado só muda ao guardar. */}
+                    {menuItem(`Remover ${label(ex)}`, () => remove(ex.key), true)}
                   </div>
                 )}
 
@@ -703,7 +693,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                   )}
                   {type === 'cardio'
                     ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />
-                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />}
+                    : <StrengthSets ex={ex} last={last} saved={saved} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} onSetRemoved={serieTirada(ex.key)} />}
                   {/* #124 (v2): a afinação da máquina depois das séries; vazia, num «Detalhes». O objetivo e o
                       «Cumpriste?» vivem no «Como se faz» (2026-12-23). No cardio não há afinação: sem «Detalhes». */}
                   {type !== 'forca' ? null : showDetails ? (
