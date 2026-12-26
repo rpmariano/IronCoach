@@ -51,7 +51,7 @@ describe('clearRaceResult — a ordem dos pedidos', () => {
   it('se o update à prova falha, a corrida não se apaga e nada muda', async () => {
     mocks.raceUpdateError = { code: '42501', message: 'negado' };
     const res = await clearRaceResult({ race: RACE, userId: 'user-1', deleteRuns: true });
-    expect(res).toEqual({ ok: false, message: 'Não consegui apagar o resultado. Tenta outra vez.' });
+    expect(res).toEqual({ ok: false, message: 'Não consegui eliminar o resultado. Tenta outra vez.' });
     expect(mocks.ops.map((o) => `${o.table}:${o.kind}`)).toEqual(['race_events:update']);
     expect(useAppStore.getState().runs).toEqual([RUN]);
     expect(useAppStore.getState().raceEvents[0]).toEqual(RACE);

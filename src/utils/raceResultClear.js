@@ -76,7 +76,7 @@ export async function clearRaceResult({ race, userId, deleteRuns, runId = null }
     ).catch((err) => ({ data: null, error: err }));
     if (error || !data) {
       console.error('[apagar o resultado] prova:', error || 'sem linha');
-      return { ok: false, message: 'Não consegui apagar o resultado. Tenta outra vez.' };
+      return { ok: false, message: 'Não consegui eliminar o resultado. Tenta outra vez.' };
     }
     try {
       for (const r of resultRuns) {
@@ -92,14 +92,14 @@ export async function clearRaceResult({ race, userId, deleteRuns, runId = null }
       if (deleteRuns && done.length) {
         // Já se apagou corrida: o resultado foi-se, a prova fica agendada — o store acompanha.
         applyLocally(race, deleteRuns, new Set(done), keepPatch, userId);
-        return { ok: false, message: 'Apaguei só parte do registo. Tenta outra vez para acabar.' };
+        return { ok: false, message: 'Eliminei só parte do registo. Tenta outra vez para acabar.' };
       }
       const previous = { status: race.status ?? 'concluida', coach_balance: race.coach_balance ?? null, coach_balance_at: race.coach_balance_at ?? null };
       await Promise.resolve(supabase.from('race_events').update(previous).eq('id', race.id).eq('user_id', userId)).catch(() => {});
       for (const r of resultRuns.filter((x) => done.includes(x.id))) {
         await Promise.resolve(supabase.from('runs').update({ race_id: r.race_id ?? null, details: r.details ?? null }).eq('id', r.id).eq('user_id', userId)).catch(() => {});
       }
-      return { ok: false, message: 'Não consegui apagar o resultado. Tenta outra vez.' };
+      return { ok: false, message: 'Não consegui eliminar o resultado. Tenta outra vez.' };
     }
   }
 

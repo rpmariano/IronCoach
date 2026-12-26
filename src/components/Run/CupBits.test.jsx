@@ -79,7 +79,7 @@ describe('CupNaoFuiDialog', () => {
     const ligada = { ...ROUND, round_no: 2, name: 'Corta-mato do NAZA', date: '2027-01-10', race: { id: 'x2', cup_round_id: 'r2', cup_link_origin: { date: '2027-01-10', location: 'Oeiras', distance_km: 8 } } };
     render(<CupNaoFuiDialog round={ligada} roundLabel="Jornada" onConfirm={() => {}} onClose={() => {}} />);
     const texto = screen.getByTestId('cup-nao-fui-texto').textContent;
-    expect(texto).toBe('A jornada fica como «Não fui». A prova já era tua antes da jornada: não se apaga, volta a ser uma prova normal (podes apagá-la no hub dela). Se afinal correste, usa «Registar».');
+    expect(texto).toBe('A jornada fica como «Não fui». A prova já era tua antes da jornada: não se elimina, volta a ser uma prova normal (podes eliminá-la no hub dela). Se afinal correste, usa «Registar».');
     expect(texto).not.toContain('sai das tuas provas');
   });
 

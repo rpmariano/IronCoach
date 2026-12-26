@@ -823,7 +823,7 @@ describe('CupTrofeuScreen', () => {
       expect(dialog).toHaveTextContent('Apagamos esta linha e deixamos de procurar resultados com este dorsal. Se o dorsal estiver errado, corrige-o em «Gerir inscrição».');
       fireEvent.click(screen.getByTestId('cup-match-nao-confirmar'));
       await waitFor(() => expect(rejectCupResult).toHaveBeenCalledWith('r-c2'));
-      expect(await screen.findByText('Apagado. Revê o dorsal em «Gerir inscrição».')).toBeInTheDocument();
+      expect(await screen.findByText('Eliminado. Revê o dorsal em «Gerir inscrição».')).toBeInTheDocument();
       await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('cup-abrir-gerir')));
     });
 
@@ -911,7 +911,7 @@ describe('CupTrofeuScreen', () => {
       const gerir = screen.getByTestId('cup-gerir-sheet');
       expect(within(gerir).getByTestId('cup-gerir-dorsal-ajuda')).toHaveTextContent('Com o dorsal, a app procura a tua linha na classificação oficial de cada jornada e, da primeira vez, pergunta-te se és tu.');
       expect(within(gerir).getByTestId('cup-gerir-dorsal-ajuda')).toHaveTextContent('Até confirmares que és tu, essa linha pode ser de outra pessoa');
-    expect(within(gerir).getByTestId('cup-gerir-dorsal-ajuda')).toHaveTextContent('«Não sou eu» apaga-a.');
+    expect(within(gerir).getByTestId('cup-gerir-dorsal-ajuda')).toHaveTextContent('«Não sou eu» elimina-a.');
     expect(within(gerir).getByTestId('cup-gerir-dorsal-ajuda')).not.toHaveTextContent('nunca dados de outros atletas');
       expect(screen.getByTestId('cup-gerir-dorsal')).toHaveAccessibleDescription(/Com o dorsal, a app procura a tua linha/);
     });

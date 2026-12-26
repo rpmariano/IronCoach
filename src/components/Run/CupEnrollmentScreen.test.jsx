@@ -77,7 +77,7 @@ describe('CupEnrollmentScreen', () => {
     passo('cup-enrollment-continuar'); // quem_inscreve → privacidade
 
     expect(screen.getByTestId('cup-privacidade')).toBeInTheDocument();
-    expect(screen.getByTestId('cup-privacidade')).toHaveTextContent('Da classificação oficial só guardamos a linha do teu dorsal (lugar, escalão, marca e pontos, sem nomes) e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» apaga-a.');
+    expect(screen.getByTestId('cup-privacidade')).toHaveTextContent('Da classificação oficial só guardamos a linha do teu dorsal (lugar, escalão, marca e pontos, sem nomes) e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» elimina-a.');
     passo('cup-enrollment-submeter');
 
     await waitFor(() => expect(enrollCup).toHaveBeenCalledTimes(1));

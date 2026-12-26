@@ -213,7 +213,7 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
           </p>
           {resultRuns.length > 0 && (
             <fieldset className="v2-pvf-opts">
-              <legend>O que apagar?</legend>
+              <legend>O que eliminar?</legend>
               {options.map((opt) => (
                 <label key={opt.key} className={`v2-pvf-opt${runChoice === opt.key ? ' is-on' : ''}`}>
                   <input
