@@ -36,7 +36,7 @@ describe('Os blocos cheios na cor da área', () => {
     const evo = ler('../components/Dashboard/DashboardV2.jsx');
     expect(evo).toMatch(/className="v2-hero" data-fill=\{area\}/);
     expect(evo).toMatch(/data-fill=\{on && a\.key !== 'hub' \? a\.key : undefined\}/);
-    expect(ler('../components/Home/HomeV2.jsx').match(/data-fill=\{fillOf\(item\)\}/g)).toHaveLength(3);
+    expect(ler('../components/Home/HomeV2.jsx').match(/data-fill=\{fillOf\(item\)\}/g)).toHaveLength(4);
     expect(ler('../components/Dashboard/OverviewDashboard.jsx').match(/area="(corrida|ginasio|nutricao|corpo)"/g)).toHaveLength(4);
   });
 });
