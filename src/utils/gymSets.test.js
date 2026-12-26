@@ -157,8 +157,8 @@ describe('ler prints e notas para o formulário (F2)', async () => {
   });
 });
 
-describe('séries do plano: a sugestão segue a carga usada e o kg em branco completa-se ao gravar (N10)', async () => {
-  const { setSuggestion, completePlanSets, newExercise, newSet, lockerIndex } = await import('./gymSets');
+describe('séries do plano: a sugestão segue a carga usada (N10), e o peso entra ao escrever as repetições (21.ª crítica, n.º 11)', async () => {
+  const { flattenExercises, nudgeSet, setSuggestion, toggleSetDone, typeSetValue, weightHint, newExercise, newSet, lockerIndex } = await import('./gymSets');
   const LOCKER = lockerIndex([{ name: 'Prensa', name_key: 'prensa', last_weight: 100, last_reps: 10 }]);
   const ex = () => newExercise({ name: 'Prensa', type: 'forca', planBlockIndex: 0, sets: [
     newSet({ plan: { reps: '12', weight: '' }, reps: '10', weight: '110' }),
@@ -169,13 +169,31 @@ describe('séries do plano: a sugestão segue a carga usada e o kg em branco com
     expect(setSuggestion(ex(), 1, LOCKER.get('prensa'))).toEqual({ reps: '12', weight: '110' });
   });
 
-  it('completePlanSets: reps escritas sem kg levam o kg sugerido; o resto não mexe', () => {
-    const e = ex();
-    e.sets[1] = { ...e.sets[1], reps: '9' };
-    const [out] = completePlanSets([e], LOCKER);
-    expect(out.sets.map(s => [s.reps, s.weight])).toEqual([['10', '110'], ['9', '110']]);
-    const livre = newExercise({ name: 'Prensa', type: 'forca', sets: [newSet({ reps: '8' })] });
-    expect(completePlanSets([livre], LOCKER)[0]).toBe(livre);
+  const last = LOCKER.get('prensa');
+  const so = (over = {}) => newExercise({ name: 'Prensa', type: 'forca', sets: [newSet(over)] });
+  const vai = (e) => flattenExercises([e]).map((r) => [r.reps, r.weight]);
+
+  it('escrever as repetições, pelo campo ou pelos botões, põe o peso; apagá-las tira o que entrou sozinho', () => {
+    const e = so(); const k = e.sets[0].key;
+    const cheia = typeSetValue(e, k, 'reps', '9', last);
+    expect(vai(cheia)).toEqual([[9, 100]]);
+    expect(vai(nudgeSet(e, k, 'reps', 1, last))).toEqual([[11, 100]]);
+    expect(vai(typeSetValue(cheia, k, 'reps', '', last))).toEqual([]);
+    expect(vai(typeSetValue(typeSetValue(cheia, k, 'weight', '90', last), k, 'reps', '', last))).toEqual([[null, 90]]);
+  });
+
+  it('o peso apagado não volta: nem com as repetições, nem com o ✓, nem depois do rascunho', () => {
+    const e = so(); const k = e.sets[0].key;
+    const apagado = JSON.parse(JSON.stringify(typeSetValue(typeSetValue(e, k, 'reps', '9', last), k, 'weight', '', last)));
+    expect(vai(typeSetValue(apagado, k, 'reps', '8', last))).toEqual([[8, null]]);
+    expect(vai(toggleSetDone(apagado, k, last))).toEqual([[9, null]]);
+    expect(weightHint(typeSetValue(apagado, k, 'reps', '', last), 0, last)).toBe('');
+  });
+
+  it('a editar um treino gravado o peso não entra sozinho', () => {
+    const e = so({ reps: '10' }); const k = e.sets[0].key;
+    expect(vai(typeSetValue(e, k, 'reps', '12', last, { saved: true }))).toEqual([[12, null]]);
+    expect(vai(toggleSetDone(e, k, last, { saved: true }))).toEqual([[10, null]]);
   });
 });
 

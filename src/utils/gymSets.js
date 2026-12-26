@@ -144,9 +144,20 @@ export function exerciseFromLocker(row) {
   });
 }
 
+/* O peso de uma série (21.ª crítica, n.º 11, decisão do Rui): o que se grava é o que está no campo. O sugerido entra
+   lá ao escrever as repetições; apagado de propósito, fica vazio. A série lembra de onde ele veio, e isso vai no
+   rascunho com ela:
+   · `weightAuto`: entrou sozinho (com as repetições, ou pelo ✓), e sai se as repetições se apagarem;
+   · `weightOff`: a pessoa apagou-o, e nada volta a pô-lo sem ela o escrever. */
+
 /** A sugestão para uma série: a série anterior preenchida, senão a última
  *  vez que o atleta fez o exercício (Armário). Nunca inventa. */
 export function setSuggestion(ex, setIdx, last) {
+  const sug = suggestionFor(ex, setIdx, last);
+  return sug && ex.sets[setIdx]?.weightOff ? { ...sug, weight: '' } : sug;
+}
+
+function suggestionFor(ex, setIdx, last) {
   // Uma série que veio do plano: as reps alvo e o kg da última vez (Armário),
   // lido na hora — a Carol não prescreve kg (decisão 5).
   const own = ex.sets[setIdx];
@@ -170,9 +181,35 @@ export function setSuggestion(ex, setIdx, last) {
   return null;
 }
 
+/** O peso sugerido que se mostra no campo vazio, e de onde o ✓ e o − / + partem: só antes de haver repetições
+ *  escritas. Depois, um campo sem peso é uma série sem peso, e o exemplo a cinzento parecia um valor. */
+export function weightHint(ex, setIdx, last) {
+  if (!blank(ex.sets[setIdx]?.reps)) return '';
+  const w = setSuggestion(ex, setIdx, last)?.weight;
+  return num(w) > 0 ? String(w) : '';
+}
+
+/** Escrever as repetições ou o peso de uma série, pelo campo ou pelos botões. Com `saved` (a editar um treino já
+ *  gravado) o peso não entra sozinho. */
+export function typeSetValue(ex, setKey, field, value, last, { saved = false } = {}) {
+  return {
+    ...ex,
+    sets: ex.sets.map((s, i) => {
+      if (s.key !== setKey) return s;
+      if (field === 'weight') return { ...s, weight: value, weightAuto: undefined, weightOff: blank(value) || undefined };
+      const next = { ...s, [field]: value };
+      if (field !== 'reps') return next;
+      if (blank(value)) return s.weightAuto ? { ...next, weight: '', weightAuto: undefined } : next;
+      const w = setSuggestion(ex, i, last)?.weight;
+      return !saved && blank(s.weight) && num(w) > 0 ? { ...next, weight: String(w), weightAuto: true } : next;
+    }),
+  };
+}
+
 /** O ✓ de uma série no modo Live: marca-a feita e, se estiver vazia,
- *  preenche com a sugestão. Desmarcar não apaga nada. */
-export function toggleSetDone(ex, setKey, last) {
+ *  preenche com a sugestão. Desmarcar não apaga nada. Com `saved` (a editar um treino já gravado) só preenche uma
+ *  série toda vazia. */
+export function toggleSetDone(ex, setKey, last, { saved = false } = {}) {
   return {
     ...ex,
     sets: ex.sets.map((s, i) => {
@@ -189,12 +226,14 @@ export function toggleSetDone(ex, setKey, last) {
           laps: blank(s.laps) && !blank(p.laps) ? String(p.laps) : s.laps,
         };
       }
+      if (saved && !(blank(s.reps) && blank(s.weight))) return { ...s, done: true };
       const sug = setSuggestion(ex, i, last);
+      const w = blank(s.weight) ? weightHint(ex, i, last) : '';
       return {
         ...s,
         done: true,
         reps: blank(s.reps) && sug ? String(sug.reps ?? '') : s.reps,
-        weight: blank(s.weight) && sug ? String(sug.weight ?? '') : s.weight,
+        ...(w ? { weight: w, weightAuto: true } : {}),
       };
     }),
   };
@@ -208,44 +247,20 @@ export function markAllDone(ex, last) {
   return next;
 }
 
-/** Ao gravar: numa série do plano em que ele escreveu as reps mas deixou o kg
- *  em branco, o kg é o que estava à vista como sugestão — senão gravava-se
- *  10×nada com "40" escrito no campo (revisão pré-deploy, N10). */
-export function completePlanSets(exercises, lockerIdx) {
-  return exercises.map(ex => {
-    if (exerciseType(ex) === 'cardio' || !ex.sets.some(s => s.plan)) return ex;
-    const last = lockerEntryFor(lockerIdx, ex.name);
-    let next = ex;
-    ex.sets.forEach((s, i) => {
-      if (!s.plan || blank(s.reps) || !blank(s.weight)) return;
-      const sug = setSuggestion(next, i, last);
-      if (sug && !blank(sug.weight)) {
-        next = { ...next, sets: next.sets.map(x => (x.key === s.key ? { ...x, weight: String(sug.weight) } : x)) };
-      }
-    });
-    return next;
-  });
-}
-
 /** Há séries vindas do plano ainda por confirmar? (Não contam ao gravar.) */
 export const hasUnconfirmedPlanSets = (ex) => ex.sets.some(s => s.plan && !s.done && blank(s.reps) && blank(s.weight) && blank(s.durationMin) && blank(s.distance) && blank(s.laps));
 
 /** Ajuste rápido (+2,5 kg, −1 rep) a partir do valor escrito ou da sugestão. */
-export function nudgeSet(ex, setKey, field, delta, last) {
-  return {
-    ...ex,
-    sets: ex.sets.map((s, i) => {
-      if (s.key !== setKey) return s;
-      const sug = setSuggestion(ex, i, last);
-      const typed = num(s[field]);
-      const base = typed ?? num(sug?.[field]) ?? 0;
-      // «−» sem valor nenhum (nem sugestão) não faz nada: não grava 0 nem negativo.
-      if (delta < 0 && typed == null && base <= 0) return s;
-      const next = Math.round((base + delta) * 100) / 100;
-      // Descer até 0 (ou menos) limpa o campo — um 0 escrito por engano não conta como valor.
-      return { ...s, [field]: next > 0 ? String(next) : '' };
-    }),
-  };
+export function nudgeSet(ex, setKey, field, delta, last, opts) {
+  const i = ex.sets.findIndex((s) => s.key === setKey);
+  if (i < 0) return ex;
+  const typed = num(ex.sets[i][field]);
+  const base = typed ?? num(field === 'weight' ? weightHint(ex, i, last) : setSuggestion(ex, i, last)?.[field]) ?? 0;
+  // «−» sem valor nenhum (nem sugestão) não faz nada: não grava 0 nem negativo.
+  if (delta < 0 && typed == null && base <= 0) return ex;
+  const next = Math.round((base + delta) * 100) / 100;
+  // Descer até 0 (ou menos) limpa o campo — um 0 escrito por engano não conta como valor. Vale como escrever.
+  return typeSetValue(ex, setKey, field, next > 0 ? String(next) : '', last, opts);
 }
 
 // Achata exercícios→séries em linhas prontas para workout_session_sets,

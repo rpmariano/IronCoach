@@ -28,7 +28,7 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
@@ -809,17 +809,15 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // O que o formulário manda em todos os caminhos: as métricas do relógio, as
   // séries (força e cardio) e o objetivo de cada exercício.
   const metricsAndSetsBody = () => {
-    // Séries do plano com as reps escritas e o kg em branco levam o kg que
-    // estava à vista como sugestão (N10).
-    const exs = completePlanSets(exercises, locker);
+    // O peso é o que está no campo (21.ª crítica, n.º 11): ao gravar não se completa nada.
     return {
       duration_seconds: parseDurationInput(durationStr),
       calories_kcal: calories ? parseInt(calories) : null,
       avg_hr: avgHr ? parseInt(avgHr) : null,
       max_hr: maxHr ? parseInt(maxHr) : null,
       exertion: exertion ? parseInt(exertion) : null,
-      sets: flattenExercises(exs),
-      exercises_meta: buildExercisesMeta(exs),
+      sets: flattenExercises(exercises),
+      exercises_meta: buildExercisesMeta(exercises),
       ...(linkedPlanItem ? { plan_item_id: linkedPlanItem.id, completion_source: planSource } : {}),
       // Os nomes do plano, para a leitura dos prints os reutilizar (N5).
       ...(planBlocks.length ? { plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })) } : {}),
@@ -1443,6 +1441,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           nameProblem={nameProblem}
           anularLinha={anularLinha}
           anularExercicio={anularExercicio}
+          saved={isEditing}
         />
       </RegistrationSection>
 

@@ -55,7 +55,7 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(mais).toHaveAttribute('aria-expanded', 'true');
     const menu = within(b).getByTestId('exercicio-menu');
     expect(within(menu).getAllByRole('button').map((x) => x.textContent)).toEqual([
-      'Mudar para cardio', 'Contar em segundos', 'Eliminar Gémeos na máquina',
+      'Mudar para cardio', 'Contar em segundos', 'Remover Gémeos na máquina',
     ]);
     fireEvent.click(within(menu).getByRole('button', { name: 'Contar em segundos' }));
     expect(within(b).getByLabelText('Segundos da série 3, Gémeos na máquina')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     render(<Harness />);
     open('Leg press');
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Leg press' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Leg press' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Leg press' }));
     expect(screen.queryByText('Leg press')).toBeNull();
   });
 
@@ -108,7 +108,7 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contar em segundos' }));
     expect(document.activeElement).toBe(mais);
     fireEvent.click(mais);
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Gémeos na máquina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Gémeos na máquina' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Adicionar exercício/ }));
   });
 
@@ -116,9 +116,9 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     render(<ToastProvider><Harness /></ToastProvider>);
     open('Gémeos na máquina');
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Gémeos na máquina' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Gémeos na máquina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Gémeos na máquina' }));
     expect(block('Gémeos na máquina')).toBeUndefined();
-    expect(screen.getByText('Gémeos na máquina eliminado.')).toBeInTheDocument();
+    expect(screen.getByText('Gémeos na máquina removido.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
     expect(screen.getAllByTestId('exercicio-bloco').map((b) => b.textContent.includes('Gémeos'))[0]).toBe(true);
     expect(within(block('Gémeos na máquina')).getAllByTestId('serie-feita').length).toBeGreaterThan(0);
