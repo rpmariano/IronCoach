@@ -1363,8 +1363,17 @@ export default function Coach() {
   useEffect(() => {
     const { setNavGuard } = useAppStore.getState();
     if (!hasPhotos) return undefined;
-    setNavGuard((intendedTab) => { setPhotosLeaveTarget(intendedTab); return false; });
-    return () => setNavGuard(null);
+    /* Uma notificação da Carol tocada já dentro do chat (setActiveTab('coach')) não é uma saída: não pergunta
+       (revisão de 9ee627df). */
+    setNavGuard((intendedTab) => {
+      if (intendedTab === 'coach') return true;
+      setPhotosLeaveTarget(intendedTab);
+      return false;
+    });
+    /* Fechar ou recarregar o separador também as perdia sem perguntar: o aviso do browser, como no Perfil. */
+    const onBeforeUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => { setNavGuard(null); window.removeEventListener('beforeunload', onBeforeUnload); };
   }, [hasPhotos]);
   /* Quantas mensagens antes das últimas 24 h se mostram (19.ª crítica, P1): o chat abria em branco a quem
      não falava com a Carol há mais de um dia, e cada «Carregar» juntava 24 h, muitas vezes vazias. Agora
