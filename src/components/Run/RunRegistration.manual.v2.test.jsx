@@ -750,6 +750,17 @@ describe('21.ª crítica, n.º 25: os prints que não carregam a editar', () => 
     await waitFor(() => expect(screen.queryByTestId('run-edit-prints-failed')).toBeNull());
     expect(await screen.findByTestId('run-edit-add-prints')).toBeInTheDocument();
   });
+  // Revisão de a06a3804: com os prints falhados, «Mais prints» dizia «Os prints ainda estão a carregar.».
+  it('falhados: «Mais prints» diz «Não consegui carregar os prints.», não que estão a carregar', async () => {
+    mocks.signedFail = 1;
+    useAppStore.setState({ runs: [comPrint], runMoreData: { runId: 'r-print', missing: ['avg_heart_rate_bpm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    await screen.findByTestId('run-edit-prints-failed');
+    const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
+    fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
+    await waitFor(() => expect(screen.getAllByText('Não consegui carregar os prints.').length).toBe(2));
+    expect(screen.queryByText('Os prints ainda estão a carregar.')).toBeNull();
+  });
   it('o contrário: carregados à primeira, sem aviso', async () => {
     mocks.signedFail = 0;
     useAppStore.setState({ runs: [comPrint] });

@@ -5222,7 +5222,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           // juntar os prints).
           const input = runIdToEdit ? editPhotoInputRef.current : addPhotoInputRef.current;
           if (input) input.click();
-          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? printsFull(MAX_PHOTOS) : 'Os prints ainda estão a carregar.');
+          // Os prints que falharam não estão «a carregar» (revisão de a06a3804): diz-se o mesmo que o aviso deles.
+          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? printsFull(MAX_PHOTOS) : serverPhotosFailed ? 'Não consegui carregar os prints.' : 'Os prints ainda estão a carregar.');
           else if (runPhotos.length >= MAX_PHOTOS) setErrorMsg(printsFull(MAX_PHOTOS));
         }}
         onGoManual={() => {
