@@ -378,6 +378,16 @@ const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.leng
 /** Quanto o fim do arranque espera pela procura da cidade escrita sem a escolher. */
 export const CITY_TIMEOUT_MS = 4000;
 
+
+/* As memórias novas que guardar vai mandar: sem id, com texto, e sem a mesma frase numa já guardada que este arranque
+   mostrou. A linha «memórias para guardar» conta estas, as mesmas que vão (antes contava também as repetidas). */
+function memoriasPorGuardar(draft, notas) {
+  const lista = (Array.isArray(draft?.coach_notes_list) ? draft.coach_notes_list : []).filter((n) => n?.note?.trim());
+  const shownIds = new Set(Array.isArray(draft?.notes_shown_ids) ? draft.notes_shown_ids : []);
+  const jaGuardadas = new Set((notas || []).filter((n) => n?.id && shownIds.has(n.id)).map((n) => String(n.note || '').trim().toLowerCase()));
+  return lista.filter((n) => !n.id && !jaGuardadas.has(n.note.trim().toLowerCase()));
+}
+
 export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const profile = useAppStore((s) => s.profile);
   const coachNotes = useAppStore((s) => s.coachNotes);
@@ -571,7 +581,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     }
     /* Só as novas (sem id): as que já estavam guardadas não são «para guardar» (revisão do n.º 50, na reentrada
        pelo Perfil). Sem novas, a linha não aparece. */
-    const totalMemorias = (draft.coach_notes_list || []).filter((n) => !n?.id).length;
+    const totalMemorias = memoriasPorGuardar(draft, coachNotes).length;
     if (totalMemorias > 0) {
       linhas.push({
         label: 'Memória da Carol',
@@ -769,11 +779,8 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const ficam = new Set(lista.filter((n) => n.id).map((n) => n.id));
     const shownIds = new Set(Array.isArray(draft.notes_shown_ids) ? draft.notes_shown_ids : []);
     const mostradas = notas.filter((n) => n?.id && shownIds.has(n.id));
-    const jaGuardadas = new Set(mostradas.map((n) => String(n.note || '').trim().toLowerCase()));
-    for (const item of lista) {
-      if (!item.id && !jaGuardadas.has(item.note.trim().toLowerCase())) {
-        pedidos.push(addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() }));
-      }
+    for (const item of memoriasPorGuardar(draft, notas)) {
+      pedidos.push(addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() }));
     }
     /* Tirada da lista na reentrada, apaga-se (antes ficava). Só as que este arranque mostrou: nunca uma
        nota que o atleta não viu aqui. A mesma frase tirada e posta de novo fica. */

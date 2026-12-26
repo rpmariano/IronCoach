@@ -506,6 +506,22 @@ describe('Início — a carregar', () => {
         expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Feito');
         expect(screen.queryByTestId('home-v2-day-register')).toBeNull();
       });
+      /* Revisão de f6f812d1: com os treinos por ler, um ginásio no store num dia com corrida no plano dava um parcial, e a
+         faixa dizia «ginásio» com o ponto de «no plano» por cima de «Corrida · 8 km». O que não é feito volta ao plano. */
+      it('treinos falhados: corrida no plano e um ginásio no store, a faixa diz o plano', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({
+          coachPlans: PLANO_ONTEM.coachPlans,
+          coachPlanItems: [{ id: 'h1', plan_id: 'p1', planned_date: QUARTA, kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' }],
+          runs: [], gymSessions: [{ id: 'g1', user_id: 'user-1', date: QUARTA }],
+          dataPending: false, loadedSlices: TODAS, failedSlices: { training: true },
+        });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        const hojeNaFaixa = screen.getAllByTestId('home-v2-week-day')[2].getAttribute('aria-label');
+        expect(hojeNaFaixa).toMatch(/corrida/i);
+        expect(hojeNaFaixa).not.toMatch(/ginásio/i);
+      });
       it('o contrário: com os treinos lidos, ontem diz «Por registar» e oferece «Registar»', async () => {
         act(() => setDesignV2(true));
         useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: TODAS, failedSlices: {} });

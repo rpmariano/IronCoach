@@ -475,7 +475,8 @@ export default function PlanoScreen({ onClose }) {
               /* Com os treinos por ler, só a ausência fica por dizer (revisão de aa1aa603): o que o store mostra feito continua
                  «Feito»; o resto fica planeado. */
               const lido = estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions });
-              const estado = treinosIncertos && lido.state !== 'feito' && lido.state !== 'provaRegistada' ? { ...lido, state: 'planeado' } : lido;
+              const estado = treinosIncertos && lido.state !== 'feito' && lido.state !== 'provaRegistada'
+                ? { ...estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs: [], gym: [] }), state: 'planeado' } : lido;
               const prova = estado.race;
               const pill = dayPill(d, today, estado);
               /* No dia da prova, a linha é a da prova; o treino que o plano ainda tem lá diz-se a

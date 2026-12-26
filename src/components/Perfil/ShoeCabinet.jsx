@@ -279,7 +279,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
     }, 0);
     hide(shoe.id, true);
     let undone = false;
-    showToast(`«${shoeLabel(shoe)}» apagado do armário.`, {
+    showToast(`«${shoeLabel(shoe)}» eliminado do armário.`, {
       type: 'success',
       action: { label: 'Anular', onClick: () => { undone = true; hide(shoe.id, false); showToast('Anulado.'); focar(shoe.id); } },
       onExpire: async () => {
@@ -287,7 +287,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         if (accountIdOf(useAppStore.getState()) !== userId) { hide(shoe.id, false); return; }
         const ok = await deleteShoe(shoe.id, userId);
         hide(shoe.id, false);
-        if (!ok && accountIdOf(useAppStore.getState()) === userId) showToast(`Não consegui apagar «${shoeLabel(shoe)}». Voltou para o armário.`, 'error');
+        if (!ok && accountIdOf(useAppStore.getState()) === userId) showToast(`Não consegui eliminar «${shoeLabel(shoe)}». Voltou para o armário.`, 'error');
       },
     });
     focar(next?.id);
@@ -554,7 +554,7 @@ function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
           label={retired ? 'Reativar' : 'Aposentar'}
           onClick={onToggleRetired}
         />
-        <RowAction icon={Trash2} label="Apagar" onClick={onDelete} danger />
+        <RowAction icon={Trash2} label="Eliminar" onClick={onDelete} danger />
       </div>
     </div>
   );

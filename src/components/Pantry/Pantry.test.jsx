@@ -135,7 +135,7 @@ describe('PantrySection', () => {
       try {
         render(<ToastProvider><PantrySection /></ToastProvider>);
         fireEvent.click(within(screen.getByRole('list', { name: 'Variantes de Coxa de frango' })).getByRole('button', { name: /com pele/ }));
-        fireEvent.click(screen.getByRole('button', { name: 'Apagar variante' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Eliminar variante' }));
         expect(screen.getByRole('button', { name: /Coxa de frango/ })).toBeInTheDocument();
         await act(async () => { vi.advanceTimersByTime(12000); });
         expect(mocks.calls.filter((c) => c.table === 'athlete_foods' && c.op === 'delete')).toHaveLength(1);

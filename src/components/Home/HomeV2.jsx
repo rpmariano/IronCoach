@@ -702,7 +702,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      com o registo desse tipo) continua feito; o resto fica planeado. */
   const statusOf = (iso, items) => {
     let e = statusLido(iso, items);
-    if (treinosIncertos && e.state !== 'feito' && e.state !== 'provaRegistada') e = { ...e, state: 'planeado' };
+    /* O resto, como antes: o dia calculado sem registos (um parcial trazia o tipo do que se fez, e a faixa dizia
+       «ginásio» com o ponto de «no plano» por cima de «Corrida · 8 km»). */
+    if (treinosIncertos && e.state !== 'feito' && e.state !== 'provaRegistada') e = { ...dayStatus(iso, { today, items, raceEvents, runs: [], gym: [], agora: new Date(agoraMin * 60000) }), state: 'planeado' };
     if (provasIncertas && (e.kind === 'livre' || e.kind === 'descanso')) e = { ...e, kind: null };
     // «Livre» quer dizer sem plano e sem treino: com os itens ou os treinos nunca lidos, não se sabe (revisão de c4295d30).
     else if ((itensIncertos || treinosIncertos) && e.kind === 'livre') e = { ...e, kind: null };

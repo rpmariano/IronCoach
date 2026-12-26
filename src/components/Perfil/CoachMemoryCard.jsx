@@ -218,7 +218,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
           fica um degrau acima do piso tipográfico da app. */}
       <p className="text-xs text-[var(--text-3)] mb-4 leading-relaxed">
         Factos que a Carol tem sempre presentes, mesmo em conversas de daqui a semanas.
-        Ela regista o que percebe do que lhe contas. Corrige ou apaga o que não estiver certo,
+        Ela regista o que percebe do que lhe contas. Corrige ou elimina o que não estiver certo,
         e acrescenta o que quiseres que ela nunca esqueça.{' '}
         {/* No v2 (3.ª crítica, P2), sem cor no texto: cada nota diz quem a escreveu. */}
         {v2 ? (
@@ -357,7 +357,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
                     Cancelar
                   </button>
                 </div>
-                {!editText.trim() && <p id="cm-editar-falta" className="m-0 text-[13px]" style={{ color: 'var(--v2-ink2)' }}>Escreve a nota para a guardares, ou remove-a.</p>}
+                {!editText.trim() && <p id="cm-editar-falta" className="m-0 text-[13px]" style={{ color: 'var(--v2-ink2)' }}>Escreve a nota para a guardares, ou elimina-a.</p>}
               </div>
             ) : (
               <p
@@ -415,7 +415,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
           className="v2-btn is-quiet is-ic"
         >
           <Plus size={18} aria-hidden="true" />
-          {notes.length >= 40 ? 'Memória cheia. Remove uma nota primeiro' : 'Acrescentar um facto'}
+          {notes.length >= 40 ? 'Memória cheia. Elimina uma nota primeiro' : 'Acrescentar um facto'}
         </button>
       )}
 

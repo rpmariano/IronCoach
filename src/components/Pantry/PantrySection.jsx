@@ -208,7 +208,7 @@ export default function PantrySection() {
                             <span className="v2-dsp-rule-v">{r.status === 'varia' ? 'Varia' : r.value}</span>
                             <span className="v2-dsp-rule-i">
                               {/* Bug #74: aprendido sem prato — ela já não o usa. */}
-                              {isDishlessRule(r) ? 'Sem prato: já não uso. Diz-me em que prato, ou apaga' : ruleInfo(r)}
+                              {isDishlessRule(r) ? 'Sem prato: já não uso. Diz-me em que prato, ou elimina' : ruleInfo(r)}
                             </span>
                           </span>
                           <button type="button" aria-label={`Corrigir ${ruleLabel(r)}${isQuantityRule(r) ? ' (quantidade)' : ''}`} onClick={() => setRuleSheet({ rule: r })} className="v2-dsp-icon">
