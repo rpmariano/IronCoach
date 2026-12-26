@@ -560,7 +560,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
       value: aMesa || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
     });
-    const totalMemorias = (draft.coach_notes_list || []).length;
+    /* Só as novas (sem id): as que já estavam guardadas não são «para guardar» (revisão do n.º 50, na reentrada
+       pelo Perfil). Sem novas, a linha não aparece. */
+    const totalMemorias = (draft.coach_notes_list || []).filter((n) => !n?.id).length;
     if (totalMemorias > 0) {
       linhas.push({
         label: 'Memória da Carol',

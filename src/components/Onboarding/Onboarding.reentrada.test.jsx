@@ -155,6 +155,24 @@ const c1 = { id: 'c1', category: 'contexto_vida', note: 'Tem dois filhos pequeno
 const c2 = { id: 'c2', category: 'saude', note: 'Fez uma cirurgia ao joelho em novembro' };
 const extras = () => coachNoteInserts.filter((n) => !['objetivo_pessoal', 'disponibilidade'].includes(n.category) || !/^No arranque|:/.test(n.note));
 
+/* Revisão do n.º 50: na reentrada, «N memórias para guardar» contava as que já estavam guardadas. Só as novas; sem
+   novas, a linha não aparece. */
+describe('reentrada: o fecho conta só as memórias novas', () => {
+  it('só as já guardadas: sem a linha das memórias', () => {
+    abre([c1, c2]);
+    irPara('prova'); clicar('Ainda não tenho prova marcada');
+    expect(passo()).toBe('fecho');
+    expect(screen.getByTestId('onboarding-resumo')).not.toHaveTextContent(/para guardar/);
+  });
+
+  it('uma nova com duas já guardadas: «1 memória para guardar»', () => {
+    rascunho({ coach_notes_list: [c1, c2, { category: 'saude', note: 'Asma ligeira' }], notes_shown_ids: ['c1', 'c2'] });
+    abre([c1, c2]);
+    irPara('prova'); clicar('Ainda não tenho prova marcada');
+    expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
+  });
+});
+
 describe('reentrada: a tabela das memórias', () => {
   it('escrita agora, intocada: insert', async () => {
     rascunho({ coach_notes_list: [{ category: 'saude', note: 'Asma ligeira' }], notes_shown_ids: [] });
