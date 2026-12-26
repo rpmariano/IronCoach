@@ -259,18 +259,20 @@ describe('CheckinCard — apagar os check-ins (privacidade)', () => {
   it('sem check-ins guardados, o botão não aparece', () => {
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
-    expect(screen.queryByText('Apagar todos os meus check-ins')).not.toBeInTheDocument();
+    expect(screen.queryByText('Eliminar todos os meus check-ins')).not.toBeInTheDocument();
   });
 
   it('pede confirmação, e só depois apaga', async () => {
     useAppStore.setState({ dailyCheckins: [{ date: '2026-09-01', sleep: 3 }, { date: '2026-09-02', sleep: 4 }] });
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
-    expect(screen.getByTestId('checkin-delete-all')).toHaveTextContent('Apago os 2 check-ins');
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar todos os meus check-ins' }));
+    expect(screen.getByTestId('checkin-delete-all')).toHaveTextContent('Elimino os 2 check-ins');
     expect(deleteAllCheckins).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar tudo' }));
     await waitFor(() => expect(deleteAllCheckins).toHaveBeenCalledTimes(1));
+    // «Eliminar» o que está guardado, no botão e no aviso (revisão de 055df76e).
+    expect(await screen.findByText('Eliminei todos os teus check-ins.')).toBeInTheDocument();
   });
 
   // Revisão 2 da 19.ª: só os rascunhos desta conta saem; os de outra conta no mesmo telemóvel ficam.
@@ -280,8 +282,8 @@ describe('CheckinCard — apagar os check-ins (privacidade)', () => {
     useAppStore.setState({ dailyCheckins: [{ date: '2026-09-01', sleep: 3 }] });
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar todos os meus check-ins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar tudo' }));
     await waitFor(() => expect(window.localStorage.getItem('ironcoach:u:u1:checkin-rascunho:2026-09-01')).toBeNull());
     expect(window.localStorage.getItem('ironcoach:u:u2:checkin-rascunho:2026-09-01')).toBe('{"sleep":4}');
   });
@@ -321,14 +323,14 @@ describe('18.ª crítica (P2): o foco do check-in nunca cai no body', () => {
     fireEvent.click(guardar);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', 'Editar o check-in de hoje'));
   });
-  it('«Apagar todos os meus check-ins» foca o «Manter», e o «Manter» volta ao link', async () => {
+  it('«Eliminar todos os meus check-ins» foca o «Manter», e o «Manter» volta ao link', async () => {
     useAppStore.setState({ dailyCheckins: [{ date: '2026-01-01', sleep: 3, energy: 3, stress: 3, pain: 0 }] });
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar todos os meus check-ins' }));
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Manter'));
     fireEvent.click(document.activeElement);
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('Apagar todos os meus check-ins'));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Eliminar todos os meus check-ins'));
   });
 });
 

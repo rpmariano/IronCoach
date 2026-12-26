@@ -268,14 +268,14 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
 
   const deleteAll = async () => {
     const done = await deleteAllCheckins();
-    if (!done) { showToast('Não consegui apagar os check-ins. Tenta outra vez.', 'error'); return; }
+    if (!done) { showToast('Não consegui eliminar os check-ins. Tenta outra vez.', 'error'); return; }
     // O rascunho do dia também tem dados de saúde (revisão da 19.ª): sai com eles.
     // Só os desta conta (revisão 2 da 19.ª): no mesmo telemóvel, os de outra conta não são dele.
     const prefixo = checkinDraftKey(profile?.id, '');
     try {
       Object.keys(window.localStorage).filter((k) => k.startsWith(prefixo)).forEach((k) => window.localStorage.removeItem(k));
     } catch { /* storage bloqueado */ }
-    showToast('Apaguei todos os teus check-ins.');
+    showToast('Eliminei todos os teus check-ins.');
     onClose();
   };
 
@@ -408,11 +408,11 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
           {confirmDeleteAll ? (
             <div data-testid="checkin-delete-all">
               <p className="text-[12px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>
-                {dailyCheckins.length === 1 ? 'Apago o check-in que tens guardado' : `Apago os ${dailyCheckins.length} check-ins que tens guardados`}, com o ciclo incluído. Não dá para desfazer.
+                {dailyCheckins.length === 1 ? 'Elimino o check-in que tens guardado' : `Elimino os ${dailyCheckins.length} check-ins que tens guardados`}, com o ciclo incluído. Não dá para desfazer.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mt-2">
                 <button type="button" onClick={deleteAll} className="v2-btn is-danger-quiet is-sm">
-                  Apagar tudo
+                  Eliminar tudo
                 </button>
                 <button type="button" data-checkin-foco="apagar-manter" onClick={() => { setConfirmDeleteAll(false); focar('apagar-abrir'); }} className="v2-btn is-quiet is-sm">
                   Manter
@@ -421,7 +421,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
             </div>
           ) : (
             <button type="button" data-checkin-foco="apagar-abrir" onClick={() => { setConfirmDeleteAll(true); focar('apagar-manter'); }} className="v2-link">
-              Apagar todos os meus check-ins
+              Eliminar todos os meus check-ins
             </button>
           )}
         </div>

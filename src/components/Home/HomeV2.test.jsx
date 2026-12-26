@@ -385,6 +385,70 @@ describe('Início — a carregar', () => {
     expect(screen.getByTestId('home-v2-kcal')).toHaveTextContent('700');
   });
 
+  /* Revisão de 3d4bf6bc: estados falsos com dados por chegar ou falhados. O que não se sabe fica de fora. */
+  describe('o que não se sabe fica de fora', () => {
+    const TODAS = { training: true, meals: true, bodyAssessments: true, raceEvents: true, coachPlans: true, coachPlanItems: true, profile: true, goalHistory: true };
+    const DESCANSO_HOJE = {
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: inDays(7) }],
+      coachPlanItems: [
+        { id: 'd1', plan_id: 'p1', planned_date: today, kind: 'descanso', status: 'pendente' },
+        { id: 'i2', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' },
+      ],
+    };
+    afterEach(() => act(() => useAppStore.setState({ dataPending: false, failedSlices: {}, loadedSlices: {} })));
+
+    it('provas por ler num dia sem treino: espera no «Hoje» e no herói, sem «Descanso», «Livre» nem «recuperar»', async () => {
+      act(() => setDesignV2(true));
+      const { raceEvents: _r, ...semProvas } = TODAS;
+      useAppStore.setState({ ...DESCANSO_HOJE, dataPending: true, loadedSlices: semProvas, failedSlices: {} });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getByTestId('home-v2-today-loading')).toBeInTheDocument();
+      expect(screen.getByTestId('home-v2-hero-loading')).toBeInTheDocument();
+      const corpo = screen.getByTestId('home-v2').textContent;
+      expect(corpo).not.toMatch(/Hoje é para recuperar|O plano não tem nada para hoje/);
+      expect(screen.queryByTestId('home-v2-hero')).toBeNull();
+      const diaDeHoje = screen.getAllByTestId('home-v2-week-day').find((b) => /, hoje/.test(b.getAttribute('aria-label')));
+      expect(diaDeHoje.getAttribute('aria-label')).not.toMatch(/Descanso|Livre/);
+    });
+
+    it('o contrário: com as provas lidas, o descanso diz-se', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ ...DESCANSO_HOJE, dataPending: true, loadedSlices: TODAS, failedSlices: {} });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('Descanso');
+      expect(screen.getByTestId('home-v2-today')).toHaveTextContent('Hoje é para recuperar.');
+    });
+
+    it('treinos falhados: o treino de hoje sem «Por fazer» e sem «Registar a corrida de hoje»', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ ...PLANO, dataPending: false, loadedSlices: TODAS, failedSlices: { training: true } });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getAllByTestId('home-v2-today')[0]).toHaveTextContent('8 km');
+      expect(screen.queryByTestId('home-v2-today-state')).toBeNull();
+      expect(screen.queryByText('Registar a corrida de hoje')).toBeNull();
+    });
+
+    it('itens do plano falhados: sem «O plano não tem nada para hoje»', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ coachPlans: PLANO.coachPlans, coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: { coachPlanItems: true } });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getByTestId('home-v2').textContent).not.toMatch(/O plano não tem nada para hoje|Sem treino no plano|Sem plano acordado/);
+    });
+
+    it('perfil falhado: a nutrição sem o objetivo', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ profile: null, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 700, protein: 20 }] }], dataPending: false, loadedSlices: TODAS, failedSlices: { profile: true } });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getByTestId('home-v2-kcal')).toHaveTextContent('700');
+      expect(screen.getByTestId('home-v2-kcal').textContent).not.toMatch(/de 2\s?000/);
+    });
+  });
+
   it('sem plano e com as provas presas: «A carregar…» no «Hoje» (o «sem plano» diz a prova)', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, meals: true, profile: true } });

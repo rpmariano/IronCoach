@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -171,6 +171,33 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     await waitFor(() => expect(useAppStore.getState().runs[0]).toMatchObject({ id: 'run-1', race_id: CORRIDA.race_id, details: CORRIDA.details }));
     expect(useAppStore.getState().raceEvents[0]).toMatchObject({ status: 'concluida', coach_balance: 'Boa.' });
     expect(mocks.ops.some((o) => o.kind === 'delete')).toBe(false);
+  });
+
+  /* Revisão de ffd7d1f0: o «Anular» com a prova gravada e a corrida a falhar deixava a prova «concluída» no servidor e
+     «agendada» no ecrã, e o «Tentar de novo» saía com o tempo (o tempo oficial, a posição e o dorsal perdiam-se). */
+  it('«Anular» com a corrida a falhar: o ecrã diz a prova gravada, e o «Tentar de novo» fica até repor', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderReg({ runIdToEdit: 'run-1' });
+      fireEvent.click(screen.getByTestId('race-record-remove-button'));
+      const popup = await screen.findByTestId('race-remove-record');
+      fireEvent.click(within(popup).getByLabelText(/Eliminar a corrida/));
+      fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
+      const anular = await screen.findByRole('button', { name: 'Anular' });
+      mocks.falhaLigar = true;
+      fireEvent.click(anular);
+      const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+      // A prova ficou gravada no servidor: o ecrã também a diz concluída.
+      expect(useAppStore.getState().raceEvents[0]).toMatchObject({ status: 'concluida', coach_balance: 'Boa.' });
+      await act(async () => { vi.advanceTimersByTime(20000); });
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBe(tentar);
+      mocks.falhaLigar = false;
+      fireEvent.click(tentar);
+      await waitFor(() => expect(useAppStore.getState().runs[0]).toMatchObject({ id: 'run-1', race_id: CORRIDA.race_id, details: CORRIDA.details }));
+      expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('«Eliminar só o resultado»: a corrida fica como treino, sem os campos do resultado', async () => {

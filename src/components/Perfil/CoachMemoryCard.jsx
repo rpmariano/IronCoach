@@ -176,7 +176,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
     // A conta de quem remove (revisão da 17.ª): mudada antes de o aviso acabar, nada se apaga.
     const userId = accountIdOf(useAppStore.getState());
     let undone = false;
-    showToast('Nota removida.', {
+    // «Eliminar memória» no botão, «eliminada» no aviso (revisão de 055df76e): a nota está guardada.
+    showToast('Nota eliminada.', {
       type: 'success',
       action: { label: 'Anular', onClick: () => { undone = true; setHiddenId(id, false); showToast('Anulado.'); focusNote(id); } },
       onExpire: async () => {
@@ -185,7 +186,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
         const ok = await deleteCoachNote(id, userId);
         if (accountIdOf(useAppStore.getState()) !== userId) { setHiddenId(id, false); return; }
         setHiddenId(id, false);
-        if (!ok) showToast('Não consegui remover a nota. Voltou para a lista.', { type: 'error' });
+        if (!ok) showToast('Não consegui eliminar a nota. Voltou para a lista.', { type: 'error' });
       },
     });
     focusNote(next?.id || null);

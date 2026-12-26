@@ -162,7 +162,8 @@ describe('reentrada: o fecho conta só as memórias novas', () => {
     abre([c1, c2]);
     irPara('prova'); clicar('Ainda não tenho prova marcada');
     expect(passo()).toBe('fecho');
-    expect(screen.getByTestId('onboarding-resumo')).not.toHaveTextContent(/para guardar/);
+    // Sem nada mudado, nada para guardar: a lista não aparece (revisão de 66242a85).
+    expect(screen.queryByTestId('onboarding-resumo')).toBeNull();
   });
 
   it('uma nova com duas já guardadas: «1 memória para guardar»', () => {
@@ -170,6 +171,26 @@ describe('reentrada: o fecho conta só as memórias novas', () => {
     abre([c1, c2]);
     irPara('prova'); clicar('Ainda não tenho prova marcada');
     expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
+  });
+});
+
+/* Revisão de 66242a85: na reentrada sem nada mudado, «O que vou guardar» listava dados que não se enviam. */
+describe('reentrada: «O que vou guardar» diz só o que vai no pedido', () => {
+  const PERFIL = { display_name: 'Rui', training_city: 'Lisboa', experience_level: 'mais_3_anos', dietary_restrictions: ['vegetariano'], water_reminder_enabled: true };
+  it('sem mexer em nada: sem a lista nem «O que vou guardar»', () => {
+    abre([], [], PERFIL);
+    irPara('prova'); clicar('Ainda não tenho prova marcada');
+    expect(passo()).toBe('fecho');
+    expect(screen.queryByTestId('onboarding-resumo')).toBeNull();
+    expect(screen.queryByText('O que vou guardar')).toBeNull();
+  });
+  it('o contrário: com o nome mudado, só o nome', () => {
+    abre([], [], PERFIL);
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rita' } });
+    irPara('prova'); clicar('Ainda não tenho prova marcada');
+    const lista = screen.getByTestId('onboarding-resumo');
+    expect(lista).toHaveTextContent('Rita');
+    expect(lista).not.toHaveTextContent(/Lisboa|À mesa|Presença|A correr há/);
   });
 });
 

@@ -38,6 +38,32 @@ describe('a data', () => {
 });
 
 describe('Perfil · Apagar a conta', () => {
+  // Revisão de 3d4bf6bc: sem o perfil lido não se sabe se há pedido; o cancelar fica à vista, e funciona.
+  it('sem o perfil lido, o cancelar aparece ao lado do apagar, chama a RPC e não cria perfil', async () => {
+    useAppStore.setState({ profile: null });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    withToast(<AccountDeletionSection />);
+    expect(screen.getByRole('button', { name: 'Apagar a conta' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar e manter a conta' }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('cancel_account_deletion'));
+    expect(useAppStore.getState().profile).toBeNull();
+  });
+
+  it('um perfil sem id não ganha campos ao cancelar', async () => {
+    useAppStore.setState({ profile: { coach_intervention_status: 'needed' } });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    withToast(<AccountDeletionSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar e manter a conta' }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('cancel_account_deletion'));
+    await act(async () => {});
+    expect(useAppStore.getState().profile).toEqual({ coach_intervention_status: 'needed' });
+  });
+
+  it('o contrário: com o perfil lido e sem pedido, não há cancelar', () => {
+    withToast(<AccountDeletionSection />);
+    expect(screen.queryByRole('button', { name: 'Cancelar e manter a conta' })).toBeNull();
+  });
+
   it('o botão abre a confirmação com o que se apaga, a data e que se pode cancelar; sem travessões', () => {
     withToast(<AccountDeletionSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Apagar a conta' }));

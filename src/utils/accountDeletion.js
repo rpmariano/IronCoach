@@ -40,7 +40,8 @@ export function pendingDeletionDay(profile) {
 
 function patchProfile(fields) {
   const st = useAppStore.getState();
-  if (st.profile) useAppStore.setState({ profile: { ...st.profile, ...fields } });
+  // Só a um perfil lido, com id (revisão de 3d4bf6bc, o mesmo de withProfileFields no store).
+  if (st.profile?.id) useAppStore.setState({ profile: { ...st.profile, ...fields } });
 }
 
 /** O servidor disse 409 account_deletion_pending (o chat, o resumo do dia): o perfil fica com o

@@ -1080,15 +1080,20 @@ export function StepFecho({ titulo, resumo, semanas, raceName }) {
       {/* Resumo do que ficou respondido: o que o arranque de facto guardou, não uma promessa que
           ninguém cumpriu ainda (o plano é gerado pela Carol, não por este ecrã). */}
       {/* Ainda nada está guardado neste ecrã: guarda-se no botão do fim (21.ª crítica, n.º 50). */}
-      <div className="v2-arr-sec" style={{ marginTop: 26 }}>O que vou guardar</div>
-      <ul data-testid="onboarding-resumo" className="v2-arr-rows">
-        {resumo.map((linha) => (
-          <li key={linha.label}>
-            <span className="v2-arr-k">{linha.label}</span>
-            <span className="v2-arr-v">{linha.value}</span>
-          </li>
-        ))}
-      </ul>
+      {/* Sem nada para guardar (a reentrada sem mudanças), a secção não aparece. */}
+      {resumo.length > 0 && (
+        <>
+          <div className="v2-arr-sec" style={{ marginTop: 26 }}>O que vou guardar</div>
+          <ul data-testid="onboarding-resumo" className="v2-arr-rows">
+            {resumo.map((linha) => (
+              <li key={linha.label}>
+                <span className="v2-arr-k">{linha.label}</span>
+                <span className="v2-arr-v">{linha.value}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <div className="v2-arr-sec">Onde me encontras</div>
       <div className="v2-arr-rows">

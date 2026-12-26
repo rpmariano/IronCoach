@@ -1145,9 +1145,9 @@ export const useAppStore = create((set, get) => ({
         if (resolveError) console.error('Error resolving goals intervention:', resolveError);
         // Nenhuma linha: o motivo mudou entre a leitura e a escrita — o
         // servidor não mexeu, o store também não.
-        else if ((rows || []).length > 0) set({ profile: { ...get().profile, ...resolved } });
+        else if ((rows || []).length > 0) set({ profile: withProfileFields(get().profile, resolved) });
       } else if (fresh) {
-        set({ profile: { ...get().profile, ...fresh } });
+        set({ profile: withProfileFields(get().profile, fresh) });
       }
     }
 
@@ -2022,7 +2022,7 @@ export const useAppStore = create((set, get) => ({
       const { data: back, error: backError } = await supabase.from('profiles')
         .update({ water_last_activity_at: before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
       if (backError) { console.error('Error restoring water activity:', backError); return; }
-      if (back?.length && still()) set((state) => ({ profile: { ...state.profile, water_last_activity_at: before } }));
+      if (back?.length && still()) set((state) => ({ profile: withProfileFields(state.profile, { water_last_activity_at: before }) }));
     }).catch((err) => console.error('Error restoring water activity:', err));
     return true;
   },
@@ -2051,7 +2051,7 @@ export const useAppStore = create((set, get) => ({
         } catch { /* fica a do store */ }
         const { error: err } = await supabase.from('profiles').update({ water_last_activity_at: at }).eq('id', userId);
         if (err) return null;
-        if (still()) set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
+        if (still()) set(state => ({ profile: withProfileFields(state.profile, { water_last_activity_at: at }) }));
         return { userId, at, before };
       };
       // Um pedido só, com o lugar na fila guardado já: a ordem é a dos toques, e não a das respostas.
@@ -2100,7 +2100,7 @@ export const useAppStore = create((set, get) => ({
     const marcar = () => {
       if (!still()) return;
       markOnboardingDoneLocally(userId);
-      set((state) => ({ profile: { ...state.profile, ...updates, onboarding_done: true } }));
+      set((state) => ({ profile: withProfileFields(state.profile, { ...updates, onboarding_done: true }) }));
     };
     if (!confirmar) marcar();
     if (!userId) return false;
@@ -2143,7 +2143,7 @@ export const useAppStore = create((set, get) => ({
       const { error } = await supabase.from('profiles').update(updates).eq('id', userId);
       if (error) throw error;
       
-      if (still()) set(state => ({ profile: { ...state.profile, ...updates } }));
+      if (still()) set(state => ({ profile: withProfileFields(state.profile, updates) }));
       return true;
     } catch (err) {
       console.error('Error snoozing water reminder:', err);
@@ -2211,7 +2211,7 @@ export const useAppStore = create((set, get) => ({
         .select('id');
       if (!still()) return { ok: true, alarms, opened: false };
       if (fechoErr) console.error('Erro a fechar a intervenção do check-in corrigido:', fechoErr);
-      else if ((rows || []).length > 0) { fechou = true; set({ profile: { ...get().profile, ...resolved } }); }
+      else if ((rows || []).length > 0) { fechou = true; set({ profile: withProfileFields(get().profile, resolved) }); }
     }
     // Um alarme novo no mesmo check-in pode abrir a sua, depois de a antiga fechar.
     // `opened`: se abriu de facto — com outra pendente, o alarme não abre
@@ -2231,7 +2231,7 @@ export const useAppStore = create((set, get) => ({
       if (upErr) console.error('Erro a abrir a intervenção do check-in:', upErr);
       else {
         opened = true;
-        set({ profile: { ...get().profile, coach_intervention_status: 'needed', coach_intervention_reason: reason } });
+        set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: reason }) });
       }
     }
     // O cartão diário é gerado uma vez por dia, muitas vezes antes do
@@ -2252,7 +2252,7 @@ export const useAppStore = create((set, get) => ({
     if (error) { console.error('Erro a gravar o consentimento do ciclo:', error); return false; }
     if (!still()) return true;
     set((s) => ({
-      profile: { ...s.profile, cycle_tracking_consent_at: value },
+      profile: withProfileFields(s.profile, { cycle_tracking_consent_at: value }),
       dailyCheckins: on ? s.dailyCheckins : s.dailyCheckins.map((c) => ({ ...c, period_today: null })),
     }));
     return true;
@@ -2309,7 +2309,7 @@ export const useAppStore = create((set, get) => ({
     const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o consentimento no perfil:', error); return false; }
     if (!still()) return true;
-    set((s) => ({ profile: { ...s.profile, ...patch } }));
+    set((s) => ({ profile: withProfileFields(s.profile, patch) }));
     return true;
   },
 
@@ -2323,7 +2323,7 @@ export const useAppStore = create((set, get) => ({
     const { error } = await supabase.from('profiles').update({ leaderboard_display_name: valor }).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o nome das tabelas:', error); return false; }
     if (!still()) return true;
-    set((s) => ({ profile: { ...s.profile, leaderboard_display_name: valor } }));
+    set((s) => ({ profile: withProfileFields(s.profile, { leaderboard_display_name: valor }) }));
     return true;
   },
 
@@ -2466,14 +2466,16 @@ export const useAppStore = create((set, get) => ({
     const promise = runInitialLoad(set, get, userId, { only })
       .catch((err) => console.error('Error retrying failed slices:', err))
       .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
-    initialLoad = { userId, promise };
+    initialLoad = { userId, promise, retry: true };
     return promise;
   },
   loadInitialData: (userId, { join = false } = {}) => {
     // Uma gravação que acabou depois de outra conta entrar pedia os dados de quem saiu, e limpava os de quem está.
     const active = get().session?.user?.id;
     if (active && userId !== active) return Promise.resolve();
-    if (join && initialLoad && initialLoad.userId === userId) return initialLoad.promise;
+    /* Uma repetição a meio não é um carregamento (revisão de 3d4bf6bc): voltar à app juntava-se a ela e não relia
+       nada. Só se junta a um carregamento inteiro. */
+    if (join && initialLoad && initialLoad.userId === userId && !initialLoad.retry) return initialLoad.promise;
     const promise = runInitialLoad(set, get, userId)
       .catch((err) => console.error('Error loading initial data:', err))
       .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
@@ -2487,7 +2489,10 @@ let initialLoad = null; // { userId, promise } — o carregamento em curso
 let loadedDataUserId = null; // de quem são as listas que estão no store
 let completeUserId = null; // de quem foi o último carregamento que chegou todo
 let loadSeq = 0;
-const sliceSeq = {}; // por fatia, o carregamento que a escreveu por último
+const sliceSeq = {}; // por fatia, o pedido que a escreveu por último (writeTok)
+/* Um número por pedido, carregamento ou repetição (revisão de 3d4bf6bc): duas repetições seguidas partilhavam o
+   número do carregamento, e a primeira, atrasada, repunha dados velhos por cima da segunda (o <= deixava). */
+let writeTok = 0;
 
 const EMPTY_DATA = {
   profile: null, isAdmin: false, meals: [], runs: [], gymSessions: [], bodyAssessments: [], waterLogs: [], goalHistory: [],
@@ -2590,6 +2595,14 @@ export const EVOLUTION_TAB_SLICES = {
  *    contam. Sem teto próprio: o gráfico espera pelos dados que desenha (não
  *    anima vazio para depois saltar), até o dataPending descer (≤ 45 s).
  *  Lista vazia → verdadeiro. */
+/* Junta campos ao perfil só se houver um perfil lido, com id (revisão de 3d4bf6bc). Com o perfil a falhar,
+   `{ ...null, coach_intervention_status }` criava um perfil sem id, e com as listas vazias o arranque de conta
+   nova abria a quem tem dados e gravava por cima do perfil dele. Sem perfil, fica como está; o servidor já tem
+   o campo, e a próxima leitura do perfil trá-lo. */
+export function withProfileFields(profile, fields) {
+  return profile?.id ? { ...profile, ...fields } : profile;
+}
+
 export function sliceReady(state, slices) {
   if (!state.dataPending) return true;
   const loaded = state.loadedSlices || {};
@@ -2613,6 +2626,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
      valer. Antes, a repetição desligava o dataPending com outras fatias ainda presas. */
   const retry = !!only;
   const seq = retry ? loadSeq : ++loadSeq;
+  const tok = ++writeTok;
   // Só se limpa quando havia OUTRA conta carregada. No arranque a frio o
   // store já está vazio, e um set de listas vazias (arrays novos) fazia o
   // dailySummaryRefresh tomá-las como ponto de partida: as corridas que
@@ -2734,7 +2748,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     if (failed) next[slice] = true; else delete next[slice];
     set({ failedSlices: next });
   };
-  const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= seq;
+  const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= tok;
   const done = () => {
     if (seq !== loadSeq || retry) return {};
     completeUserId = userId;
@@ -2748,7 +2762,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     // vai para loadedSlices no mesmo set do que escreve (ver sliceReady).
     const loadedSlices = { ...get().loadedSlices, [slice]: true };
     if (!patch) { set({ loadedSlices }); return; }
-    sliceSeq[slice] = seq;
+    sliceSeq[slice] = tok;
     if (typeof patch === 'function') { patch(); set({ loadedSlices }); }
     else set({ ...shareUnchanged(patch, get()), loadedSlices });
   };
@@ -2759,7 +2773,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
         console.warn(`Carregamento inicial (${slice}):`, res.error.message || res.error);
         // Fica o que lá está — mas uma resposta atrasada de um carregamento
         // anterior (pedida antes de uma gravação) já não a pode substituir.
-        if (canWrite(slice)) sliceSeq[slice] = seq;
+        if (canWrite(slice)) sliceSeq[slice] = tok;
         // Falhou: não há mais nada a esperar desta fatia — conta como
         // chegada (o gráfico anima com o que há, não fica 45 s à espera).
         if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
@@ -2805,7 +2819,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
       if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
     }
     if (!patch || !canWrite(slice)) continue;
-    sliceSeq[slice] = seq;
+    sliceSeq[slice] = tok;
     if (typeof patch === 'function') patch();
     else Object.assign(merged, shareUnchanged(patch, get()));
   }

@@ -906,6 +906,36 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('ra-distancia')), { timeout: 1500 });
   });
 
+  // Revisão de 75fc1255: o deslizar suave, cortado pelo scrollIntoView do foco, voltava ao hub. A página chega sem animação.
+  it.each(['distancia', 'hora'])('com o foco «%s», o carrossel vai aos Detalhes sem animação', async (focus) => {
+    const original = Element.prototype.scrollTo;
+    const pedidos = [];
+    Element.prototype.scrollTo = function scrollTo(opts) { if (typeof opts?.left === 'number') pedidos.push(opts?.behavior); };
+    try {
+      useAppStore.setState({ raceHubFocus: { raceId: 'race-1', focus } });
+      renderAgenda();
+      await waitFor(() => expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'true'));
+      await waitFor(() => expect(pedidos.length).toBeGreaterThan(0));
+      expect(pedidos.at(-1)).toBe('instant');
+    } finally {
+      Element.prototype.scrollTo = original;
+    }
+  });
+  it('o contrário: com o foco «objetivo» (sem campo a focar), desliza como sempre', async () => {
+    const original = Element.prototype.scrollTo;
+    const pedidos = [];
+    Element.prototype.scrollTo = function scrollTo(opts) { if (typeof opts?.left === 'number') pedidos.push(opts?.behavior); };
+    try {
+      useAppStore.setState({ raceHubFocus: { raceId: 'race-1', focus: 'objetivo' } });
+      renderAgenda();
+      await waitFor(() => expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'true'));
+      await waitFor(() => expect(pedidos.length).toBeGreaterThan(0));
+      expect(pedidos.at(-1)).toBe('smooth');
+    } finally {
+      Element.prototype.scrollTo = original;
+    }
+  });
+
   // Revisão de e5b4cea9: depois da partida, o plano está num <details> fechado; o foco «plano» abre-o.
   it('com o foco «plano» e o plano num <details> fechado, abre-o antes do scroll', async () => {
     const details = document.createElement('details');

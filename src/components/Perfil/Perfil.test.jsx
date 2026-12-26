@@ -921,6 +921,31 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     expect(useAppStore.getState().navGuard).toBeTruthy();
   });
 
+  /* Revisão de 9959ce60 (bloqueador): «Braga» escrita e não procurada, «Metas» sem perguntar, o guardar travava no
+     campo escondido e o aviso voltava sem saída; só «Sair sem guardar» saía, e perdia a meta. Agora sair do
+     separador pergunta, e «Guardar e sair» fica no campo à vista. */
+  it('cidade por escolher: sair de «Pessoal» pergunta, e «Guardar e sair» fica no campo à vista', async () => {
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'Braga' } });
+    abrirMetas();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Metas/ })).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+    expect(screen.getByLabelText('Onde treinas')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Onde treinas')).toBeVisible();
+    expect(mocks.updates).toHaveLength(0);
+    // «Sair sem guardar» larga a cidade e abre «Metas»; a meta guarda-se.
+    abrirMetas();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Metas/ })).toHaveAttribute('aria-selected', 'true'));
+    sujarCalorias('2222');
+    fireEvent.click(guardar());
+    await waitFor(() => expect(mocks.updates).toHaveLength(1));
+    expect(mocks.updates[0]).toEqual({ calorie_goal: 2222 });
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+  });
+
   it('o contrário: sem nada escrito na procura, guardar segue como sempre e sair não pergunta', () => {
     render(<Perfil />);
     expect(screen.getByLabelText('Onde treinas')).not.toHaveAttribute('aria-invalid');

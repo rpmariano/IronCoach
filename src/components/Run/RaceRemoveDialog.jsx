@@ -28,20 +28,26 @@ const fmtKm = (km) => (Number(km) > 0 ? `${String(Math.round(Number(km) * 100) /
 const runLabel = (run) => [fmtDay(run?.date), fmtKm(run?.distance_km)].filter(Boolean).join(' · ');
 
 /* O «Anular» do «Eliminar registo» (21.ª crítica, n.º 27): a prova volta ao estado, ao balanço e à data do balanço
-   de antes, e as corridas à ligação e aos detalhes de antes. Devolve se correu bem. */
+   de antes, e as corridas à ligação e aos detalhes de antes. Devolve se correu bem.
+   Cada passo gravado passa logo ao ecrã (revisão de ffd7d1f0): com a prova gravada e uma corrida a falhar, a prova
+   ficava «concluída» no servidor e «agendada» no ecrã. Repetir é seguro: o que já está, grava-se igual. */
 async function restoreRaceResult(prova, runs, userId) {
-  if (userId !== 'demo-user') {
-    const back = { status: prova.status ?? 'concluida', coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null };
+  const demo = userId === 'demo-user';
+  const back = { status: prova.status ?? 'concluida', coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null };
+  if (!demo) {
     const { error } = await Promise.resolve(supabase.from('race_events').update(back).eq('id', prova.id).eq('user_id', userId)).catch((err) => ({ error: err }));
     if (error) return false;
-    for (const r of runs) {
+  }
+  const st = useAppStore.getState();
+  st.setRaceEvents((st.raceEvents || []).map((e) => (e.id === prova.id ? { ...e, ...back, status: prova.status } : e)));
+  for (const r of runs) {
+    if (!demo) {
       const { error: e } = await Promise.resolve(supabase.from('runs').update({ race_id: r.race_id ?? null, details: r.details ?? null }).eq('id', r.id).eq('user_id', userId)).catch((err) => ({ error: err }));
       if (e) return false;
     }
+    const now = useAppStore.getState();
+    now.setRuns((now.runs || []).map((x) => (x.id === r.id ? { ...x, race_id: r.race_id ?? null, details: r.details ?? null } : x)));
   }
-  const now = useAppStore.getState();
-  now.setRaceEvents((now.raceEvents || []).map((e) => (e.id === prova.id ? { ...e, status: prova.status, coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null } : e)));
-  now.setRuns((now.runs || []).map((r) => { const a = runs.find((x) => x.id === r.id); return a ? { ...r, race_id: a.race_id ?? null, details: a.details ?? null } : r; }));
   return true;
 }
 
@@ -90,7 +96,8 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
         anulado = true;
         if (deleteRuns) ids.forEach((id) => restoreHidden('run', id));
         if (await restoreRaceResult(antesProva, antesRuns, userId)) { showToast('Anulado.'); return; }
-        showToast('Não consegui guardar. Tenta de novo.', { type: 'error', action: { label: 'Tentar de novo', onClick: anular } });
+        // Fica até repor (revisão de ffd7d1f0): saía com o tempo, e o tempo oficial, a posição e o dorsal perdiam-se.
+        showToast('Não consegui guardar. Tenta de novo.', { type: 'error', sticky: true, action: { label: 'Tentar de novo', onClick: anular } });
       };
       showToast(deleteRuns ? 'Registo eliminado. A prova voltou a agendada.' : 'Resultado eliminado. A corrida ficou como treino.', {
         type: 'success',

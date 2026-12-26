@@ -685,7 +685,8 @@ export default function App() {
      - REENTRADA: `onboardingOpen`, posto pelo cartão "Rever o arranque com a
        Carol" em Perfil · Coach. Conta como ecrã de topo, para o "voltar" do
        telemóvel o fechar em vez de sair da app. */
-  const dadosAtleta = { profile, runs, meals, gymSessions, bodyAssessments, raceEvents };
+  const failedSlices = useAppStore((s) => s.failedSlices);
+  const dadosAtleta = { profile, runs, meals, gymSessions, bodyAssessments, raceEvents, failedSlices };
   // Com dados ainda a chegar depois do prazo do arranque (dataPending, ver
   // loadInitialData), uma lista vazia não quer dizer "sem registos".
   const dataPending = useAppStore((s) => s.dataPending);

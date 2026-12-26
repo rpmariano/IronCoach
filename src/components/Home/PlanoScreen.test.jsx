@@ -109,6 +109,25 @@ describe('PlanoScreen', () => {
     expect(screen.getByTestId('plano-semana')).toHaveTextContent('3/3');
   });
 
+  /* Revisão de 3d4bf6bc: com os treinos falhados, a corrida feita hoje parecia por fazer e o plano dizia 0/3; com os
+     itens falhados, «Vamos planear estes dias» era falso. O que não se sabe fica de fora. */
+  it('treinos falhados: sem contagens, sem estados e sem «Registar»; itens falhados: sem «Vamos planear»', () => {
+    const { unmount } = setup({ dataPending: false, failedSlices: { training: true } });
+    expect(screen.queryByTestId('plano-sessoes')).toBeNull();
+    expect(screen.queryByTestId('plano-km')).toBeNull();
+    expect(screen.getByTestId('plano-screen').textContent).not.toMatch(/do plano\b.*\d\/\d|\d\/\d do plano|Por registar/);
+    abrirSemanaDe(today);
+    expect(screen.queryByTestId(`plano-registar-${hoje.id}`)).toBeNull();
+    unmount();
+    const amanha = addDaysISO(today, 1);
+    const curto = { id: 'p1', status: 'aceite', race_id: 'r1', period_start: today, period_end: addDaysISO(today, 2) };
+    setup({ coachPlans: [curto], coachPlanItems: [hoje], dataPending: false, failedSlices: { coachPlanItems: true } });
+    abrirSemanaDe(amanha);
+    expect(screen.queryByTestId(`plano-pedir-${amanha}`)).toBeNull();
+    expect(screen.getByTestId('plano-screen')).not.toHaveTextContent('Vamos planear');
+    useAppStore.setState({ failedSlices: {} });
+  });
+
   it('o resumo conta as sessões e os quilómetros já dados desta semana', () => {
     setup();
     expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/2');

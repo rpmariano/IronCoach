@@ -201,11 +201,12 @@ export default function Perfil() {
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
   /* Até o perfil chegar, «A carregar…» no lugar dos campos (21.ª crítica, n.º 1 e 12): vazios e editáveis, guardar
      escrevia por cima do que estava na base. */
-  const perfilLido = useSlicesReady(['profile']) && !!profile;
+  // Com id (revisão de 3d4bf6bc): um perfil sem id não veio da base, e guardar ia com o id por definir.
+  const perfilLido = useSlicesReady(['profile']) && !!profile?.id;
   /* O perfil que não chega (erro, sem rede, sem linha, ou o carregamento acabou sem ele) não é «A carregar…» para
      sempre: os campos do perfil ficam escondidos (vazios, guardar escrevia por cima do servidor), e a conta, o tema,
      a Memória e o acesso da assistente ficam à vista (revisão de 77a398b4). */
-  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile));
+  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile?.id));
   const perfilACarregar = !perfilLido && !perfilFalhou;
   const [tab, setTab] = useState('perfil');
   // O ecrã do consentimento das tabelas (Fase 5) — ecrã inteiro por portal,
@@ -268,10 +269,15 @@ export default function Perfil() {
   // destino sem o estado `tab` (que pinta o menu) alguma vez acompanhar.
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
+  /* A cidade escrita e não escolhida também pergunta ao sair do separador (revisão de 9959ce60): só o isDirty
+     contava, e em «Metas» o guardar travava no campo escondido de «Pessoal», cujo foco deslizava o carrossel e
+     voltava a abrir o aviso sem saída. Assim a cidade por escolher fica sempre no separador à vista. */
+  const placePendingRef = useRef(placePending);
+  placePendingRef.current = placePending;
   const handleTabIndexChange = useCallback((idx) => {
     const nextTab = tabKeys[idx];
     if (!nextTab || nextTab === tab) return;
-    if (isDirtyRef.current) {
+    if (isDirtyRef.current || placePendingRef.current) {
       scrollToRef.current(tabKeys.indexOf(tab));
       setLeavePrompt({ kind: 'tab', target: nextTab });
       return;
@@ -545,7 +551,7 @@ export default function Perfil() {
   // separador que continua escolhido.
   const requestTabChange = (nextTab) => {
     if (nextTab === tab) return;
-    if (isDirty) {
+    if (isDirty || placePending) {
       setLeavePrompt({ kind: 'tab', target: nextTab });
       return false;
     }
@@ -605,6 +611,7 @@ export default function Perfil() {
     resetPlaceSearch();
     setIsDirty(false);
     isDirtyRef.current = false; // ver comentário junto de isDirtyRef, acima
+    placePendingRef.current = false;
     setLeavePrompt(null);
     goToPendingTarget(pending);
   };

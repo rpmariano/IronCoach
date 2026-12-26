@@ -167,7 +167,7 @@ function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
 
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
-function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, doneMoment = false, racePassed = false, raceInAgenda = false, raceToRegister = null, onRegisterRace = null, onMarkRace = null, raceRegistered = null, onOpenRace = null }) {
+function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, doneMoment = false, racePassed = false, raceInAgenda = false, raceToRegister = null, onRegisterRace = null, onMarkRace = null, raceRegistered = null, onOpenRace = null, semEstado = false }) {
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
   if (!treinos.length) {
@@ -218,9 +218,12 @@ function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, 
             item={item}
             raceName={raceName}
             testPrefix="home-v2-today"
-            state={<span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
+            state={semEstado ? null : <span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
           />
         );
+        /* Com os treinos por ler ou falhados (revisão de 3d4bf6bc), o treino mostra-se sem estado e sem o toque que
+           o regista: a corrida feita hoje parecia «Por fazer», e registá-la outra vez duplicava-a. */
+        if (semEstado) return <div key={item.id} className="v2-panel v2-today" data-fill={fillOf(item)} data-testid="home-v2-today">{detalhe}</div>;
         /* O treino que o botão principal já regista: o cartão só o mostra (18.ª crítica, P2: o botão, o
            «Registar» do cartão e o cartão inteiro faziam o mesmo). */
         return feito || item.id === heroItemId ? (
@@ -327,7 +330,8 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
         const treinosDoDia = parcial || kind === 'prova' ? [] : trainingItems(liveItems(d.items || [])).filter((t) => t.status !== 'cancelado' && !isRacePlanItem(t) && !t.isRace);
         const outros = treinosDoDia.length > 1 ? treinosDoDia.length - 1 : 0;
         const outrosNomes = outros ? [...new Set(treinosDoDia.map((t) => KIND_LABEL[t.kind] || t.kind))] : [];
-        const tipoTexto = outros ? (outrosNomes.length > 1 ? outrosNomes.join(' e ') : `${treinosDoDia.length} treinos de ${outrosNomes[0]}`) : KIND_LABEL[kind];
+        // Sem tipo (as provas por ler num dia sem treino, revisão de 3d4bf6bc): o nome do dia, sem «Livre» nem «Descanso».
+        const tipoTexto = outros ? (outrosNomes.length > 1 ? outrosNomes.join(' e ') : `${treinosDoDia.length} treinos de ${outrosNomes[0]}`) : (KIND_LABEL[kind] || '');
         return (
           <li key={i}>
             <button
@@ -335,7 +339,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
               data-testid={live ? 'home-v2-week-day' : undefined}
               aria-pressed={live ? escolhido : undefined}
-              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${parcial ? partialDayText(estado, d.dateISO, today) : tipoTexto}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
+              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}${parcial || tipoTexto ? `: ${parcial ? partialDayText(estado, d.dateISO, today) : tipoTexto}` : ''}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
               tabIndex={live ? undefined : -1}
               onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
@@ -663,6 +667,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // Os 21 dias da faixa calculam-se de uma vez (avisos dos hooks de 8b78ed08 e bd2324b7): cada
   // dayStatus percorre as corridas e as provas. Sem chave à mão: o memo depende das próprias semanas
   // (que vêm dos itens do plano), e um dia só usa o valor guardado com os mesmos itens (a mesma lista).
+  /* As fatias por ler ou falhadas (revisão de 3d4bf6bc): o que depende delas não se diz. Sem aviso nem frase nova. */
+  const falhadas = useAppStore((s) => s.failedSlices) || {};
+  const provasPorChegar = !useSlicesReady(['races']);
+  const provasIncertas = provasPorChegar || !!falhadas.raceEvents;
+  const treinosIncertos = !useSlicesReady(['runs']) || !!falhadas.training;
+  const itensFalharam = !!falhadas.coachPlanItems;
+  const perfilFalhou = !!falhadas.profile || !profile?.id;
   const estadosFaixa = useMemo(() => {
     const agora = new Date(agoraMin * 60000);
     return new Map(semanasFaixa.flat().map((d) => [d.dateISO, {
@@ -670,10 +681,20 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       estado: dayStatus(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions, agora }),
     }]));
   }, [semanasFaixa, raceEvents, runs, gymSessions, today, agoraMin]);
-  const statusOf = (iso, items) => {
+  const statusLido = (iso, items) => {
     const guardado = estadosFaixa.get(iso);
     if (guardado && guardado.items === items) return guardado.estado;
     return dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
+  };
+  /* O que não se sabe fica de fora (revisão de 3d4bf6bc). Com os treinos por ler ou falhados, o dia mostra o que o
+     plano diz, sem estado (feito, por registar, parcial): a corrida de hoje parecia por fazer. Com as provas por ler
+     ou falhadas, um dia sem treino não diz «Livre» nem «Descanso»: pode ser dia de prova. */
+  const statusOf = (iso, items) => {
+    let e = treinosIncertos
+      ? { ...dayStatus(iso, { today, items, raceEvents, runs: [], gym: [], agora: new Date(agoraMin * 60000) }), state: 'planeado' }
+      : statusLido(iso, items);
+    if (provasIncertas && (e.kind === 'livre' || e.kind === 'descanso')) e = { ...e, kind: null };
+    return e;
   };
   // O detalhe acompanha a faixa: o mesmo dia da semana que passa a ver-se (12.ª crítica, P2).
   const mudarSemana = (dir) => { setSemanaOffset((o) => o + dir); setDiaEscolhido((d) => addDaysISO(d, dir * 7)); };
@@ -707,7 +728,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const raceName = raceDateISO === today ? race.name : (raceOfDay(raceEvents, today)?.name || null);
   const cHoje = dayCell(hoje, 'hoje', raceName);
   const abertosHoje = openPlanItems(today, { items: hoje, runs, gym: gymSessions });
-  const pendenteHoje = abertosHoje[0];
+  // Com os treinos por ler ou falhados, não se sabe o que falta: sem «Registar a corrida de hoje» (registava a dobrar).
+  const pendenteHoje = treinosIncertos ? undefined : abertosHoje[0];
+  // Um dia sem treino com as provas por ler pode ser dia de prova: nem «Livre», nem «Descanso», nem «recuperar».
+  const semTreinoHoje = !trainingItems(liveItems(hoje)).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace).length;
+  const esperaProvas = semTreinoHoje && provasIncertas;
   const checkinFeito = (dailyCheckins || []).some((c) => c?.date === today);
 
   /* Os avisos do Início de sempre, com as mesmas regras (revisão de 2026-11-25: «os avisos para falar
@@ -788,6 +813,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     hero = dias === 0
       ? { n: kmText(race.distance_km) || 'Hoje', l: `${race.name}${hora ? `, às ${hora}` : ', hoje'}`, right, race: true }
       : { n: dias === 1 ? 'Amanhã' : `${dias} dias`, l: `para a ${race.name}${kmText(race.distance_km) ? `, ${kmText(race.distance_km)}` : ''}`, right, race: true };
+  } else if (esperaProvas || (itensFalharam && semTreinoHoje)) {
+    hero = null;
   } else {
     /* Uma prova que só o plano marca não é «a prova de hoje» (6.ª crítica, P1: o herói confia na
        agenda): diz-se que é do plano. */
@@ -940,6 +967,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             )}
           </button>
         </section>
+      ) : !hero ? (
+        provasPorChegar && !itensFalharam ? <ACarregar testId="home-v2-hero-loading" /> : null
       ) : (
         <section className="v2-hero" data-testid="home-v2-hero" aria-label="O treino de hoje">
           <div className="min-w-0">
@@ -1066,16 +1095,17 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ) : (
       <>
       {semanaFeita && <div className="v2-embed" style={{ marginTop: 0, marginBottom: 8 }}><WeekDoneRibbon done={semanaFeita} /></div>}
-      {!planosBaseLidos || (semPlano && !planoLido) ? (
+      {itensFalharam && semTreinoHoje ? null
+        : !planosBaseLidos || (semPlano && !planoLido) || (esperaProvas && provasPorChegar) ? (
         <ACarregar testId="home-v2-today-loading" />
-      ) : semPlano ? (
+      ) : esperaProvas ? null : semPlano ? (
         <div className="v2-panel v2-today" data-testid="home-v2-today">
           <b className="v2-today-t">{semPlano.title}</b>
           <span className="v2-today-s">{semPlano.body}</span>
           <button type="button" className={`v2-btn ${semPlano.raceId ? 'is-race' : 'is-quiet'}`} data-testid="home-v2-no-plan-cta" onClick={semPlanoAcao}>{semPlano.cta}</button>
         </div>
       ) : (
-        <TodayBlock items={hoje} open={abertosHoje} raceName={raceName} onStart={onCompleteItem} heroItemId={action?.itemId || null} doneMoment={doneMoment} racePassed={raceDoneToday(raceOfDay(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} onMarkRace={marcarNasProvas} raceRegistered={provaRegistadaHoje} onOpenRace={onOpenRace} />
+        <TodayBlock items={hoje} open={abertosHoje} raceName={raceName} onStart={onCompleteItem} heroItemId={action?.itemId || null} doneMoment={doneMoment} racePassed={raceDoneToday(raceOfDay(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} onMarkRace={marcarNasProvas} raceRegistered={provaRegistadaHoje} onOpenRace={onOpenRace} semEstado={treinosIncertos} />
       )}
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
@@ -1102,14 +1132,19 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <ACarregar testId="home-v2-nutrition-loading" />
       ) : kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (
         <div className="v2-panel v2-empty" data-testid="home-v2-nutrition-empty">
-          <span>Ainda sem refeições hoje. O objetivo são {nf0.format(kcal.target)} kcal e {nf0.format(prot.target)} g de proteína.</span>
+          {/* Sem o perfil, o objetivo não se sabe (revisão de 3d4bf6bc): dizia o de omissão, 2 000 kcal. */}
+          <span>{perfilFalhou ? 'Ainda sem refeições hoje.' : `Ainda sem refeições hoje. O objetivo são ${nf0.format(kcal.target)} kcal e ${nf0.format(prot.target)} g de proteína.`}</span>
           {onRegisterMeal && <button type="button" className="v2-act is-acc" onClick={onRegisterMeal}>Registar uma refeição</button>}
         </div>
       ) : (
       <>
       <div className="v2-grid" data-testid="home-v2-grid" style={{ marginTop: 0 }}>
-        {kcal && <Cell testId="home-v2-kcal" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(kcal.value)} de ${nf0.format(kcal.target)} kcal. Ver as refeições de hoje` : null} big={nf0.format(kcal.value)} small={`de ${nf0.format(kcal.target)} kcal`} dot="var(--nutrition)" pct={kcal.target ? (kcal.value / kcal.target) * 100 : 0} />}
-        {prot && <Cell testId="home-v2-proteina" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(prot.value)} de ${nf0.format(prot.target)} g de proteína. Ver as refeições de hoje` : null} big={`${nf0.format(prot.value)} g`} small={`de ${nf0.format(prot.target)} g de proteína`} dot="var(--nutrition)" pct={prot.target ? (prot.value / prot.target) * 100 : 0} />}
+        {kcal && (perfilFalhou
+          ? <Cell testId="home-v2-kcal" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(kcal.value)} kcal. Ver as refeições de hoje` : null} big={nf0.format(kcal.value)} small="kcal" dot="var(--nutrition)" pct={0} />
+          : <Cell testId="home-v2-kcal" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(kcal.value)} de ${nf0.format(kcal.target)} kcal. Ver as refeições de hoje` : null} big={nf0.format(kcal.value)} small={`de ${nf0.format(kcal.target)} kcal`} dot="var(--nutrition)" pct={kcal.target ? (kcal.value / kcal.target) * 100 : 0} />)}
+        {prot && (perfilFalhou
+          ? <Cell testId="home-v2-proteina" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(prot.value)} g de proteína. Ver as refeições de hoje` : null} big={`${nf0.format(prot.value)} g`} small="de proteína" dot="var(--nutrition)" pct={0} />
+          : <Cell testId="home-v2-proteina" onClick={onOpenMeals} label={onOpenMeals ? `${nf0.format(prot.value)} de ${nf0.format(prot.target)} g de proteína. Ver as refeições de hoje` : null} big={`${nf0.format(prot.value)} g`} small={`de ${nf0.format(prot.target)} g de proteína`} dot="var(--nutrition)" pct={prot.target ? (prot.value / prot.target) * 100 : 0} />)}
       </div>
       <button type="button" className="v2-panel v2-meals" data-testid="home-v2-meals" onClick={onOpenMeals || undefined} disabled={!onOpenMeals}>
         {refeicoes.length ? (

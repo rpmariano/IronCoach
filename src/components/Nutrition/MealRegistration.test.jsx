@@ -1896,14 +1896,26 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
      depois de ler já não deita a leitura fora; o que mudou vai em items_new, e items_written fica com os
      que a leitura tinha. */
   // 21.ª crítica, n.º 24: «Juntar ou mudar um escrito volta a pedir a leitura» era falso, e a frase vinha sem escritos lidos.
+  // A leitura devolve o escrito na lista (o servidor junta os escritos à leitura).
+  const PREVIEW_COM_PAO = { ...PREVIEW_OK, data: { ...PREVIEW_OK.data, items: [ITEM('Pão', 60, 160), ...PREVIEW_OK.data.items] } };
   it('com escritos que entraram na leitura: só «Os alimentos que escreveste já estão nesta lista.»', async () => {
-    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    mocks.preview.mockResolvedValue(PREVIEW_COM_PAO);
     render(<MealRegistration onClose={onClose} />);
     addItem('Pão', 60);
     await addPhoto();
     await readPhotos();
     expect(screen.getByText('Os alimentos que escreveste já estão nesta lista.')).toBeInTheDocument();
     expect(screen.queryByText(/volta a pedir a leitura/)).toBeNull();
+  });
+  // Revisão de ed380ec4: tirado o escrito da lista lida, a frase ficava.
+  it('tirado da lista lida o alimento escrito, a frase sai', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_COM_PAO);
+    render(<MealRegistration onClose={onClose} />);
+    addItem('Pão', 60);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Pão' }));
+    expect(screen.queryByText(/já estão nesta lista/)).toBeNull();
   });
   it('o contrário: escritos só depois de ler, a frase não aparece', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);

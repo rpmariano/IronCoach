@@ -118,7 +118,9 @@ export const ToastProvider = ({ children }) => {
     if (options.haptic) haptic(options.haptic);
     else if (type === 'error') haptic('warn');
     const left = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
-    timers.current.set(id, { timer: null, left, since: 0, born: Date.now(), onExpire: options.onExpire || null, holds: new Set() });
+    /* `sticky`: não sai com o tempo (só com um toque ou «Limpar tudo»). Para o «Tentar de novo» de um «Anular» que
+       falhou e cujos dados só ele repõe (revisão de ffd7d1f0). */
+    timers.current.set(id, { timer: null, left, since: 0, born: Date.now(), onExpire: options.onExpire || null, holds: new Set(options.sticky ? ['fixo'] : []) });
     start(id);
     return () => dismiss(id, { acted: true });
   }, [start, dismiss]);
