@@ -111,4 +111,48 @@ describe('o arranque falso depois de uma falha de rede', () => {
     expect('dietary_restrictions' in pedido).toBe(false);
     expect('dietary_notes' in pedido).toBe(false);
   });
+
+  /* Revisão de ed155713: o primeiro arranque também semeia do perfil lido; tirada uma restrição ou a nota já lidas, o
+     PATCH ia sem elas e a base ficava com ["vegetariano"]. Vai null, também ao repetir depois de uma gravação falhada. */
+  it('primeiro arranque com restrição e nota lidas, tiradas: vão null, também no repetir depois de uma falha', async () => {
+    let falhar = true;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'profiles') {
+        return { update: (payload) => { profileUpdates.push(payload); const erro = falhar ? new Error('rede') : null; falhar = false; const q = { eq: () => q, select: () => Promise.resolve({ data: erro ? null : [{ id: 'user-1' }], error: erro }), then: (r, j) => Promise.resolve({ error: erro }).then(r, j) }; return q; } };
+      }
+      const q = { select: () => q, eq: () => q, order: () => q, insert: () => q, update: () => q, delete: () => q, single: () => q, maybeSingle: () => q, then: (r, j) => Promise.resolve({ data: [], error: null }).then(r, j) };
+      return q;
+    });
+    useAppStore.setState({ profile: { id: 'user-1', display_name: 'Rui', dietary_restrictions: ['vegetariano'], dietary_notes: 'Sem lactose' }, failedSlices: {} });
+    const onDone = vi.fn();
+    render(<ToastProvider><Onboarding onDone={onDone} /></ToastProvider>);
+    let tirou = false;
+    const andar = async () => {
+      for (let i = 0; i < 15 && !onDone.mock.calls.length; i += 1) {
+        const notas = screen.queryByLabelText(/Mais alguma coisa\?/);
+        if (notas && !tirou) {
+          tirou = true;
+          screen.getByTestId('onboarding').querySelectorAll('[aria-pressed="true"]').forEach((b) => fireEvent.click(b));
+          fireEvent.change(notas, { target: { value: '' } });
+        }
+        const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+        const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+        if (!b) break;
+        const fim = b.textContent === 'Ver o Início primeiro';
+        fireEvent.click(b);
+        await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+        if (fim) break;
+      }
+    };
+    await andar();
+    expect(tirou).toBe(true);
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((res) => setTimeout(res, 50)); });
+    const antes = profileUpdates.length;
+    profileUpdates.forEach((u) => expect(u).toMatchObject({ dietary_restrictions: null, dietary_notes: null }));
+    // A gravação falhou: o fim repete-se e manda o mesmo.
+    fireEvent.click(screen.getByRole('button', { name: 'Ver o Início primeiro' }));
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(antes));
+    expect(profileUpdates.at(-1)).toMatchObject({ dietary_restrictions: null, dietary_notes: null });
+  });
 });
