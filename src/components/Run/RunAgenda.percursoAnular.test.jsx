@@ -77,9 +77,10 @@ describe('RunAgenda — percurso (GPX)', () => {
     renderAgenda();
     fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
-    const rem = await screen.findAllByRole('button', { name: /Remover|Tirar/i });
+    // Numa prova gravada o botão diz «Eliminar» (21.ª crítica, n.º 69).
+    const rem = await screen.findAllByRole('button', { name: /Eliminar|Remover|Tirar/i });
 
-    fireEvent.click(rem.find((b) => /percurso|Remover/i.test(b.textContent + b.getAttribute('aria-label'))));
+    fireEvent.click(rem.find((b) => b.dataset.testid === 'course-gpx-remove'));
     await waitFor(() => expect(mocks.updates).toHaveLength(2));
     // entretanto a prova muda no store
     useAppStore.setState({ raceEvents: useAppStore.getState().raceEvents.map((r) => ({ ...r, status: 'concluida' })) });
