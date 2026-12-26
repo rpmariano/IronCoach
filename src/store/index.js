@@ -2227,12 +2227,17 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return { ok: true, alarms: [], opened: false };
       if (lerErr || !lido) {
         if (lerErr) console.error('Erro a ler a intervenção antes do check-in:', lerErr);
+        /* A dor não se perde por uma leitura falhada (revisão de 9df9c5cb): fica por decidir, a sobreviver a recarregar,
+           e decide-se quando o perfil chegar (decidePendingIntervention). */
+        if (alarms.length) writePendingIntervention(userId, { date, pain: values.pain ?? null, reason: interventionReasonFor(alarms, date) });
         get().loadDailySummary({ force: true }).catch(() => {});
         return { ok: true, alarms, opened: false };
       }
       estado = lido;
     }
     const pending = ['needed', 'in_progress'].includes(estado.coach_intervention_status);
+    // Decidido agora, com o servidor lido: a marca deste dia já não tem nada por decidir.
+    if (readPendingIntervention(userId)?.date === date) writePendingIntervention(userId, null);
     /* Corrigido o check-in que abriu a intervenção — uma dor 5 posta por
        engano e corrigida para 0 —, a intervenção fecha-se: o chat já não
        abre sobre uma dor que o atleta retirou (revisão de 2026-09-26). Só a
@@ -2279,6 +2284,37 @@ export const useAppStore = create((set, get) => ({
     // check-in: refaz-se para a Carol do Início saber como ele acordou.
     get().loadDailySummary({ force: true }).catch(() => {});
     return { ok: true, alarms, opened };
+  },
+
+  /* A intervenção do check-in que ficou por decidir (revisão de 9df9c5cb): a leitura do perfil falhou ao gravar uma dor
+     que a abria. Com o perfil e os check-ins lidos, decide uma vez: abre se não houver conversa em curso; não abre se o
+     check-in desse dia foi eliminado ou a dor corrigida para baixo. A marca limpa-se nos dois casos (volta só se o
+     pedido de abrir falhar). O App chama isto quando o perfil chega. */
+  decidePendingIntervention: async () => {
+    const s = get();
+    const userId = s.session?.user?.id || null;
+    if (!userId || s.profile?.id !== userId || userId === 'demo-user') return;
+    const mark = readPendingIntervention(userId);
+    if (!mark || decidingIntervention) return;
+    if (!sliceKnown(s, ['checkins'])) return;
+    decidingIntervention = true;
+    try {
+      writePendingIntervention(userId, null);
+      const row = (s.dailyCheckins || []).find((c) => c?.date === mark.date);
+      if (!row) return;
+      if (Number(row.pain ?? 0) < Number(mark.pain ?? 0)) return;
+      if (['needed', 'in_progress'].includes(s.profile.coach_intervention_status)) return;
+      const still = accountGuard(get);
+      const { error } = await supabase
+        .from('profiles')
+        .update({ coach_intervention_status: 'needed', coach_intervention_reason: mark.reason, coach_intervention_origin: INTERVENTION_ORIGIN.CHECKIN })
+        .eq('id', userId);
+      if (!still()) return;
+      if (error) { console.error('Erro a abrir a intervenção por decidir:', error); writePendingIntervention(userId, mark); return; }
+      set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: mark.reason }) });
+    } finally {
+      decidingIntervention = false;
+    }
   },
 
   /* O consentimento para registar o ciclo (ação 2.3). Retirá-lo apaga o
@@ -2533,6 +2569,19 @@ export const useAppStore = create((set, get) => ({
 }));
 
 export const INITIAL_LOAD_BUDGET_MS = 10000;
+
+// A intervenção do check-in por decidir, por conta (ver decidePendingIntervention).
+let decidingIntervention = false;
+const pendingInterventionKey = (userId) => `ironcoach:u:${userId}:intervencao-por-decidir`;
+export function readPendingIntervention(userId) {
+  try { const v = JSON.parse(localStorage.getItem(pendingInterventionKey(userId)) || 'null'); return v && typeof v.date === 'string' ? v : null; } catch { return null; }
+}
+function writePendingIntervention(userId, mark) {
+  try {
+    if (mark) localStorage.setItem(pendingInterventionKey(userId), JSON.stringify(mark));
+    else localStorage.removeItem(pendingInterventionKey(userId));
+  } catch { /* sem storage */ }
+}
 let initialLoad = null; // { userId, promise } — o carregamento em curso
 let loadedDataUserId = null; // de quem são as listas que estão no store
 let completeUserId = null; // de quem foi o último carregamento que chegou todo
