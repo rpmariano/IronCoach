@@ -20,6 +20,8 @@ export const SEEN = {
 export const FRAMING = {
   minTorso: 0.12,       // tronco / lado menor da imagem: abaixo, está longe demais
   maxShoulders: 0.3,    // distância entre os ombros / tronco: acima, a câmara está a mais de 20 a 25° do perfil
+  maxHips: 0.155,       // o mesmo pelas ancas, mais estreitas, quando o ombro de lá não se vê
+  minPairs: 0.3,        // fração das imagens em que o par se tem de ver para dizer de que lado se filma
   maxFeetDrift: 0.3,    // os tornozelos, em troncos: acima, a câmara mexeu-se
   maxHipDrift: 0.5,     // sem tornozelos à vista (curl e press), pela anca, que mexe mais
 };
@@ -39,6 +41,13 @@ export const TEMPO_EDGES = { ofPeak: 0.15, ofRangePerS: 0.12, pausedLeft: 0.25, 
 /** Amplitude mínima do sinal que conta as repetições (graus; no press, troncos). */
 export const MIN_RANGE = { curl: 40, squat: 35, hinge: 30, press: 0.3 };
 
+/** Meio press: move-se pouco, mas com a mão sempre acima do ombro (em troncos). Sem isto não se sabe se é a série. */
+export const HALF_PRESS = { minRange: 0.13, above: 0.3 };
+
+/* Pontos que saltam de lado por umas imagens (sides.js). `swapped`: o que custa, por imagem, dizer que os lados estão
+   trocados, em troncos: abaixo disso, fica como veio. */
+export const SIDES = { swapped: 0.02 };
+
 /* Descida: limite 1,7 s, com folga de 0,3 s. Precisa de duas descidas cronometradas. As duas contas
    (reps.js) deixam de fora o princípio e o fim, lentos demais para se verem: `whole` e `crossed`
    repõem-nos, para um movimento que acelera e trava por igual. */
@@ -48,7 +57,7 @@ export const CURL = {
   bottom: { bad: 145, good: 165 },       // cotovelo em baixo; limite 155
   top: { bad: 75, good: 55 },            // cotovelo em cima; limite 65
   elbow: { bad: 30, good: 10, held: 20 },          // avanço do braço entre baixo e cima; limite 20
-  trunk: { bad: 20, good: 5, held: 8, most: 40 }, // vaivém do tronco em cada repetição; limite 10
+  trunk: { bad: 20, good: 5, held: 8, most: 40 }, // vaivém do tronco em cada repetição; limite 10. Ver exercises.js
 };
 
 export const SQUAT = {
@@ -65,6 +74,7 @@ export const HINGE = {
 export const PRESS = {
   top: { bad: 145 },                     // cotovelo em cima; limite 155. Sem «está bem»: ver exercises.js
   bottom: { bad: 0.5, good: 0.3 },       // mão acima do ombro em baixo, em troncos; limite 0,4
+  oneHand: { reach: 1, noise: 0.05 },    // só com a mão de cá: até onde pode estar do ombro, em larguras de ombros
   trunk: { bad: 20, good: 5, held: 8 },           // quanto o tronco recua ao empurrar; limite 10
 };
 

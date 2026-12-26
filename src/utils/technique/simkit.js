@@ -93,9 +93,14 @@ export function sorte(seed) {
   };
 }
 
+/** Os lados que o motor troca por vezes, cada grupo por si. */
+const SWAPS = { bracos: ['shoulder', 'elbow', 'wrist'], pernas: ['hip', 'knee', 'ankle', 'heel', 'toe'] };
+
 /** Filma `poseAt(t)` durante T segundos: { frames, width, height }, como o MediaPipe os devolve.
+ *  `hide(articulação, t, lado)`: true se não se vê (lado 1: o de cá, -1: o de lá). `swap(t)`: os grupos com os lados
+ *  trocados nesse momento.
  *  `offset(t)`: onde a pessoa está, em metros; `turn(t)`: quanto se vira para a câmara, em graus. */
-export function shoot(poseAt, { T, fps = 15, facing = 1, noise = 0.004, cam = {}, seed = 3, hide, offset, turn } = {}) {
+export function shoot(poseAt, { T, fps = 15, facing = 1, noise = 0.004, cam = {}, seed = 3, hide, swap, offset, turn } = {}) {
   const rnd = sorte(seed);
   const g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * C(2 * Math.PI * rnd());
   const c = camera(cam);
@@ -115,9 +120,13 @@ export function shoot(poseAt, { T, fps = 15, facing = 1, noise = 0.004, cam = {}
     const points = Array.from({ length: 33 }, () => put(J[1].hip, 0.9));
     points[0] = put(J[1].nose, 0.95);
     Object.entries(IDS).forEach(([name, ids]) => {
-      const hidden = hide && hide(name, t);
-      points[ids[near]] = put(J[1][name], hidden ? 0.3 : 0.97);
-      points[ids[1 - near]] = put(J[-1][name], hidden ? 0.2 : 0.62);
+      points[ids[near]] = put(J[1][name], hide && hide(name, t, 1) ? 0.3 : 0.97);
+      points[ids[1 - near]] = put(J[-1][name], hide && hide(name, t, -1) ? 0.2 : 0.62);
+    });
+    ((swap && swap(t)) || []).flatMap((group) => SWAPS[group]).forEach((name) => {
+      const [a, b] = IDS[name].map((id) => points[id]);
+      points[IDS[name][0]] = { ...b, visibility: a.visibility };
+      points[IDS[name][1]] = { ...a, visibility: b.visibility };
     });
     return { t, points };
   });
@@ -259,11 +268,21 @@ export function cena(kind, seed, { yaw = [0, 15] } = {}) {
     cima: (t) => (df ? ph(t) < 1 - level && t > lead && t < ph.end : ph(t) > level),
     janela: (t) => t > windowAt && t < windowAt + windowFor,
   };
+  /* O lado de lá por sua conta: a mão tapa-se em baixo ou em cima e o ombro ou a anca nem sempre se veem. E os lados
+     trocados por umas imagens. Com outra sorte, para os casos de antes ficarem iguais. */
+  const rnd2 = sorte(seed + 5003);
+  const u2 = (a, b) => mix(a, b, rnd2());
+  const farHow = ['nada', 'nada', 'fundo', 'cima', 'sempre'][Math.floor(rnd2() * 5)];
+  const farJoint = [...needs, 'shoulder', 'hip'][Math.floor(rnd2() * (needs.length + 2))];
+  const farLevel = u2(0.2, 0.7);
+  const farHides = { nada: () => false, sempre: () => true, fundo: (t) => (df ? ph(t) > farLevel : ph(t) < 1 - farLevel), cima: (t) => (df ? ph(t) < 1 - farLevel : ph(t) > farLevel) };
+  const swaps = Array.from({ length: Math.floor(rnd2() * 4) }, () => { const a = u2(0, T); return { a, b: a + u2(0.13, 0.55), what: [['bracos'], ['pernas'], ['bracos', 'pernas']][Math.floor(rnd2() * 3)] }; });
   const cam = { h: odds(0.3) ? u(0.05, 0.3) : u(0.3, 1.4), d: u(2.1, 3.2), yaw: (odds(0.5) ? -1 : 1) * u(...yaw), roll: u(-3, 3) };
   const side = odds(0.5) ? 1 : -1;
   const video = shoot(poseAt, {
     T, seed: seed + 7, cam, facing: odds(0.5) ? 1 : -1, noise: u(0.002, 0.005),
-    hide: hideHow && ((name, t) => name === joint && hides[hideHow](t)),
+    hide: (name, t, lado) => (!!hideHow && name === joint && hides[hideHow](t)) || (lado === -1 && name === farJoint && farHides[farHow](t)),
+    swap: (t) => swaps.filter((s) => t >= s.a && t < s.b).flatMap((s) => s.what),
     offset: (t) => [0.9 * walk(t) * side, 0, walk(t)],
     turn: (t) => (walk(t) ? 60 : 0),
   });
@@ -296,5 +315,5 @@ export function cena(kind, seed, { yaw = [0, 15] } = {}) {
     }),
   }[kind]();
   truth.tempo = over(1.7 - descent);
-  return { ...video, exerciseId: ID[kind], reps, truth, o: { ...o, semi, descent, ascent, hold, rest, entry, exit, idle0, idle1, joint: hideHow && `${joint} ${hideHow}`, cam, profile: profile.name } };
+  return { ...video, exerciseId: ID[kind], reps, truth, o: { ...o, semi, descent, ascent, hold, rest, entry, exit, idle0, idle1, joint: hideHow && `${joint} ${hideHow}`, lado: farHow !== 'nada' && `${farJoint} ${farHow}`, trocas: swaps.length, cam, profile: profile.name } };
 }

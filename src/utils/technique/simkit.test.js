@@ -125,6 +125,81 @@ describe('a descida e o que está tapado', () => {
   });
 });
 
+// A verdade de cada filmagem do press está na pose: 40° deixa a mão ao nível do ombro, 100° a 0,6 troncos acima.
+describe('o lado de lá, que de perfil se vê mal', () => {
+  const press = (pose, seed, hide, o = {}) => {
+    const ph = phase({ there: 1, back: 2.4, reps: 3 });
+    const poseAt = (t) => POSE.press(pose)(ph(t));
+    const mao = (t) => { const j = body(poseAt(t))[-1]; return (j.wrist[1] - j.shoulder[1]) / 0.5; };
+    return analisa('press', poseAt, ph.end + 0.6, { seed, hide: (name, t, lado) => lado === -1 && hide(name, mao(t)), ...o });
+  };
+  const TAPADA = [
+    ['abaixo de 0,3 troncos', (name, h) => name === 'wrist' && h < 0.3],
+    ['abaixo de 0,5 troncos', (name, h) => name === 'wrist' && h < 0.5],
+    ['abaixo de 0,8 troncos', (name, h) => name === 'wrist' && h < 0.8],
+    ['sempre', (name) => name === 'wrist'],
+  ];
+
+  it.each(TAPADA)('press certo, com a mão de lá por ver %s: não manda descer mais', (_, hide) => {
+    [30, 40, 50].forEach((elev0) => [-15, 0, 15].forEach((yaw) => sementes.forEach((seed) => {
+      const r = press({ elev0 }, seed, hide, { cam: { yaw } });
+      expect(r.ok).toBe(true);
+      expect(diz(r, 'afinar')).not.toContain('press_baixo');
+    })));
+  });
+
+  it.each(TAPADA)('press que para muito acima dos ombros, com a mão de lá por ver %s: diz para descer', (_, hide) => {
+    sementes.forEach((seed) => expect(diz(press({ elev0: 110 }, seed, hide), 'afinar')).toContain('press_baixo'));
+  });
+
+  it('sem a mão nem o ombro de lá, diz que não deu para ver', () => {
+    const r = press({}, 97, (name) => name === 'wrist' || name === 'shoulder');
+    expect(diz(r, 'nao_vi')).toEqual(['press_baixo']);
+  });
+
+  it.each(Object.keys(ID))('%s: sem o ombro de lá, a 40° do perfil continua a pedir para se virar', (kind) => {
+    [40, -40].forEach((yaw) => expect(limpa(kind, {}, {}, { cam: { yaw }, hide: (name, t, lado) => lado === -1 && name === 'shoulder' })).toMatchObject({ ok: false, reason: 'de_lado' }));
+    expect(limpa(kind, {}, {}, { hide: (name, t, lado) => lado === -1 && name === 'shoulder' }).ok).toBe(true);
+  });
+
+  it.each(Object.keys(ID))('%s: sem ombro nem anca de lá, não diz que está bem', (kind) => {
+    const r = limpa(kind, {}, {}, { hide: (name, t, lado) => lado === -1 && (name === 'shoulder' || name === 'hip') });
+    expect(diz(r, 'bem')).toEqual([]);
+  });
+
+  it.each(Object.keys(ID))('%s: os lados trocados por umas imagens não inventam nada', (kind) => {
+    const what = [['bracos'], ['pernas'], ['bracos', 'pernas']];
+    // Com a câmara baixa, as duas mãos do press veem-se a alturas muito diferentes: cada troca parecia uma repetição.
+    sementes.forEach((seed, k) => [1.2, 1.6, 2, 2.4].forEach((first) => {
+      const swap = (t) => ([0, 1.9, 3.8, 5.7].some((a) => t >= first + a && t < first + a + 0.3) ? what[k % 3] : []);
+      const r = limpa(kind, {}, {}, { seed, swap, cam: { yaw: 15, h: 0.3 } });
+      expect(r).toMatchObject({ ok: true, reps: 3 });
+      expect(diz(r, 'afinar')).toEqual([]);
+    }));
+  });
+});
+
+describe('os erros claros também se dizem', () => {
+  it.each([
+    ['curl', { trunk1: -45 }, 'curl_tronco'],
+    ['curl', { trunk1: -58 }, 'curl_tronco'],
+    ['curl', { fwd1: 55 }, 'curl_cotovelo'],
+    ['press', { elev0: 100 }, 'press_baixo'],
+    ['press', { elev0: 115, elev1: 165 }, 'press_baixo'],
+  ])('%s %o: %s', (kind, pose, id) => {
+    sementes.forEach((seed) => expect(diz(limpa(kind, pose, {}, { seed }), 'afinar')).toContain(id));
+  });
+
+  it('no meio press não se cronometra a descida', () => {
+    const r = limpa('press', { elev0: 118, elev1: 165 }, { back: 1.2 });
+    expect(diz(r, 'afinar')).toEqual(['press_baixo']);
+  });
+
+  it('parado com os pesos em cima não são repetições', () => {
+    sementes.forEach((seed) => expect(limpa('press', { elev0: 160, elev1: 165 }, {}, { seed })).toMatchObject({ ok: false, reason: 'sem_repeticoes' }));
+  });
+});
+
 describe('repetições e enquadramento', () => {
   it('romeno com duas repetições por acabar em cima: diz para abrir a anca', () => {
     const semi = 0.45;

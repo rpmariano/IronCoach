@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-/* Os «Percebi» da energia e da carga guardados antes de haver dia: contam como calados no dia da atualização, e esse
+/* Os «Percebi» da energia e da carga guardados antes de haver dia: contam como calados 3 dias antes da atualização, e esse
    dia não anda a cada abertura da app (senão nunca passavam os 7 dias). */
 describe('ao abrir a app com um «Percebi» antigo', () => {
   beforeEach(() => { vi.resetModules(); vi.useFakeTimers({ toFake: ['Date'] }); window.localStorage.clear(); });
@@ -15,9 +15,24 @@ describe('ao abrir a app com um «Percebi» antigo', () => {
     window.localStorage.setItem('ironcoach_insight_states', JSON.stringify({ ea_low: 'understood', bf_low: 'understood', acwr_danger: 'ignored' }));
     const espera = {
       insightStates: { bf_low: 'understood', acwr_danger: 'ignored' },
-      insightSilences: { energia: { level: 'ea_low', since: '2026-12-26', pressed: 'ea_low' } },
+      insightSilences: { energia: { level: 'ea_low', since: '2026-12-23', pressed: 'ea_low' } },
     };
     expect(await abrir('2026-12-26')).toEqual(espera);
     expect(await abrir('2026-12-29')).toEqual(espera);
+  }, 60000);
+
+  const CHAVES = { ironcoach_insight_states: 'insightStates', ironcoach_insight_silences: 'insightSilences', ironcoach_insight_snoozes: 'insightSnoozes', ironcoach_dismissed_interventions: 'dismissedInterventions' };
+  it.each(['{"ea_low":"unders', 'null', '[]', '"x"'])('com o que está guardado estragado (%s), a app arranca e as chaves ficam vazias', async (texto) => {
+    Object.keys(CHAVES).forEach((k) => window.localStorage.setItem(k, texto));
+    vi.resetModules();
+    const estado = (await import('./index')).useAppStore.getState();
+    Object.values(CHAVES).forEach((campo) => expect(estado[campo], campo).toEqual({}));
+  }, 60000);
+
+  it('uma chave estragada não leva as outras', async () => {
+    window.localStorage.setItem('ironcoach_insight_states', '{"bf_l');
+    const energia = { level: 'ea_low', since: '2026-12-20', pressed: 'ea_low' };
+    window.localStorage.setItem('ironcoach_insight_silences', JSON.stringify({ energia }));
+    expect(await abrir('2026-12-26')).toEqual({ insightStates: {}, insightSilences: { energia } });
   }, 60000);
 });

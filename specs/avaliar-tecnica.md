@@ -18,6 +18,10 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 - A série é a oscilação que se repete: o que se passa antes e depois (apanhar e pousar os pesos, andar até ao sítio) fica de fora de todas as medidas. Começa no início do primeiro movimento e acaba no fim do último.
 - «A afinar» precisa de mais de metade das repetições. «Está bem» também, e ainda da posição em si dentro do limite: uma posição sempre errada (tronco inclinado, calcanhar levantado) não se move, mas não está bem.
 - Um ponto só se afirma com folga sobre o limite. No meio, não se diz nada. Os números mostram-se arredondados a 5°.
+- **O lado de lá**, que de perfil se vê mal: a altura da mão no press é a média das duas, só onde as duas se viram. Sem a de lá, usa-se a de cá com a margem do erro da perspetiva, medida pelos dois ombros. Sem ombro nem mão de lá, diz-se que não se viu.
+- **De que lado se filma** vê-se pela distância entre os ombros; sem o de lá, entre as ancas. Sem nenhum dos dois pares, nunca se diz «está bem».
+- **Lados trocados** pelo motor durante umas imagens (`sides.js`): escolhe-se, para o vídeo todo, a ordem em que o corpo se move menos.
+- **Meio press:** com a mão sempre acima dos ombros, contam as repetições a partir de um percurso de 0,13 troncos. Nesse caso não se mede o tempo da descida.
 - Com uma articulação por ver a menos de 0,25 s de uma viragem, essa viragem não conta.
 - Nunca se afirma o que não se mede: costas direitas, joelhos para dentro (de lado), dor, risco ou lesão. Sem nota de 0 a 100.
 
@@ -50,8 +54,10 @@ Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos 
 | Romeno | 1,9 (1,7) | 0,07 (0) | 4,7 (4,3) | 0 | 78 | 90 |
 | Press | 4,0 (3,5) | 0,07 (0) | 3,1 (2,6) | 0 | 38 | 89 |
 
+Segunda revisão (2026-12-26), com o mesmo gerador a tapar também só o lado de lá e a trocar os lados: «a afinar» falso no press, 7,0 antes e 0 agora; nos outros, 0 a 0,1. Com o gerador do revisor (câmara até 20°, 1500 casos por movimento, só as diferenças que contam): «está bem» falso até 0,6, «a afinar» falso até 0,2, e aceites 94 a 97 (o press estava em 78).
+
 - É uma simulação, não são vídeos: diz que as contas estão certas, não que o motor vê bem. Os limites afinam-se com os vídeos do Rui.
-- **O preço é calar mais.** Dos erros verdadeiros, apanha-se cerca de metade; o cotovelo que avança no curl e os braços que não esticam no press, 8 e 19 %.
+- **O preço é calar mais.** Os erros ligeiros calam-se em metade dos casos ou mais. Os claros dizem-se quase sempre (94 % ou mais), menos três: braços que não esticam no press (65 %), meio press (70 %) e anca por abrir no peso morto (78 %).
 - Câmara a mais de cerca de 22° do perfil: recusa.
 - No romeno e no agachamento, apanhar o peso do chão pode contar como mais uma repetição no número (`reps`), sem mexer nos pontos.
 - Antes de mexer em `limits.js` ou nas contas: `TECNICA_CASOS=1500 npx vitest run src/utils/technique/simkit.test.js`.

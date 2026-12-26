@@ -1,5 +1,5 @@
 import { angleAt, dist, leanDown, leanUp, median, quantile } from './geometry';
-import { CURL, HINGE, PRESS, SQUAT } from './limits';
+import { CURL, HALF_PRESS, HINGE, PRESS, SQUAT } from './limits';
 
 /* O que se mede em cada exercício (specs/avaliar-tecnica.md). Cada medida devolve um valor por
    repetição, com a imagem em que aconteceu; analyze.js junta-as e decide.
@@ -31,6 +31,9 @@ function facingBy(frames, pair) {
 }
 
 const elbowAngle = (p) => angleAt(p.shoulder, p.elbow, p.wrist);
+/* O cotovelo só dobra para a frente: o lado para onde o antebraço vira diz para onde a pessoa olha, tenha o braço
+   avançado o que tiver. A posição da mão não chega: com o cotovelo muito à frente, ela fica atrás dele. */
+const bendsTo = (p) => (p.wrist.x - p.elbow.x) * (p.elbow.y - p.shoulder.y) - (p.wrist.y - p.elbow.y) * (p.elbow.x - p.shoulder.x);
 const kneeAngle = (p) => angleAt(p.hip, p.knee, p.ankle);
 const hipAngle = (p) => angleAt(p.shoulder, p.hip, p.knee);
 const trunkLean = (p) => leanUp(p.hip, p.shoulder);
@@ -69,7 +72,7 @@ const curl = {
          se dobra para a frente muda o segundo sem o cotovelo avançar. Para afirmar que avança vale o
          menor; para afirmar que está quieto, o que mais mudou. */
       values: ({ turns, series, frames }) => {
-        const front = facingBy(frames, (p) => (elbowAngle(p) < 120 ? p.wrist.x - p.elbow.x : null));
+        const front = facingBy(frames, (p) => (elbowAngle(p) < 120 ? bendsTo(p) : null));
         if (!front) return [];
         const upper = series((p) => leanDown(p.shoulder, p.elbow) * front);
         const trunk = series((p) => trunkLean(p) * front);
@@ -89,15 +92,22 @@ const curl = {
       ...CURL.trunk,
       values: ({ turns, series }) => {
         const lean = series(trunkLean, 2);
-        return withSides(turns, 'min').filter((r) => r.before && r.after).map(({ before, after }) => {
-          const part = lean.slice(before.i, after.i + 1);
+        const swing = (from, to) => {
+          const part = lean.slice(from, to + 1);
           const hi = Math.max(...part);
           const lo = Math.min(...part);
           const mid = median(part);
-          const i = before.i + part.indexOf(hi - mid > mid - lo ? hi : lo);
-          // Mais do que isto não é balanço: é baixar-se para o peso.
-          if (hi - lo > CURL.trunk.most) return { i, value: null };
-          return { i, value: hi - lo, held: Math.max(Math.abs(hi), Math.abs(lo)) };
+          return { i: from + part.indexOf(hi - mid > mid - lo ? hi : lo), value: hi - lo, held: Math.max(Math.abs(hi), Math.abs(lo)) };
+        };
+        /* Baixar-se para o peso só acontece antes da primeira repetição e depois da última. Nessas, um vaivém tão
+           grande mede-se só do lado de dentro; se ainda assim for tão grande, só conta se as do meio também balançam. */
+        const reps = withSides(turns, 'min').filter((r) => r.before && r.after);
+        const inner = median(reps.filter((r) => !r.before.edge && !r.after.edge).map((r) => swing(r.before.i, r.after.i).value));
+        return reps.map(({ turn, before, after }) => {
+          const whole = swing(before.i, after.i);
+          if (whole.value <= CURL.trunk.most || (!before.edge && !after.edge)) return whole;
+          const half = before.edge && after.edge ? whole : swing(before.edge ? turn.i : before.i, after.edge ? turn.i : after.i);
+          return half.value > CURL.trunk.most && !(inner >= CURL.trunk.bad) ? { ...half, value: null } : half;
         });
       },
       draw: (p) => [bar(p.hip, p.shoulder), vertical(p.hip, dist(p.hip, p.shoulder))],
@@ -194,6 +204,7 @@ const press = {
   // de lado não acompanha o movimento.
   signal: handHeight,
   inTorsos: true,
+  half: HALF_PRESS,
   downTo: 'min',
   draw: arm,
   points: [
@@ -209,9 +220,22 @@ const press = {
     {
       id: 'press_baixo',
       ...PRESS.bottom,
-      values: ({ turns, bothSides, scale }) => {
-        const height = bothSides(['shoulder', 'wrist'])(handHeight);
-        return at(turns, 'min', { edges: false }).map((t) => ({ i: t.i, value: height[t.i] == null ? null : height[t.i] / scale[t.i] }));
+      /* A média das duas mãos: uma mais perto do telemóvel do que o ombro vê-se mais alta ou mais baixa do que está, e
+         na outra o erro é o contrário. Sem a de lá, os dois ombros, que estão à mesma altura, mostram quanto é esse
+         erro: a mão de cá está algures entre a altura a que se vê e essa menos o erro. Só se afirma com as duas. */
+      values: ({ turns, series, bothSides, nearHigher, scale }) => {
+        const mean = bothSides(['shoulder', 'wrist'])(handHeight);
+        const mine = series(handHeight);
+        const { reach, noise } = PRESS.oneHand;
+        const values = at(turns, 'min', { edges: false }).map((t) => {
+          if (mean[t.i] != null) return { i: t.i, value: mean[t.i] / scale[t.i] };
+          if (mine[t.i] == null || nearHigher == null) return { i: t.i, value: null };
+          const seen = mine[t.i] / scale[t.i];
+          const [low, high] = [Math.min(0, -nearHigher * reach), Math.max(0, -nearHigher * reach)];
+          return { i: t.i, value: seen + (low + high) / 2, best: seen + low - noise, calm: seen + high + noise };
+        });
+        // Sem se ver, diz-se que não se viu, em vez de calar.
+        return values.filter((v) => v.value != null).length > values.length / 2 ? values : null;
       },
       draw: (p) => [...arm(p), bar({ x: p.wrist.x, y: p.shoulder.y }, p.shoulder, 'reference')],
     },
