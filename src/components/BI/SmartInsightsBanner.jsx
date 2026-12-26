@@ -5,6 +5,7 @@ import { withoutCoveredAdherence } from '../../utils/planDivergence';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
+import { closedDayFamilyIds } from '../../utils/insightFamilies';
 import { useTabPage } from '../../utils/settledTab';
 import Warning from '../shared/Warning';
 import CarolActions from '../shared/CarolActions';
@@ -168,7 +169,8 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     // Retorna todos os insights cruzados (RED-S, ACWR, etc) ordenados por severidade,
     // filtrando aqueles já percebidos, postos de lado hoje ou visíveis noutros painéis.
     const list = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id, today).filter(
-      i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }) && !excludeIds.includes(i.id)
+      // A mesma régua do botão da Carol, com os dias fechados da energia e da carga (insightFamilies.js).
+      i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today, closed: closedDayFamilyIds(data || {}, today) }) && !excludeIds.includes(i.id)
     );
     // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
     return v2 ? withoutRaceDayInsight(list, raceVoice) : list;

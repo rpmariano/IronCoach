@@ -1,3 +1,5 @@
+import { insightFamily, INSIGHT_FAMILIES, CLOSED_DAYS_TO_PASS } from './insightFamilies';
+
 /* O estado de um insight da Carol, lido num sítio só.
 
    Escondido quando o atleta o percebeu ("Percebi", ou falou dele com a
@@ -7,16 +9,32 @@
    (BI/useCarolNotices.js) e o banner da Evolução · Geral
    (BI/SmartInsightsBanner.jsx) usam a mesma régua, para um insight nunca
    sair de um e ficar no outro. */
-export function isInsightHidden(id, { states = {}, snoozes = {}, today } = {}) {
-  return (states || {})[id] === 'understood' || (!!today && (snoozes || {})[id] === today);
+export function isInsightHidden(id, { states = {}, snoozes = {}, today, closed } = {}) {
+  return isUnderstood(id, states, closed) || (!!today && (snoozes || {})[id] === today);
+}
+
+/* Percebido? Nas famílias da energia e da carga (utils/insightFamilies.js), calar um cala os iguais e os menos
+   graves; um mais grave só volta se o último dia fechado (`closed`, de closedDayFamilyIds) estiver nesse nível
+   acima do calado. Sem `closed`, nunca volta: o dia de hoje a meio não chega. */
+export function isUnderstood(id, states = {}, closed) {
+  const st = states || {};
+  const fam = insightFamily(id);
+  if (!fam) return st[id] === 'understood';
+  const membros = INSIGHT_FAMILIES[fam.key];
+  const calado = membros.reduce((min, m, r) => (st[m] === 'understood' && r < min ? r : min), Infinity);
+  if (!Number.isFinite(calado)) return false;
+  if (fam.rank >= calado) return true;
+  const ontem = closed?.[fam.key]?.[0];
+  const rOntem = ontem ? membros.indexOf(ontem) : -1;
+  return !(rOntem >= 0 && rOntem < calado);
 }
 
 /* O que a Carol lê sobre cada insight no chat (Coach.jsx, activeInsights):
    com os nomes dos botões que o atleta vê e sem inventar — 'understood' vem
    tanto do "Percebi" como do "Falar com a Carol", e um 'ignored' antigo (ou
    vindo de outro dispositivo) já não quer dizer "até amanhã". */
-export function insightStateForCarol(id, { states = {}, snoozes = {}, today } = {}) {
-  if ((states || {})[id] === 'understood') return 'Tratado pelo atleta (carregou em "Percebi" ou já falou dele contigo)';
+export function insightStateForCarol(id, { states = {}, snoozes = {}, today, closed } = {}) {
+  if (isUnderstood(id, states, closed)) return 'Tratado pelo atleta (carregou em "Percebi" ou já falou dele contigo)';
   if (today && (snoozes || {})[id] === today) return 'Ativo, posto de lado hoje pelo atleta ("Agora não"); volta a aparecer-lhe amanhã';
   if ((states || {})[id] === 'ignored') return 'Ativo (o atleta já o pôs de lado noutro dia)';
   return 'Ativo (pendente)';
@@ -47,8 +65,10 @@ export function insightSlices(id) {
   return hit ? hit[1] : INSIGHT_SOURCE_SLICES;
 }
 
-/* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas. */
-export function releasePassedInsights(states = {}, activeIds = [], { loaded } = {}) {
+/* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas.
+   `closed`: os últimos dias fechados de cada família (closedDayFamilyIds). Um aviso da energia ou da carga só se
+   larga com 3 dias fechados seguidos sem nenhum aviso da família; sem `closed`, não se larga. */
+export function releasePassedInsights(states = {}, activeIds = [], { loaded, closed } = {}) {
   const active = new Set(activeIds);
   const lidas = loaded ? new Set(loaded) : null;
   const podeLargar = (id) => !lidas || insightSlices(id).every((s) => lidas.has(s));
@@ -61,7 +81,12 @@ export function releasePassedInsights(states = {}, activeIds = [], { loaded } = 
     changed = true;
   }
   for (const [id, state] of Object.entries(next)) {
-    if (state === 'understood' && !active.has(id) && podeLargar(id)) { delete next[id]; changed = true; }
+    if (state !== 'understood' || !podeLargar(id)) continue;
+    const fam = insightFamily(id);
+    const passou = fam
+      ? (closed?.[fam.key]?.length >= CLOSED_DAYS_TO_PASS && closed[fam.key].slice(0, CLOSED_DAYS_TO_PASS).every((d) => !d))
+      : !active.has(id);
+    if (passou) { delete next[id]; changed = true; }
   }
   return changed ? next : null;
 }
