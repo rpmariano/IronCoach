@@ -170,6 +170,9 @@ export function PlanProposalBottomSheet({
      como o plano inteiro, e a conta não batia certo (relatado 2026-09-21). A
      data vai como "25 set", não em ISO cru (revisão de 2026-09-26). */
   const planDetailNote = () => {
+    /* Numa parte, ou num plano de até 7 dias, a frase não se aplica: o resto vem na parte seguinte, ou não há resto
+       (21.ª crítica, n.º 37: «o resto defino mais perto da data» num plano de 7 dias). */
+    if (partInfo || diffDaysISO(plan.period_start, plan.period_end) + 1 <= 7) return '';
     const lastItemDate = planItems.reduce((max, i) => (i.planned_date > max ? i.planned_date : max), plan.period_start);
     return lastItemDate < plan.period_end
       ? `, com os treinos detalhados até ${formatDayMonth(lastItemDate)}; o resto defino mais perto da data`
@@ -270,7 +273,8 @@ export function PlanProposalBottomSheet({
                     <p>
                       {/* «Plano de 1 dia», no singular (revisão do «Como se faz», 8). */}
                       Plano de {diffDaysISO(plan.period_start, plan.period_end) + 1} {plural(diffDaysISO(plan.period_start, plan.period_end) + 1, 'dia', 'dias')}
-                      {raceTarget ? ` até ${raceTarget.name}` : ''}, com{' '}
+                      {/* «até» só quando o período acaba no dia da prova; antes disso, «a preparar» (21.ª crítica, n.º 37). */}
+                      {raceTarget ? (raceTarget.date === plan.period_end ? ` até ${raceTarget.name}` : `, a preparar a ${raceTarget.name}`) : ''}, com{' '}
                       {planCounts()}
                       {planDetailNote()}.
                     </p>
