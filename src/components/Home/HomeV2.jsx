@@ -7,7 +7,7 @@ import '../../styles/v2-inicio-semana.css';
 import DayRecordList from '../shared/DayRecordList';
 import { semTravessao } from '../../utils/noDash';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
-import { useAppStore } from '../../store';
+import { useAppStore, sliceKnown, sliceReady } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
@@ -668,12 +668,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // dayStatus percorre as corridas e as provas. Sem chave à mão: o memo depende das próprias semanas
   // (que vêm dos itens do plano), e um dia só usa o valor guardado com os mesmos itens (a mesma lista).
   /* As fatias por ler ou falhadas (revisão de 3d4bf6bc): o que depende delas não se diz. Sem aviso nem frase nova. */
-  const falhadas = useAppStore((s) => s.failedSlices) || {};
+  /* «Não se sabe» é «nunca lida nesta conta» (sliceKnown; revisão de c4295d30): voltar à app sem rede falhava a
+     releitura e escondia o que já estava lido. */
   const provasPorChegar = !useSlicesReady(['races']);
-  const provasIncertas = provasPorChegar || !!falhadas.raceEvents;
-  const treinosIncertos = !useSlicesReady(['runs']) || !!falhadas.training;
-  const itensFalharam = !!falhadas.coachPlanItems;
-  const perfilFalhou = !!falhadas.profile || !profile?.id;
+  const provasIncertas = !useAppStore((s) => sliceKnown(s, ['races']));
+  const treinosIncertos = !useAppStore((s) => sliceKnown(s, ['runs']));
+  const itensFalharam = useAppStore((s) => sliceReady(s, ['planItems']) && !sliceKnown(s, ['planItems']));
+  const perfilFalhou = !useAppStore((s) => sliceKnown(s, ['profile'])) || !profile?.id;
   const estadosFaixa = useMemo(() => {
     const agora = new Date(agoraMin * 60000);
     return new Map(semanasFaixa.flat().map((d) => [d.dateISO, {

@@ -444,12 +444,14 @@ const minutosAte = (hora, hour, minute) => {
    Só uma destas falhada tira o «primeiro dia»; a água, os check-ins ou as sapatilhas não dizem nada sobre isso
    (revisão de 3d4bf6bc). */
 export const FIRST_DAY_SLICES = ['training', 'meals', 'bodyAssessments', 'raceEvents', 'coachPlans', 'coachPlanItems'];
-export const firstDaySliceFailed = (failedSlices) => FIRST_DAY_SLICES.some((k) => !!failedSlices?.[k]);
+/* Falhada e nunca lida nesta conta (revisão de c4295d30): uma releitura que falha com os dados bons no store não
+   torna a conta incerta. `readSlices` é a marca do store («já lida nesta conta»). */
+export const firstDaySliceFailed = (failedSlices, readSlices = {}) => FIRST_DAY_SLICES.some((k) => !!failedSlices?.[k] && !readSlices?.[k]);
 
 /** O primeiro dia do Início (Home.jsx): sem registos nem prova marcada. */
 function isFirstDay(data, hoje) {
   // Com uma fatia que o decide falhada, vazio não é a conta nova (21.ª crítica, n.º 2; o mesmo do Home).
-  if (firstDaySliceFailed(data.failedSlices)) return false;
+  if (firstDaySliceFailed(data.failedSlices, data.readSlices)) return false;
   const provaMarcada = (data.raceEvents || []).some((e) => e?.status !== 'concluida' && String(e?.date).slice(0, 10) >= hoje);
   return !hasAnyRecord(data) && !provaMarcada;
 }

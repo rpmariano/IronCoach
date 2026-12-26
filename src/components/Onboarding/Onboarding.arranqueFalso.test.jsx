@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useAppStore, withProfileFields } from '../../store';
+import { useAppStore, withProfileFields, sliceRead } from '../../store';
+import { FIRST_DAY_SLICES } from '../../utils/carolWelcome';
 import { supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
 import Onboarding from './Onboarding';
@@ -87,6 +88,19 @@ describe('o arranque falso depois de uma falha de rede', () => {
     // O contrário: conta nova a sério, tudo lido, abre; com dados, marca em silêncio. Uma fatia de fora (água) não conta.
     expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, failedSlices: { waterLogs: true } })).toBe(true);
     expect(shouldSilentlyMarkDone({ ...vazio, runs: [{ id: 'r' }], profile: { id: 'user-1' } })).toBe(true);
+  });
+
+  /* Revisão de ed155713: com as listas presas, o fim do prazo (45 s) abria o arranque a quem tem dados. Só abre com as
+     listas do primeiro dia chegadas mesmo (sliceRead). Uma lida e com a releitura falhada conta como lida. */
+  it('a regra estrita: só abre com as listas do primeiro dia chegadas; lidas antes, uma releitura falhada não tira', () => {
+    const vazio = { runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [] };
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, firstDayRead: false })).toBe(false);
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, firstDayRead: true })).toBe(true);
+    const presas = { dataPending: false, loadedSlices: { profile: true }, failedSlices: {}, readSlices: { profile: true } };
+    expect(sliceRead(presas, FIRST_DAY_SLICES)).toBe(false);
+    const lidas = Object.fromEntries(FIRST_DAY_SLICES.map((k) => [k, true]));
+    expect(sliceRead({ ...presas, readSlices: lidas, failedSlices: { meals: true } }, FIRST_DAY_SLICES)).toBe(true);
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, failedSlices: { meals: true }, readSlices: lidas, firstDayRead: true })).toBe(true);
   });
 
   it('no store, nunca se juntam campos a um perfil sem id', () => {

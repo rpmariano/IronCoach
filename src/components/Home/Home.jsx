@@ -79,7 +79,7 @@ export default function Home() {
   // acabado de escrever, e escondia o "O que faço hoje" (utils/firstDay.js).
   const acceptedWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
   // Com uma fatia falhada, as listas vazias não dizem que a conta é nova (21.ª crítica, n.º 2).
-  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices));
+  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices, s.readSlices));
   const firstDay = isFirstDay({ dataPending, failed, hasRecords, hasUpcomingRace, planWindow: acceptedWindow, plans: coachPlans });
 
   /* No primeiro dia a Carol lembra-se do arranque (utils/firstDay.js): o

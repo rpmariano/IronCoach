@@ -29,7 +29,7 @@ export default function GettingStartedCard({ onAction }) {
   // 2026-10-04: enquanto os dados não chegaram, listas vazias não são "nada registado".
   const dataPending = useAppStore((s) => s.dataPending);
   // Com uma fatia falhada, listas vazias também não são «nada registado» (21.ª crítica, n.º 2).
-  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices));
+  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices, s.readSlices));
   const userId = profile?.id;
   const today = useTodayISO();
 

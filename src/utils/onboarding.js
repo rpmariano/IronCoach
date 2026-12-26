@@ -60,10 +60,14 @@ export function shouldShowOnboarding({
   bodyAssessments,
   raceEvents,
   failedSlices,
+  readSlices,
+  firstDayRead,
 } = {}) {
   /* Sem um perfil lido (com id) ou com uma lista do primeiro dia falhada, não se sabe se é uma conta nova
-     (revisão de 3d4bf6bc): o arranque abria a quem tem dados, e gravava por cima do perfil dele. */
-  if (!profile?.id || firstDaySliceFailed(failedSlices)) return false;
+     (revisão de 3d4bf6bc): o arranque abria a quem tem dados, e gravava por cima do perfil dele.
+     E só com as listas do primeiro dia chegadas mesmo (`firstDayRead`, sliceRead; revisão de ed155713): com elas
+     presas, o fim do prazo (45 s) abria o arranque a quem tem dados. */
+  if (!profile?.id || firstDaySliceFailed(failedSlices, readSlices) || firstDayRead === false) return false;
   // `undefined` (coluna ainda não existe na BD) conta como "por fazer", tal
   // como `false` — é o mesmo caso do ponto de vista do atleta.
   if (profile.onboarding_done === true) return false;
@@ -88,10 +92,11 @@ export function shouldSilentlyMarkDone({
   bodyAssessments,
   raceEvents,
   failedSlices,
+  readSlices,
 } = {}) {
   /* Sem um perfil lido (com id) ou com uma lista do primeiro dia falhada, não se sabe se é uma conta nova
      (revisão de 3d4bf6bc): o arranque abria a quem tem dados, e gravava por cima do perfil dele. */
-  if (!profile?.id || firstDaySliceFailed(failedSlices)) return false;
+  if (!profile?.id || firstDaySliceFailed(failedSlices, readSlices)) return false;
   if (profile.onboarding_done === true) return false;
   // Já marcado neste dispositivo (o UPDATE falhou por a coluna ainda não
   // existir, ou foi feito noutra sessão): não volta a tentar a cada

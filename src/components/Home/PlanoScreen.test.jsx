@@ -128,6 +128,13 @@ describe('PlanoScreen', () => {
     useAppStore.setState({ failedSlices: {} });
   });
 
+  // Revisão de c4295d30: lidos nesta conta e com a releitura falhada, as contagens ficam.
+  it('treinos lidos nesta conta e releitura falhada: as contagens e os «Registar» ficam', () => {
+    setup({ dataPending: false, readSlices: { training: true, coachPlanItems: true }, failedSlices: { training: true, coachPlanItems: true } });
+    expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/2');
+    useAppStore.setState({ failedSlices: {}, readSlices: {} });
+  });
+
   it('o resumo conta as sessões e os quilómetros já dados desta semana', () => {
     setup();
     expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/2');

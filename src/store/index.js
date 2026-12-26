@@ -2456,6 +2456,10 @@ export const useAppStore = create((set, get) => ({
   /* As fatias do carregamento inicial que falharam (21.ª crítica, n.º 2), { fatia: true }. Uma falha conta como
      chegada para os gráficos (loadedSlices), mas a conta não se dá por nova enquanto houver alguma (isFirstDay). */
   failedSlices: {},
+  /* As fatias já lidas nesta conta, { fatia: true } (revisão de c4295d30): posta só numa resposta boa, limpa ao trocar
+     de conta. Uma releitura que falha com os dados bons no store não tira a marca: «não se sabe» quer dizer
+     «nunca lida» (sliceKnown). failedSlices fica para o «Tentar de novo». */
+  readSlices: {},
   /** Repete só as fatias que falharam. Com um carregamento a meio, espera por ele. */
   retryFailedSlices: () => {
     const userId = get().session?.user?.id;
@@ -2501,6 +2505,7 @@ const EMPTY_DATA = {
   trainingLoadedFor: null,
   loadedSlices: {},
   failedSlices: {},
+  readSlices: {},
   cup: CUP_EMPTY,
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
@@ -2607,6 +2612,30 @@ export function sliceReady(state, slices) {
   if (!state.dataPending) return true;
   const loaded = state.loadedSlices || {};
   return (slices || []).every((name) => !!loaded[SLICE_ALIASES[name] || name]);
+}
+
+/* Se o que está no store vale (revisão de c4295d30): já lida nesta conta, ou chegada sem falhar. Uma releitura que
+   falha não a torna incerta: os dados bons continuam lá. Só uma fatia nunca lida, por chegar ou falhada, é «não se
+   sabe». */
+export function sliceKnown(state, slices) {
+  const read = state.readSlices || {};
+  const failed = state.failedSlices || {};
+  return (slices || []).every((name) => {
+    const k = SLICE_ALIASES[name] || name;
+    return !!read[k] || (!failed[k] && sliceReady(state, [k]));
+  });
+}
+
+/* Estrito, para decisões que não se desfazem (o arranque de conta nova): só o que chegou mesmo. Fora do prazo
+   (dataPending desligado aos 45 s) uma fatia presa não conta. */
+export function sliceRead(state, slices) {
+  const read = state.readSlices || {};
+  const loaded = state.loadedSlices || {};
+  const failed = state.failedSlices || {};
+  return (slices || []).every((name) => {
+    const k = SLICE_ALIASES[name] || name;
+    return !!read[k] || (!!loaded[k] && !failed[k]);
+  });
 }
 
 /* Os avisos da Carol que só existem no ecrã — "estou a pensar nisto…" e a
@@ -2756,11 +2785,12 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   };
   // Escreve uma fatia que chegou depois do prazo — se este carregamento
   // ainda for o mais recente a escrevê-la e a conta não tiver mudado.
-  const writeLate = (slice, patch) => {
+  const writeLate = (slice, patch, ok = false) => {
     if (!canWrite(slice)) return;
     // A fatia chegou (mesmo sem nada a escrever — ex.: sem resumo de hoje):
     // vai para loadedSlices no mesmo set do que escreve (ver sliceReady).
     const loadedSlices = { ...get().loadedSlices, [slice]: true };
+    if (ok && !get().readSlices?.[slice]) set({ readSlices: { ...(get().readSlices || {}), [slice]: true } });
     if (!patch) { set({ loadedSlices }); return; }
     sliceSeq[slice] = tok;
     if (typeof patch === 'function') { patch(); set({ loadedSlices }); }
@@ -2781,7 +2811,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
         return;
       }
       if (inTime) { onTime[slice] = toPatch(res?.data); settledOnTime.add(slice); }
-      else { writeLate(slice, toPatch(res?.data)); markFailed(slice, false); }
+      else { writeLate(slice, toPatch(res?.data), true); markFailed(slice, false); }
     })
     .catch((err) => {
       console.warn(`Carregamento inicial (${slice}):`, err);
@@ -2810,6 +2840,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   const merged = {};
   let loadedSlices = null;
   let failedSlices = null;
+  let readSlices = null;
   for (const [slice] of jobs) {
     const patch = onTime[slice];
     if (settledOnTime.has(slice) && canWrite(slice)) {
@@ -2817,6 +2848,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
       loadedSlices[slice] = true;
       failedSlices = failedSlices || { ...(get().failedSlices || {}) };
       if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
+      if (!failedOnTime.has(slice)) { readSlices = readSlices || { ...(get().readSlices || {}) }; readSlices[slice] = true; }
     }
     if (!patch || !canWrite(slice)) continue;
     sliceSeq[slice] = tok;
@@ -2825,6 +2857,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   }
   if (loadedSlices) merged.loadedSlices = loadedSlices;
   if (failedSlices) merged.failedSlices = failedSlices;
+  if (readSlices) merged.readSlices = readSlices;
   if (pending === 0) Object.assign(merged, done());
   set(merged);
 }
