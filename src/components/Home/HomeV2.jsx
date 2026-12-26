@@ -460,11 +460,13 @@ const ESTADO = { feito: 'Feito', porRegistar: 'Por registar', porFazer: 'Por faz
    Sem as ações de hoje: nada de começar um treino. */
 const ESTADO_PROVA = { provaPorRegistar: 'Por registar', provaRegistada: 'Registada' };
 
-function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = null, onRegisterRace = null, onRegisterItem = null }) {
+function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = null, onRegisterRace = null, onRegisterItem = null, semEstado = false, itensIncertos = false }) {
   const raceName = race?.name || null;
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
-  const abertos = openPlanItems(iso, { items, runs: records.allRuns || records.runs, gym: records.gym });
+  /* Com os treinos nunca lidos, não se sabe o que falta (revisão de c4295d30): ontem dizia «Por registar» com
+     «Registar», e a corrida ficava gravada duas vezes. A regra do «Hoje» (semEstado). */
+  const abertos = semEstado ? [] : openPlanItems(iso, { items, runs: records.allRuns || records.runs, gym: records.gym });
   const provaNoPlano = treinos.some((i) => isRacePlanItem(i) || i.isRace);
   const temRegistos = records.runs.length + records.gym.length + records.meals.length + records.body.length > 0;
   const passado = iso < today;
@@ -501,7 +503,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
                   item={item}
                   raceName={raceName}
                   testPrefix="home-v2-day"
-                  state={prova ? provaEstado : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'porRegistar' ? ' is-pending' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
+                  state={prova ? provaEstado : semEstado ? null : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'porRegistar' ? ' is-pending' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
                 />
                 {prova && registarProva}
                 {aberto && passado && onRegisterItem && (
@@ -511,11 +513,13 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
             );
           })}
         </div>
-      ) : (
+      ) : itensIncertos && !vivos.length ? null : (
+        /* Com os itens do plano nunca lidos, «Sem treino no plano» não se sabe (revisão de c4295d30). */
         <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
           <b className="v2-today-t">{vivos.length ? 'Descanso' : 'Sem treino no plano'}</b>
           {/* Com descanso marcado, o plano tem algo para o dia (19.ª crítica, P2: dizia o contrário). */}
-          {!temRegistos && !race && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : (vivos.length ? 'Dia para recuperar.' : 'O plano ainda não tem nada para este dia.')}</span>}
+          {/* Com os treinos nunca lidos, «Nada registado neste dia.» também não se sabe. */}
+          {!temRegistos && !race && !(semEstado && passado) && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : (vivos.length ? 'Dia para recuperar.' : 'O plano ainda não tem nada para este dia.')}</span>}
         </div>
       )}
       {temRegistos && (
@@ -674,6 +678,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const provasIncertas = !useAppStore((s) => sliceKnown(s, ['races']));
   const treinosIncertos = !useAppStore((s) => sliceKnown(s, ['runs']));
   const itensFalharam = useAppStore((s) => sliceReady(s, ['planItems']) && !sliceKnown(s, ['planItems']));
+  const itensIncertos = !useAppStore((s) => sliceKnown(s, ['plans', 'planItems']));
   const perfilFalhou = !useAppStore((s) => sliceKnown(s, ['profile'])) || !profile?.id;
   const estadosFaixa = useMemo(() => {
     const agora = new Date(agoraMin * 60000);
@@ -695,6 +700,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ? { ...dayStatus(iso, { today, items, raceEvents, runs: [], gym: [], agora: new Date(agoraMin * 60000) }), state: 'planeado' }
       : statusLido(iso, items);
     if (provasIncertas && (e.kind === 'livre' || e.kind === 'descanso')) e = { ...e, kind: null };
+    // «Livre» quer dizer sem plano e sem treino: com os itens ou os treinos nunca lidos, não se sabe (revisão de c4295d30).
+    else if ((itensIncertos || treinosIncertos) && e.kind === 'livre') e = { ...e, kind: null };
     return e;
   };
   // O detalhe acompanha a faixa: o mesmo dia da semana que passa a ver-se (12.ª crítica, P2).
@@ -795,6 +802,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     setActiveTab?.('coach');
   };
   const semanaFeita = useMemo(() => weekDone({ plans: coachPlans, planItems: coachPlanItems, today }), [coachPlans, coachPlanItems, today]);
+  /* O «Hoje» sem nada por baixo perde também o título (revisão de c4295d30): com as provas ou os itens falhados num
+     dia sem treino, ficava só «Hoje». As mesmas condições do bloco do dia, mais a fita da semana e «O plano». */
+  const hojeACarregar = !planosBaseLidos || (semPlano && !planoLido) || (esperaProvas && provasPorChegar);
+  const hojeSemNada = !foraDeHoje && ((itensFalharam && semTreinoHoje) || (!hojeACarregar && esperaProvas))
+    && !semanaFeita && !(planosBaseLidos && (temPlano || temJanela));
   const doneMoment = useDayDoneMoment(hoje, today);
   const raceModel = useRaceCardModel({ race, profile, runs, today });
   const quota = isQuotaNoticeActive(dailySummaryNotice, Date.now(), today) ? dailySummaryNotice.text : null;
@@ -1075,12 +1087,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         onNext={() => mudarSemana(1)}
       />
 
+      {!hojeSemNada && (
       <div className="v2-label-row">
         <h2 className="v2-label" data-testid="home-v2-day-title">{dayTitle(diaEscolhido, today)}</h2>
         {foraDeHoje && (
           <button type="button" className="v2-act" data-testid="home-v2-back-today" onClick={voltarHoje}>Voltar a hoje</button>
         )}
       </div>
+      )}
       {foraDeHoje ? (
         <OtherDay
           iso={diaEscolhido}
@@ -1092,6 +1106,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           status={statusOf(diaEscolhido, itensEscolhido)}
           onRegisterRace={onRegisterRace}
           onRegisterItem={onCompleteItem}
+          semEstado={treinosIncertos}
+          itensIncertos={itensIncertos}
         />
       ) : (
       <>
