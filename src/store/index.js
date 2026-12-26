@@ -10,7 +10,7 @@ import { quotaNotice } from '../utils/quotaNotice';
 import { clearAllDrafts, purgeUnscopedDrafts } from '../utils/draftScope';
 import { todayISO, lisbonTodayISO, addDaysISO } from '../lib/utils';
 import { markOnboardingDoneLocally } from '../utils/onboarding';
-import { newCheckinAlarms, interventionReasonFor, mergeCheckin, readCheckinReason, checkinReasonNow } from '../utils/checkin';
+import { newCheckinAlarms, interventionReasonFor, mergeCheckin, readCheckinReason, checkinReasonNow, checkinAlarmsNow } from '../utils/checkin';
 import { TABELAS_POLICY_VERSION } from '../utils/percentile';
 import { RACE_BALANCE_CACHE_PREFIX } from '../utils/coachProactive';
 import { isDesignV2 } from '../utils/designV2';
@@ -2235,17 +2235,25 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return { ok: true, alarms: [], opened: false };
       if (lerErr || !lido) {
         if (lerErr) console.error('Erro a ler a intervenção antes do check-in:', lerErr);
-        /* A dor não se perde por uma leitura falhada (revisão de 9df9c5cb): fica por decidir, a sobreviver a recarregar,
-           e decide-se quando o perfil chegar (decidePendingIntervention). */
-        if (alarms.length) writePendingIntervention(userId, { date, pain: values.pain ?? null, reason: interventionReasonFor(alarms, date) });
+        /* A dor não se perde por uma leitura falhada (revisões de 9df9c5cb e 64b1faab): o dia fica por decidir, a
+           sobreviver a recarregar, e decide-se quando o perfil chegar (decidePendingIntervention), com os check-ins
+           de então. Só o dia: a dor e o motivo releem-se na decisão. */
+        if (alarms.length) addPendingInterventionDay(userId, date);
         get().loadDailySummary({ force: true }).catch(() => {});
+        if (pendingInterventionDays(userId).length) get().decidePendingIntervention?.();
         return { ok: true, alarms, opened: false };
       }
       estado = lido;
     }
+    /* Com um dia por decidir, decide sempre a mesma função (decidePendingIntervention), com os check-ins de agora:
+       corrigir esse check-in não limpa a marca. */
+    if (pendingInterventionDays(userId).length) {
+      if (alarms.length) addPendingInterventionDay(userId, date);
+      const opened = await get().decidePendingIntervention?.();
+      get().loadDailySummary({ force: true }).catch(() => {});
+      return { ok: true, alarms, opened: !!opened };
+    }
     const pending = ['needed', 'in_progress'].includes(estado.coach_intervention_status);
-    // Decidido agora, com o servidor lido: a marca deste dia já não tem nada por decidir.
-    if (readPendingIntervention(userId)?.date === date) writePendingIntervention(userId, null);
     /* Corrigido o check-in que abriu a intervenção — uma dor 5 posta por
        engano e corrigida para 0 —, a intervenção fecha-se: o chat já não
        abre sobre uma dor que o atleta retirou (revisão de 2026-09-26). Só a
@@ -2294,32 +2302,37 @@ export const useAppStore = create((set, get) => ({
     return { ok: true, alarms, opened };
   },
 
-  /* A intervenção do check-in que ficou por decidir (revisão de 9df9c5cb): a leitura do perfil falhou ao gravar uma dor
-     que a abria. Com o perfil e os check-ins lidos, decide uma vez: abre se não houver conversa em curso; não abre se o
-     check-in desse dia foi eliminado ou a dor corrigida para baixo. A marca limpa-se nos dois casos (volta só se o
-     pedido de abrir falhar). O App chama isto quando o perfil chega. */
+  /* A intervenção do check-in que ficou por decidir (revisões de 9df9c5cb e 64b1faab): a leitura do perfil falhou ao
+     gravar um check-in com alarme. Com o perfil e os check-ins lidos, relê os alarmes de cada dia marcado nos check-ins
+     de agora e abre pelo mais recente que ainda tiver um, com o motivo escrito nesse momento. O pedido só pega sem
+     conversa em curso (filtro no update). As marcas só saem depois de o servidor responder: sem alarme nenhum, saem
+     logo. Devolve true se abriu. O App chama isto quando o perfil chega e ao voltar à app. */
   decidePendingIntervention: async () => {
     const s = get();
     const userId = s.session?.user?.id || null;
-    if (!userId || s.profile?.id !== userId || userId === 'demo-user') return;
-    const mark = readPendingIntervention(userId);
-    if (!mark || decidingIntervention) return;
-    if (!sliceKnown(s, ['checkins'])) return;
+    if (!userId || s.profile?.id !== userId || userId === 'demo-user') return false;
+    const dias = pendingInterventionDays(userId);
+    if (!dias.length || decidingIntervention) return false;
+    if (!sliceRead(s, ['checkins'])) return false;
     decidingIntervention = true;
     try {
-      writePendingIntervention(userId, null);
-      const row = (s.dailyCheckins || []).find((c) => c?.date === mark.date);
-      if (!row) return;
-      if (Number(row.pain ?? 0) < Number(mark.pain ?? 0)) return;
-      if (['needed', 'in_progress'].includes(s.profile.coach_intervention_status)) return;
+      const checkins = s.dailyCheckins || [];
+      const comAlarme = [...dias].sort().reverse().map((d) => ({ d, alarms: checkinAlarmsNow(checkins, d, s.profile) })).find((x) => x.alarms.length);
+      if (!comAlarme) { clearPendingInterventionDays(userId, dias); return false; }
+      const reason = interventionReasonFor(comAlarme.alarms, comAlarme.d);
       const still = accountGuard(get);
-      const { error } = await supabase
+      const { data: rows, error } = await Promise.resolve(supabase
         .from('profiles')
-        .update({ coach_intervention_status: 'needed', coach_intervention_reason: mark.reason, coach_intervention_origin: INTERVENTION_ORIGIN.CHECKIN })
-        .eq('id', userId);
-      if (!still()) return;
-      if (error) { console.error('Erro a abrir a intervenção por decidir:', error); writePendingIntervention(userId, mark); return; }
-      set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: mark.reason }) });
+        .update({ coach_intervention_status: 'needed', coach_intervention_reason: reason, coach_intervention_origin: INTERVENTION_ORIGIN.CHECKIN })
+        .eq('id', userId)
+        .or('coach_intervention_status.is.null,coach_intervention_status.not.in.(needed,in_progress)')
+        .select('id')).catch((err) => ({ data: null, error: err }));
+      if (error) { console.error('Erro a abrir a intervenção por decidir:', error); return false; }
+      // Respondeu: os dias lidos estão decididos (os que entraram entretanto ficam).
+      clearPendingInterventionDays(userId, dias);
+      if (!still() || !(rows || []).length) return false;
+      set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: reason }) });
+      return true;
     } finally {
       decidingIntervention = false;
     }
@@ -2420,6 +2433,7 @@ export const useAppStore = create((set, get) => ({
     const still = accountGuard(get);
     const { error } = await supabase.from('daily_checkins').delete().eq('user_id', userId);
     if (error) { console.error('Erro a apagar os check-ins:', error); return false; }
+    clearPendingInterventions(userId);
     if (still()) set({ dailyCheckins: [] });
     return true;
   },
@@ -2578,17 +2592,48 @@ export const useAppStore = create((set, get) => ({
 
 export const INITIAL_LOAD_BUDGET_MS = 10000;
 
-// A intervenção do check-in por decidir, por conta (ver decidePendingIntervention).
+// A intervenção do check-in por decidir, por conta (ver decidePendingIntervention): só os dias.
 let decidingIntervention = false;
 const pendingInterventionKey = (userId) => `ironcoach:u:${userId}:intervencao-por-decidir`;
-export function readPendingIntervention(userId) {
-  try { const v = JSON.parse(localStorage.getItem(pendingInterventionKey(userId)) || 'null'); return v && typeof v.date === 'string' ? v : null; } catch { return null; }
+// Com o localStorage cheio ou bloqueado, a marca fica em memória nesta sessão.
+const pendingInterventionMemory = new Map();
+const DIA_MARCADO = /^\d{4}-\d{2}-\d{2}$/;
+export function pendingInterventionDays(userId) {
+  if (!userId) return [];
+  if (pendingInterventionMemory.has(userId)) return [...pendingInterventionMemory.get(userId)];
+  let raw = null;
+  try { raw = localStorage.getItem(pendingInterventionKey(userId)); } catch { return []; }
+  if (raw == null) return [];
+  let v = null;
+  try { v = JSON.parse(raw); } catch { v = null; }
+  const lista = Array.isArray(v?.days) ? v.days : [];
+  const dias = lista.filter((d) => typeof d === 'string' && DIA_MARCADO.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)));
+  // Estragada (ou de outra versão): ignora-se e sai.
+  if (!dias.length || dias.length !== lista.length) writePendingInterventionDays(userId, dias);
+  return [...new Set(dias)];
 }
-function writePendingIntervention(userId, mark) {
+function writePendingInterventionDays(userId, dias) {
   try {
-    if (mark) localStorage.setItem(pendingInterventionKey(userId), JSON.stringify(mark));
+    if (dias.length) localStorage.setItem(pendingInterventionKey(userId), JSON.stringify({ days: dias }));
     else localStorage.removeItem(pendingInterventionKey(userId));
-  } catch { /* sem storage */ }
+    pendingInterventionMemory.delete(userId);
+  } catch {
+    if (dias.length) pendingInterventionMemory.set(userId, new Set(dias)); else pendingInterventionMemory.delete(userId);
+  }
+}
+function addPendingInterventionDay(userId, date) {
+  if (!userId || !DIA_MARCADO.test(date || '')) return;
+  const dias = pendingInterventionDays(userId);
+  if (!dias.includes(date)) writePendingInterventionDays(userId, [...dias, date]);
+}
+function clearPendingInterventionDays(userId, dias) {
+  writePendingInterventionDays(userId, pendingInterventionDays(userId).filter((d) => !dias.includes(d)));
+}
+/** Sem nada por decidir nesta conta: ao sair, ao pedir para apagar a conta, e com «Eliminar todos» os check-ins. */
+export function clearPendingInterventions(userId) {
+  if (!userId) return;
+  pendingInterventionMemory.delete(userId);
+  try { localStorage.removeItem(pendingInterventionKey(userId)); } catch { /* sem storage */ }
 }
 let initialLoad = null; // { userId, promise } — o carregamento em curso
 let loadedDataUserId = null; // de quem são as listas que estão no store

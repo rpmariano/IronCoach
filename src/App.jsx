@@ -14,7 +14,7 @@ import { cenasPreviewAtiva } from './utils/cenasPreview';
 import { isBusy, entryTabFromSearch, stripResumeParam, markEntryApplied, markEntryWelcomeHandled } from './lib/appUpdate';
 import { prefetchScreensWhenIdle, rememberDefaultExport } from './utils/prefetchScreens';
 import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, applyDemoNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
-import { useAppStore, whenDataReady, sliceRead, sliceKnown } from './store';
+import { useAppStore, whenDataReady, sliceRead, sliceKnown, clearPendingInterventions } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
 import OfflineBootScreen from './components/Auth/OfflineBootScreen';
@@ -737,12 +737,18 @@ export default function App() {
   }, [silentlyDone, markOnboardingDone]);
 
   /* A intervenção de um check-in que ficou por decidir (a leitura do perfil falhou ao gravá-lo): decide-se quando o
-     perfil e os check-ins chegam (revisão de 9df9c5cb; decidePendingIntervention no store). */
+     perfil e os check-ins chegam, e outra vez ao voltar à app (um pedido que falhou; revisões de 9df9c5cb e 64b1faab;
+     decidePendingIntervention no store). */
   const perfilChegou = useAppStore((s) => !!s.profile?.id && s.profile.id === s.session?.user?.id);
-  const checkinsSabidos = useAppStore((s) => sliceKnown(s, ['checkins']));
+  const checkinsLidos = useAppStore((s) => sliceRead(s, ['checkins']));
   useEffect(() => {
-    if (perfilChegou && checkinsSabidos) useAppStore.getState().decidePendingIntervention?.();
-  }, [perfilChegou, checkinsSabidos, sessionUserId]);
+    if (perfilChegou && checkinsLidos) useAppStore.getState().decidePendingIntervention?.();
+  }, [perfilChegou, checkinsLidos, sessionUserId]);
+  useEffect(() => {
+    const aoVoltar = () => { if (document.visibilityState === 'visible') useAppStore.getState().decidePendingIntervention?.(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
+  }, []);
 
   /* As boas-vindas da Carol (utils/carolWelcome.js): antes da Home, na
      primeira abertura dentro de cada faixa do dia — ao arrancar a app e ao
@@ -1357,6 +1363,8 @@ export default function App() {
       if (action === 'signed-out') {
         // Um SIGNED_OUT real (refresh recusado, logout): aí sim, o login.
         setBootOffline(null);
+        // Quem saiu não deixa uma intervenção por decidir neste aparelho (revisão de 64b1faab).
+        clearPendingInterventions(loadedUserIdRef.current);
         loadedUserIdRef.current = null;
         /* A sessão pode ter acabado fora do Perfil (logout global a partir de
            outro dispositivo, refresh recusado): as notificações de quem saiu

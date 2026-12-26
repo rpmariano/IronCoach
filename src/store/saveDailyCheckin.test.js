@@ -6,10 +6,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
    retirou. Só a desse dia e ainda por falar ('needed'); o update só pega se
    o motivo ainda for o mesmo, como no fecho das metas. */
 
-const db = { updates: [], rowsMatched: 1, servidor: null, leituras: 0, falhaLeitura: false };
+const db = { updates: [], rowsMatched: 1, servidor: null, leituras: 0, falhaLeitura: false, falhaAbrir: false };
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table) => ({
+      delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert: (row) => ({ select: () => ({ single: () => Promise.resolve({ data: row, error: null }) }) }),
       // O perfil no servidor (revisão de ed155713): o que se lê com o perfil por ler no store.
       select: () => {
@@ -20,9 +21,13 @@ vi.mock('../lib/supabase', () => ({
         const filters = {};
         const chain = {
           eq: (col, val) => { filters[col] = val; return chain; },
+          or: (expr) => { filters.or = expr; return chain; },
           select: () => chain,
           then: (resolve) => {
             db.updates.push({ table, row, filters });
+            if (filters.or && db.falhaAbrir) { resolve({ data: null, error: { message: 'sem rede' } }); return; }
+            // «Sem conversa em curso» (o filtro no update): com uma no servidor, nenhuma linha.
+            if (filters.or && ['needed', 'in_progress'].includes(db.servidor?.coach_intervention_status)) { resolve({ data: [], error: null }); return; }
             if (table === 'profiles' && db.servidor && (!filters.coach_intervention_reason || filters.coach_intervention_reason === db.servidor.coach_intervention_reason)) {
               const { coach_intervention_outcome, coach_intervention_origin, ...campos } = row;
               Object.assign(db.servidor, campos);
@@ -37,7 +42,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
 
-const { useAppStore, readPendingIntervention } = await import('./index');
+const { useAppStore, pendingInterventionDays, clearPendingInterventions } = await import('./index');
 
 const D = '2026-09-26';
 const MOTIVO = `Check-in de ${D}: Dor 6/10 (joelho).`;
@@ -162,74 +167,167 @@ describe('saveDailyCheckin — com o perfil por ler, decide pelo servidor', () =
   });
 });
 
-/* Revisão de 9df9c5cb: com a leitura do perfil falhada, uma dor 6 não abria nada e perdia-se. Fica por decidir (a
-   sobreviver a recarregar) e decide-se uma vez quando o perfil chega. */
+/* Revisões de 9df9c5cb e 64b1faab: com a leitura do perfil falhada, uma dor 6 não abria nada e perdia-se. O dia fica
+   por decidir (a sobreviver a recarregar); a decisão relê os alarmes nos check-ins de então e escreve o motivo nesse
+   momento. A marca só sai depois de o servidor responder. */
 describe('saveDailyCheckin — a leitura falhou: a dor fica por decidir', () => {
+  const KEY = 'ironcoach:u:u1:intervencao-por-decidir';
   const aberturas = () => db.updates.filter((u) => u.table === 'profiles' && u.row.coach_intervention_status === 'needed');
   beforeEach(() => {
     localStorage.clear();
+    clearPendingInterventions('u1');
     db.updates.length = 0;
+    db.rowsMatched = 1;
     db.falhaLeitura = true;
-    db.servidor = null;
-    useAppStore.setState({ session: { user: { id: 'u1' } }, profile: null, dailyCheckins: [], dataPending: false, loadedSlices: {}, failedSlices: {}, readSlices: {}, loadDailySummary: vi.fn(() => Promise.resolve(null)) });
+    db.falhaAbrir = false;
+    db.servidor = { id: 'u1', coach_intervention_status: null, coach_intervention_reason: null };
+    useAppStore.setState({ session: { user: { id: 'u1' } }, profile: null, dailyCheckins: [], dataPending: false, loadedSlices: { dailyCheckins: true }, failedSlices: {}, readSlices: {}, loadDailySummary: vi.fn(() => Promise.resolve(null)) });
   });
-  afterEach(() => { db.falhaLeitura = false; });
-  const chegaPerfil = (status = null) => useAppStore.setState({ profile: { id: 'u1', gender: 'M', coach_intervention_status: status } });
+  afterEach(() => { db.falhaLeitura = false; db.falhaAbrir = false; });
+  const chegaPerfil = (status = null) => { db.servidor.coach_intervention_status = status; useAppStore.setState({ profile: { id: 'u1', gender: 'M', coach_intervention_status: status } }); };
+  const guardar = (o) => useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 0, pain_location: null, ...o });
 
-  it('dor 6 com a leitura falhada: guarda a marca (no localStorage) e, com o perfil, abre uma só vez', async () => {
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+  it('só o dia fica guardado; com o perfil, abre uma só vez', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
     expect(aberturas()).toHaveLength(0);
-    expect(readPendingIntervention('u1')).toMatchObject({ date: D, pain: 6 });
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ days: [D] });
     chegaPerfil();
-    await useAppStore.getState().decidePendingIntervention();
+    await Promise.all([useAppStore.getState().decidePendingIntervention(), useAppStore.getState().decidePendingIntervention()]);
     await useAppStore.getState().decidePendingIntervention();
     expect(aberturas()).toHaveLength(1);
     expect(aberturas()[0].row.coach_intervention_reason).toMatch(/Dor 6/);
     expect(useAppStore.getState().profile.coach_intervention_status).toBe('needed');
-    expect(readPendingIntervention('u1')).toBeNull();
+    expect(pendingInterventionDays('u1')).toEqual([]);
   });
 
-  it('a dor corrigida para baixo antes de o perfil chegar: não abre, e a marca sai', async () => {
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+  it('6 e depois corrigida para 5 antes de o perfil chegar: a marca fica, e abre com a dor 5', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    await guardar({ pain: 5, pain_location: 'joelho' });
+    expect(pendingInterventionDays('u1')).toEqual([D]);
+    chegaPerfil();
+    await useAppStore.getState().decidePendingIntervention();
+    expect(aberturas()).toHaveLength(1);
+    expect(aberturas()[0].row.coach_intervention_reason).toMatch(/Dor 5/);
+  });
+
+  it('corrigida com o perfil já lido: decide a mesma função, com a dor de agora', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    db.falhaLeitura = false;
+    chegaPerfil();
+    db.falhaAbrir = true;
+    await useAppStore.getState().decidePendingIntervention();
+    expect(pendingInterventionDays('u1')).toEqual([D]);
+    db.falhaAbrir = false;
+    db.updates.length = 0;
+    await guardar({ pain: 5, pain_location: 'joelho' });
+    expect(aberturas()).toHaveLength(1);
+    expect(aberturas()[0].row.coach_intervention_reason).toMatch(/Dor 5/);
+    expect(pendingInterventionDays('u1')).toEqual([]);
+  });
+
+  it('a dor corrigida para baixo, ou o check-in eliminado: não abre, e a marca sai', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
     useAppStore.setState({ dailyCheckins: [dia({ pain: 1 })] });
     chegaPerfil();
     await useAppStore.getState().decidePendingIntervention();
     expect(aberturas()).toHaveLength(0);
-    expect(readPendingIntervention('u1')).toBeNull();
-  });
-
-  it('o check-in eliminado: não abre, e a marca sai', async () => {
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+    expect(pendingInterventionDays('u1')).toEqual([]);
+    useAppStore.setState({ profile: null, dailyCheckins: [] });
+    await guardar({ pain: 6, pain_location: 'joelho' });
     useAppStore.setState({ dailyCheckins: [] });
     chegaPerfil();
     await useAppStore.getState().decidePendingIntervention();
     expect(aberturas()).toHaveLength(0);
-    expect(readPendingIntervention('u1')).toBeNull();
+    expect(pendingInterventionDays('u1')).toEqual([]);
   });
 
-  it('com uma conversa em curso: não abre, e a marca sai', async () => {
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
-    chegaPerfil('in_progress');
+  it('o sono mau persistente também se relê: com o sono corrigido, não abre', async () => {
+    const S = (d, sleep) => ({ date: d, sleep, energy: 2, stress: 2, pain: 0 });
+    useAppStore.setState({ dailyCheckins: [S('2026-09-24', 1), S('2026-09-25', 2)] });
+    await guardar({ sleep: 1, energy: 2 });
+    expect(pendingInterventionDays('u1')).toEqual([D]);
+    useAppStore.setState((s) => ({ dailyCheckins: s.dailyCheckins.map((c) => (c.date === D ? { ...c, sleep: 4 } : c)) }));
+    chegaPerfil();
     await useAppStore.getState().decidePendingIntervention();
     expect(aberturas()).toHaveLength(0);
-    expect(readPendingIntervention('u1')).toBeNull();
   });
 
-  it('sem os check-ins sabidos, espera: a marca fica', async () => {
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+  it('vários dias: abre pelo mais recente que ainda tiver alarme', async () => {
+    await guardar({ date: '2026-09-24', pain: 7, pain_location: 'anca' });
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    useAppStore.setState((s) => ({ dailyCheckins: s.dailyCheckins.map((c) => (c.date === D ? { ...c, pain: 0 } : c)) }));
+    chegaPerfil();
+    await useAppStore.getState().decidePendingIntervention();
+    expect(aberturas()).toHaveLength(1);
+    expect(aberturas()[0].row.coach_intervention_reason).toMatch(/^Check-in de 2026-09-24:.*Dor 7/);
+    expect(pendingInterventionDays('u1')).toEqual([]);
+  });
+
+  it('o pedido leva «sem conversa em curso»: com uma no servidor, não abre, e a marca sai com a resposta', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    // O store ainda não sabe da conversa: quem decide é o filtro no servidor.
+    useAppStore.setState({ profile: { id: 'u1', gender: 'M', coach_intervention_status: null } });
+    db.servidor.coach_intervention_status = 'in_progress';
+    await useAppStore.getState().decidePendingIntervention();
+    expect(aberturas()).toHaveLength(1);
+    expect(aberturas()[0].filters.or).toMatch(/not\.in\.\(needed,in_progress\)/);
+    expect(useAppStore.getState().profile.coach_intervention_status).toBeNull();
+    expect(pendingInterventionDays('u1')).toEqual([]);
+  });
+
+  it('o pedido de abrir falha: a marca fica, e a tentativa seguinte abre', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    chegaPerfil();
+    db.falhaAbrir = true;
+    await useAppStore.getState().decidePendingIntervention();
+    expect(pendingInterventionDays('u1')).toEqual([D]);
+    db.falhaAbrir = false;
+    await useAppStore.getState().decidePendingIntervention();
+    expect(useAppStore.getState().profile.coach_intervention_status).toBe('needed');
+    expect(pendingInterventionDays('u1')).toEqual([]);
+  });
+
+  it('sem os check-ins lidos, espera: a marca fica', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
     useAppStore.setState({ failedSlices: { dailyCheckins: true } });
     chegaPerfil();
     await useAppStore.getState().decidePendingIntervention();
     expect(aberturas()).toHaveLength(0);
-    expect(readPendingIntervention('u1')).toMatchObject({ date: D });
+    expect(pendingInterventionDays('u1')).toEqual([D]);
+  });
+
+  it('uma marca estragada ignora-se e sai', async () => {
+    for (const v of ['{lixo', '[]', '5', '{"date":"2026-09-26"}', '{"days":["2026-13-99"]}', '"x"']) {
+      localStorage.setItem(KEY, v);
+      expect(pendingInterventionDays('u1')).toEqual([]);
+      expect(localStorage.getItem(KEY)).toBeNull();
+    }
+  });
+
+  it('com o localStorage cheio, a marca fica em memória nesta sessão', async () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('cheio', 'QuotaExceededError'); });
+    try {
+      await guardar({ pain: 6, pain_location: 'joelho' });
+      expect(pendingInterventionDays('u1')).toEqual([D]);
+      chegaPerfil();
+      await useAppStore.getState().decidePendingIntervention();
+      expect(aberturas()).toHaveLength(1);
+      expect(pendingInterventionDays('u1')).toEqual([]);
+    } finally {
+      set.mockRestore();
+    }
+  });
+
+  it('«Eliminar todos» os check-ins limpa a marca', async () => {
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    await useAppStore.getState().deleteAllCheckins();
+    expect(pendingInterventionDays('u1')).toEqual([]);
   });
 
   it('o contrário: com a leitura boa, nada fica por decidir', async () => {
     db.falhaLeitura = false;
-    db.servidor = { id: 'u1', coach_intervention_status: null, coach_intervention_reason: null };
-    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
-    expect(readPendingIntervention('u1')).toBeNull();
+    await guardar({ pain: 6, pain_location: 'joelho' });
+    expect(pendingInterventionDays('u1')).toEqual([]);
     expect(aberturas()).toHaveLength(1);
   });
 });
-

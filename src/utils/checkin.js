@@ -102,6 +102,18 @@ export function checkinReasonNow(motivo, checkins, date, profile) {
   return { dor, sono, corrigido: (motivo.dor || motivo.sono) && !dor && !sono };
 }
 
+/** Os alarmes que o check-in desse dia abre, relidos nos check-ins de agora (a intervenção por decidir, revisão de
+ *  64b1faab): a dor e o sono pela régua de checkinReasonNow, com a regra de newCheckinAlarms para o sono (só se esse
+ *  dia foi um dos maus). Sem o check-in desse dia (eliminado), nenhum. */
+export function checkinAlarmsNow(checkins, date, profile) {
+  const linha = (checkins || []).find((c) => String(c?.date || '').slice(0, 10) === date);
+  if (!linha) return [];
+  const agora = checkinReasonNow({ dor: true, sono: true }, checkins, date, profile);
+  const dormiuMal = Number(linha.sleep) > 0 && Number(linha.sleep) <= 2;
+  return evaluateCheckinAlarms(checkins, date, checkinOptions(profile))
+    .filter((a) => ((a.code === 'G2' || a.code === 'G5') && agora.dor) || (a.code === 'G4' && agora.sono && dormiuMal));
+}
+
 /** Substitui (ou acrescenta) o check-in desse dia na lista, por ordem de data. */
 export function mergeCheckin(checkins, row) {
   const rest = (checkins || []).filter((c) => c?.date !== row.date);

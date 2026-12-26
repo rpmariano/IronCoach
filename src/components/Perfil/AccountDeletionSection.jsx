@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { useAppStore } from '../../store';
+import { useAppStore, clearPendingInterventions } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
 import {
@@ -27,6 +27,8 @@ export default function AccountDeletionSection({ className = 'v2-perfil-sec' }) 
     setBusy(true);
     try {
       const day = await requestAccountDeletion();
+      // A conta vai sair: nada fica por decidir neste aparelho (revisão de 64b1faab).
+      clearPendingInterventions(useAppStore.getState().session?.user?.id);
       setConfirm(false);
       toast?.showToast?.(`Pedido feito. A conta vai ser apagada a ${deletionDayLabel(day)}.`, 'success');
     } catch (err) {
