@@ -29,18 +29,39 @@ export function insightStateForCarol(id, { states = {}, snoozes = {}, today } = 
    um 'understood' antigo, sem ele, passa para o aviso dessa família que está ativo, para não voltar.
    Devolve o estado novo, ou null se nada muda. */
 export const LEGACY_RACE_INSIGHT_IDS = ['race_tactic_ultra', 'race_tactic_time', 'race_volume', 'race_tactic_pace'];
-export function releasePassedInsights(states = {}, activeIds = []) {
+
+/* As fatias do carregamento que cada aviso lê (revisão de 99d45160): com as refeições presas, aos 45 s o
+   dataPending desligava sem nada falhado, a energia parecia passada e o «Percebi» saía do store e do
+   localStorage. Só se larga um aviso com as fatias dele lidas. Um id desconhecido pede-as todas. */
+export const INSIGHT_SOURCE_SLICES = ['training', 'meals', 'bodyAssessments', 'raceEvents', 'coachPlans', 'coachPlanItems', 'shoes'];
+const SLICES_BY_INSIGHT = [
+  [/^(acwr_|intensity_imbalance$)/, ['training']],
+  [/^(reds_risk$|ea_)/, ['meals', 'bodyAssessments', 'training']],
+  [/^(bf_low$|visceral_|weight_loss_fast$)/, ['bodyAssessments']],
+  [/^low_adherence$/, ['coachPlans', 'coachPlanItems', 'training', 'raceEvents']],
+  [/^race_/, ['raceEvents', 'training']],
+  [/^shoe_wear_/, ['shoes', 'training']],
+];
+export function insightSlices(id) {
+  const hit = SLICES_BY_INSIGHT.find(([re]) => re.test(String(id)));
+  return hit ? hit[1] : INSIGHT_SOURCE_SLICES;
+}
+
+/* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas. */
+export function releasePassedInsights(states = {}, activeIds = [], { loaded } = {}) {
   const active = new Set(activeIds);
+  const lidas = loaded ? new Set(loaded) : null;
+  const podeLargar = (id) => !lidas || insightSlices(id).every((s) => lidas.has(s));
   const next = { ...(states || {}) };
   let changed = false;
   for (const legacy of LEGACY_RACE_INSIGHT_IDS) {
-    if (next[legacy] !== 'understood') continue;
+    if (next[legacy] !== 'understood' || !podeLargar(legacy)) continue;
     for (const id of active) if (id.startsWith(`${legacy}_`) && next[id] !== 'understood') next[id] = 'understood';
     delete next[legacy];
     changed = true;
   }
   for (const [id, state] of Object.entries(next)) {
-    if (state === 'understood' && !active.has(id)) { delete next[id]; changed = true; }
+    if (state === 'understood' && !active.has(id) && podeLargar(id)) { delete next[id]; changed = true; }
   }
   return changed ? next : null;
 }

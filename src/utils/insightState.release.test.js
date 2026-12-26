@@ -26,4 +26,12 @@ describe('releasePassedInsights', () => {
   it('o calado de antes cuja condição já passou sai', () => {
     expect(releasePassedInsights({ race_tactic_pace: 'understood' }, ['acwr_danger'])).toEqual({});
   });
+
+  // Revisão de 99d45160: só com as fatias que o aviso lê.
+  it('sem as fatias que o aviso lê, nada se larga; com elas, larga', () => {
+    const st = { ea_low: 'understood', acwr_danger: 'understood', race_volume_r1: 'understood' };
+    expect(releasePassedInsights(st, [], { loaded: ['training', 'raceEvents', 'bodyAssessments'] })).toEqual({ ea_low: 'understood' });
+    expect(releasePassedInsights(st, [], { loaded: [] })).toBeNull();
+    expect(releasePassedInsights(st, [], { loaded: ['training', 'meals', 'bodyAssessments', 'raceEvents'] })).toEqual({});
+  });
 });
