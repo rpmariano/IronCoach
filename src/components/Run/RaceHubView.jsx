@@ -496,12 +496,13 @@ export default function RaceHubView({
 
   /* Antes do ramo da prova concluída (20.ª crítica, bloco C): o hub de uma prova passada também diz a data,
      o local, a distância e o tipo. */
-  const kmLabel = formatKmPt(race?.distance_km || 10);
+  // Sem distância, sem quilómetros: inventava «10 km» (21.ª crítica, n.º 29). O hub diz que falta (RaceHubV2).
+  const kmLabel = Number(race?.distance_km) > 0 ? formatKmPt(race.distance_km) : null;
   const trailDplus = race?.race_type === 'trail' && Number(race?.elevation_gain_m) > 0;
   // A linha do cabeçalho: a data (com a hora), e depois o resto — a distância uma vez só.
   const metaRest = [
     race?.location || 'Local a definir',
-    trailDplus
+    trailDplus && kmLabel
       ? `${kmLabel} · ${formatIntPt(race.elevation_gain_m)} m de subida${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
       : kmLabel,
     // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.

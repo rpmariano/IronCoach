@@ -496,6 +496,22 @@ describe('OverviewDashboard — Nutrição: "X de N dias" com o objetivo de cada
     expect(within(pilar('Nutrição')).getByText('Disponibilidade energética: 40 kcal/kg (massa magra medida)')).toBeInTheDocument();
   });
 
+  /* 21.ª crítica, n.º 48: com as calorias no objetivo e a energia abaixo do mínimo, «Calorias OK» a verde contradizia
+     a frase da energia. Contrário: com a energia acima, «Calorias OK» (o teste de cima, 40 kcal/kg). */
+  it('no objetivo com a energia abaixo de 30: «Na meta, pouco para o treino», noutra cor', () => {
+    const meals = [refeicao(1), refeicao(2), refeicao(3), refeicao(4)];
+    // A cor do «Calorias OK» (massa magra 50 kg → 40 kcal/kg), para comparar.
+    const { unmount } = renderOverview({ meals, profile: { calorie_goal: 2000 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 70, lean_body_mass_kg: 50 }] });
+    const verde = within(pilar('Nutrição')).getByText('Calorias OK').closest('[data-testid="pillar-badge"]').style.color;
+    unmount();
+    // Massa magra 70 kg → 2 000 / 70 = 28,6 kcal/kg.
+    renderOverview({ meals, profile: { calorie_goal: 2000 }, bodyAssessments: [{ id: 'b', date: ago(30), weight_kg: 80, lean_body_mass_kg: 70 }] });
+    const n = pilar('Nutrição');
+    const badge = within(n).getByText('Na meta, pouco para o treino').closest('[data-testid="pillar-badge"]');
+    expect(within(n).queryByText('Calorias OK')).toBeNull();
+    expect(badge.style.color).not.toBe(verde);
+  });
+
   it('EA sem composição corporal diz que é uma estimativa', () => {
     renderOverview({ meals: [refeicao(1), refeicao(2), refeicao(3)], profile: { calorie_goal: 2000 } });
     expect(within(pilar('Nutrição')).getByText(/Disponibilidade energética: .* kcal\/kg \(estimativa: sem composição corporal medida\)/)).toBeInTheDocument();

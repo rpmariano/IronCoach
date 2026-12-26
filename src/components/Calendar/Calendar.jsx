@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useEscapeClose } from '../shared/Sheet';
 import { rescueFocusSoon, useReturnFocusToOpener } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
@@ -81,6 +82,8 @@ export default function Calendar({ header = null }) {
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): a grelha e a lista na forma do v2; a lógica é esta.
   const v2 = useDesignV2();
+  // Até os registos e o plano chegarem, «A carregar…» em vez do dia vazio (21.ª crítica, n.º 1 e 12).
+  const diaLido = useSlicesReady(['runs', 'gym', 'meals', 'body', 'races', 'plans', 'planItems']);
 
   // Onde abrir. Gravar uma prova nova (RunAgenda) deixa aqui a data da
   // prova, para o Calendário abrir logo nesse dia/mês em vez do de hoje —
@@ -576,7 +579,10 @@ export default function Calendar({ header = null }) {
             ))}
           </ul>
         )}
-        {(isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && v2 && (
+        {!diaLido && v2 && (isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && (
+          <ACarregar className="v2-cal-empty" testId="calendar-v2-loading" />
+        )}
+        {diaLido && (isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && v2 && (
           <div className="v2-cal-empty" data-testid="calendar-v2-empty">
             <p>{emptyDayMessage(filter)}</p>
             {/* Um dia vazio que já chegou: a folha do «+», com este dia posto (10.ª crítica, P2). */}

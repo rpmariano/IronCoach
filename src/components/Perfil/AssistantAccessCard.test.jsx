@@ -48,6 +48,14 @@ describe('AssistantAccessCard — utilizador real', () => {
     expect(await screen.findByTestId('perfil-assistente-vazio')).toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 12: uma lista que falhou dizia «Sem acessos ativos» por baixo da frase de falha.
+  it('a lista falhou: a frase de falha, sem «Sem acessos ativos»', async () => {
+    order.mockResolvedValue({ data: null, error: { message: 'sem rede' } });
+    render(<AssistantAccessCard />);
+    expect(await screen.findByText('Não consegui ver os acessos ativos. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.queryByTestId('perfil-assistente-vazio')).toBeNull();
+  });
+
   it('gerar mostra o token uma vez, copia, e "Já guardei" apaga-o', async () => {
     rpc.mockResolvedValue({ data: [{ id: 't2', token: 'ih_SEGREDO_COMPLETO', token_prefix: 'ih_SEGRE', created_at: '2026-10-24T10:00:00Z' }], error: null });
     render(<AssistantAccessCard />);
@@ -64,6 +72,18 @@ describe('AssistantAccessCard — utilizador real', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Já guardei' }));
     expect(screen.queryByText('ih_SEGREDO_COMPLETO')).not.toBeInTheDocument();
     expect(screen.getByText('ih_SEGRE…')).toBeInTheDocument();
+  });
+
+  // 21.ª crítica, n.º 31: a gerar, o botão desativava-se e o foco caía no início da página.
+  it('a gerar, «Gerar acesso» continua focável', async () => {
+    let fim;
+    rpc.mockImplementation(() => new Promise((r) => { fim = r; }));
+    render(<AssistantAccessCard userId="u1" />);
+    const botao = await screen.findByRole('button', { name: 'Gerar acesso' });
+    fireEvent.click(botao);
+    await waitFor(() => expect(botao).toHaveAttribute('aria-disabled', 'true'));
+    expect(botao).not.toBeDisabled();
+    await act(async () => { fim({ data: null, error: { message: 'x' } }); });
   });
 
   it('max_tokens fala no tom da app, sem códigos', async () => {

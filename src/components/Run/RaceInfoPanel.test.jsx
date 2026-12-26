@@ -140,4 +140,17 @@ describe('RaceInfoPanel', () => {
       expect(screen.getByText('Não encontrei informação relevante neste site.')).toBeInTheDocument();
     });
   });
+
+  /* 21.ª crítica, n.º 4: a resposta escrevia a lista do desenho, e uma prova juntada entretanto desaparecia. */
+  it('a resposta que chega depois de outra escrita não repõe a lista antiga', async () => {
+    let chega;
+    invokeEdgeFunctionWithTimeout.mockReturnValue(new Promise((r) => { chega = r; }));
+    renderPanel(BASE_EVENT);
+    fireEvent.click(screen.getByRole('button', { name: /Obter do site/i }));
+    const OUTRA = { id: 'race-2', name: 'Meia de Sintra', website: '', web_info: null };
+    useAppStore.setState({ raceEvents: [...useAppStore.getState().raceEvents, OUTRA] });
+    chega({ data: { race_event: { ...BASE_EVENT, web_info: { required_documents: 'Cartão de cidadão.' } } }, error: null });
+    await waitFor(() => expect(useAppStore.getState().raceEvents.find((r) => r.id === 'race-1').web_info).toBeTruthy());
+    expect(useAppStore.getState().raceEvents.map((r) => r.id)).toEqual(['race-1', 'race-2']);
+  });
 });

@@ -231,3 +231,26 @@ describe('Início v2 na semana da prova · o «Hoje» depois da prova', () => {
   });
 });
 
+/* 21.ª crítica, n.º 33: registada, a prova de hoje dizia só «A prova de hoje já passou.», como se estivesse esquecida.
+   Agora diz o resultado, e o toque abre-a. */
+describe('Início v2 · a prova de hoje registada (21.ª crítica, n.º 33)', () => {
+  const AMANHA = { id: 'noturna', name: 'Corrida Noturna', date: '2027-01-01', start_time: '21:00:00', distance_km: 10, race_type: 'estrada', race_priority: 'b', status: 'agendada' };
+  const CORRIDA = { id: 'run-sil', race_id: 'sil', kind: 'competicao', date: DIA, distance_km: 10, duration_seconds: 2832, created_at: `${DIA}T11:00:00Z` };
+  it('com o resultado: «Prova registada: 47:12.», e o toque abre a prova', async () => {
+    useAppStore.setState({ raceEvents: [{ ...SILVESTRE, status: 'concluida' }, AMANHA], runs: [CORRIDA], coachPlans: PLANO_18.coachPlans, coachPlanItems: [PLANO_18.coachPlanItems[0]] });
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    const hoje = screen.getByTestId('home-v2-today');
+    expect(hoje).toHaveTextContent('Prova registada: 47:12.');
+    expect(hoje).not.toHaveTextContent('A prova de hoje já passou.');
+    screen.getByRole('button', { name: 'Prova registada: 47:12.' }).click();
+    expect(useAppStore.getState().setEditingRaceId).toHaveBeenCalledWith('sil');
+  });
+  it('o contrário: por registar, sem resultado', async () => {
+    useAppStore.setState({ raceEvents: [SILVESTRE, AMANHA], coachPlans: PLANO_18.coachPlans, coachPlanItems: [PLANO_18.coachPlanItems[0]] });
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(screen.getByTestId('home-v2-today')).not.toHaveTextContent('Prova registada');
+  });
+});
+

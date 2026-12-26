@@ -44,7 +44,8 @@ export function UnsavedChangesModal({
               Sair e guardar o rascunho
             </button>
           )}
-          {!missing && !onKeepDraftAndLeave && (
+          {/* Sem onSaveAndLeave, não há o que guardar (as fotos do chat, 21.ª crítica, n.º 46): só sair ou continuar. */}
+          {!missing && !onKeepDraftAndLeave && onSaveAndLeave && (
             <button
               type="button"
               onClick={onSaveAndLeave}

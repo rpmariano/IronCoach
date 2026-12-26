@@ -364,3 +364,93 @@ describe('Perfil — Design v2 desligado', () => {
     expect(screen.getByTestId('perfil-privacidade-tabelas')).toHaveAttribute('style');
   });
 });
+
+/* 21.ª crítica, n.º 1 e 12: com o perfil ainda a carregar, os campos apareciam vazios e editáveis; e a Memória da
+   Carol dizia «Ainda sem notas» antes de as ler. */
+describe('Perfil — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {}, coachNotesReadFor: null }));
+
+  it('até o perfil chegar: «A carregar…» nas páginas com campos, e nenhum campo à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {} });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.getByTestId(`perfil-loading-${k}`)).toHaveAttribute('aria-busy', 'true');
+    // O Armário (as sapatilhas e os exercícios) não tem campos do perfil.
+    const doPerfil = (els) => els.filter((e) => e.closest('.tab-swipe-page')?.querySelector('h2')?.textContent !== 'Armário');
+    expect(doPerfil(screen.queryAllByRole('textbox'))).toHaveLength(0);
+    expect(doPerfil(screen.queryAllByRole('spinbutton'))).toHaveLength(0);
+  });
+
+  /* Revisão de 77a398b4 (bloqueador): com o perfil que não chega, Pessoal, Metas e Carol ficavam em «A carregar…» e
+     desapareciam a conta, o tema, a Memória e o acesso da assistente. Um teste por cenário. */
+  const contaAVista = () => {
+    expect(screen.getByRole('button', { name: /Terminar sessão/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Descarregar os meus dados' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Apagar a conta/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Acrescentar um facto/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Gerar acesso' })).toBeVisible();
+  };
+  const semCamposDoPerfil = () => {
+    const doPerfil = (els) => els.filter((e) => e.closest('.tab-swipe-page')?.querySelector('h2')?.textContent !== 'Armário');
+    expect(doPerfil(screen.queryAllByRole('textbox'))).toHaveLength(0);
+    expect(doPerfil(screen.queryAllByRole('spinbutton'))).toHaveLength(0);
+  };
+  it('a carregar (pedido preso): a conta, a Memória e a assistente à vista; os campos não', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {}, profile: null });
+    render(<Perfil />);
+    contaAVista();
+    semCamposDoPerfil();
+  });
+  it('o perfil falhou (500, 401, sem rede): sem «A carregar…», sem campos, e a conta à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {}, failedSlices: { profile: true }, profile: null });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.queryByTestId(`perfil-loading-${k}`)).toBeNull();
+    contaAVista();
+    semCamposDoPerfil();
+    useAppStore.setState({ failedSlices: {} });
+  });
+  it('o carregamento acabou sem perfil (sem linha em profiles): sem «A carregar…», sem campos, e a conta à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: false, loadedSlices: {}, profile: null });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.queryByTestId(`perfil-loading-${k}`)).toBeNull();
+    contaAVista();
+    semCamposDoPerfil();
+  });
+
+  // Revisão de 77a398b4: sem o perfil, guardar criava um perfil só com os campos mexidos.
+  it('com alterações e o perfil perdido entretanto, «Guardar alterações» não grava', async () => {
+    ligarV2();
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Outro nome' } });
+    act(() => useAppStore.setState({ profile: null, failedSlices: { profile: true } }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(mocks.updates).toHaveLength(0);
+    expect(useAppStore.getState().profile).toBeNull();
+    useAppStore.setState({ failedSlices: {} });
+  });
+
+  it('o contrário: com o perfil lido, os campos e sem «A carregar…»', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: { profile: true } });
+    render(<Perfil />);
+    expect(screen.queryByTestId('perfil-loading-pessoal')).toBeNull();
+    expect(screen.queryAllByRole('textbox').length).toBeGreaterThan(0);
+  });
+
+  it('a Memória: sem as notas lidas, «A carregar…»; lidas e sem nenhuma, «Ainda sem notas»', async () => {
+    ligarV2();
+    useAppStore.setState({ coachNotes: [], coachNotesReadFor: null, reloadCoachNotes: () => Promise.resolve([]) });
+    const r = render(<Perfil />);
+    expect(screen.getByTestId('coach-memory-loading')).toBeInTheDocument();
+    expect(screen.queryByText(/Ainda sem notas/)).toBeNull();
+    act(() => { useAppStore.setState({ coachNotesReadFor: 'user-1' }); });
+    expect(screen.queryByTestId('coach-memory-loading')).toBeNull();
+    expect(screen.getByText(/Ainda sem notas/)).toBeInTheDocument();
+    r.unmount();
+  });
+});
+

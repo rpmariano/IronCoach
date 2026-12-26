@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { addDaysISO, todayISO } from '../../lib/utils';
 import { useAppStore } from '../../store';
@@ -533,6 +533,9 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → alertas
     clicar('Continuar'); // → a tua prova
     clicar('Ainda não tenho prova marcada'); // → fecho
+    // No fecho ainda nada está guardado (21.ª crítica, n.º 50): «para guardar», não «guardada».
+    expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
+    expect(screen.getByTestId('onboarding-resumo')).not.toHaveTextContent(/memória guardada/);
     clicar('Ver o Início primeiro');
 
     await waitFor(() => expect(coachNoteInserts.length).toBeGreaterThan(0));
@@ -1275,6 +1278,30 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     renderOnboarding({ reentry: true, onDone: fimDaReentrada });
   };
 
+  // 21.ª crítica, n.º 49: recarregada a app a meio, o arranque recomeçava no início com o rascunho preenchido.
+  it('o passo vai no rascunho; ao voltar, continua nele com «Continuamos onde ficaste.»', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rui' } });
+    clicar('Continuar');
+    expect(passo()).toBe('objetivo');
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(JSON.parse(localStorage.getItem('ironcoach_onboarding_draft_user-1'))._step).toBe(2);
+    cleanup();
+    renderOnboarding();
+    expect(passo()).toBe('objetivo');
+    expect(await screen.findByText('Continuamos onde ficaste.')).toBeInTheDocument();
+    clicar('Voltar');
+    expect(screen.getByDisplayValue('Rui')).toBeInTheDocument();
+  });
+
+  it('o contrário: sem passo no rascunho, começa no início e sem aviso', () => {
+    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ display_name: 'Rui' }));
+    renderOnboarding();
+    expect(passo()).toBe('carol');
+    expect(screen.queryByText('Continuamos onde ficaste.')).toBeNull();
+  });
+
   it('a gravação falha: fica no fecho com o aviso, o rascunho fica e não se marca como feito', async () => {
     wireSupabase({ profilesError: { code: '503', message: 'Service Unavailable' } });
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1446,3 +1473,45 @@ describe('o histórico do arranque abandonado', () => {
     push.mockRestore();
   });
 });
+
+/* 21.ª crítica, n.º 6: com o teclado aberto, o campo em uso ficava por baixo de «Continuar». O contentor que rola
+   deixa a altura da barra de fora (scroll-padding), e o campo focado vem à vista (keepVisible). */
+describe('Onboarding — o campo em uso por cima de «Continuar»', () => {
+  const contentor = () => screen.getByTestId('onboarding').querySelector('.overflow-y-auto');
+
+  it('o contentor que rola deixa a barra de fora, e focar um campo põe-no à vista', async () => {
+    const vista = vi.fn();
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vista; // o jsdom não o tem
+    try {
+      renderOnboarding();
+      clicar('Vamos a isso');
+      expect(contentor().style.scrollPaddingBottom).toBe('calc(var(--action-bar-h, 0px) + 16px)');
+      clicar('Continuar'); clicar('Continuar'); clicar('Continuar'); clicar('Continuar');
+      expect(passo()).toBe('memorias');
+      const campo = contentor().querySelector('textarea, input:not([type=checkbox]):not([type=radio])');
+      vista.mockClear();
+      fireEvent.focus(campo);
+      await waitFor(() => expect(vista.mock.contexts).toContain(campo), { timeout: 1000 });
+    } finally {
+      Element.prototype.scrollIntoView = antes;
+    }
+  });
+
+  it('o contrário: focar um botão não rola', async () => {
+    const vista = vi.fn();
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vista; // o jsdom não o tem
+    try {
+      renderOnboarding();
+      clicar('Vamos a isso');
+      vista.mockClear();
+      fireEvent.focus(screen.getByRole('button', { name: 'Continuar' }));
+      await act(() => new Promise((r) => setTimeout(r, 400)));
+      expect(vista).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = antes;
+    }
+  });
+});
+

@@ -4,6 +4,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-evolucao.css';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useAppStore, sliceReady, EVOLUTION_TAB_SLICES } from '../../store';
+import ACarregar from '../shared/ACarregar';
 import { useEvolutionView } from '../../store/evolution/useEvolutionView';
 import '../../store/evolution/views/run';
 import '../../store/evolution/views/gym';
@@ -309,11 +310,14 @@ function GeralArea({ onGo }) {
   const ready = useAppStore((s) => sliceReady(s, EVOLUTION_TAB_SLICES.hub || []));
   return (
     <div className="v2-evo-area" role="tabpanel" id="evo-v2-panel-hub" aria-labelledby="evo-v2-tab-hub" data-testid="evo-v2-area-hub">
+      {/* Até as fatias chegarem, «A carregar…» em vez dos vazios e dos convites (21.ª crítica, n.º 1 e 12). */}
+      {!ready ? <ACarregar testId="evo-v2-loading" /> : (
       <div className="v2-evo-body" data-testid="evo-v2-body">
         <TabReadyContext.Provider value={ready}>
           <OverviewDashboard scrollToTab={onGo} />
         </TabReadyContext.Provider>
       </div>
+      )}
     </div>
   );
 }
@@ -342,6 +346,16 @@ function Area({ area }) {
     || (area === 'corrida' && !v.hasRuns));
   // Sem repetir o número do herói (5.ª crítica, P2): a frase que o diz sai, fica o resto.
   const say = semNada ? null : withoutHeroNumber(plainVerdict(v?.verdict?.text), heroVazio ? null : hero);
+  /* Até as fatias da área chegarem, «A carregar…»: nem «Ainda sem corridas», nem o convite a registar, nem um
+     herói a zero (21.ª crítica, n.º 1 e 12). */
+  if (!ready) {
+    return (
+      <div className="v2-evo-area" role="tabpanel" id={`evo-v2-panel-${area}`} aria-labelledby={`evo-v2-tab-${area}`} data-testid={`evo-v2-area-${area}`}>
+        <PeriodBar area={area} cal={cal} />
+        <ACarregar testId="evo-v2-loading" />
+      </div>
+    );
+  }
 
   return (
     <div className="v2-evo-area" role="tabpanel" id={`evo-v2-panel-${area}`} aria-labelledby={`evo-v2-tab-${area}`} data-testid={`evo-v2-area-${area}`}>

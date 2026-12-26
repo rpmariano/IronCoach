@@ -15,7 +15,7 @@ import useCarolNotices from '../BI/useCarolNotices';
 import BadgeMoment from '../shared/BadgeMoment';
 import useBadgeMoment from '../../utils/useBadgeMoment';
 import { eventoDaVida } from '../../utils/carolVida';
-import { lisbonParts } from '../../utils/carolWelcome';
+import { lisbonParts, firstDaySliceFailed } from '../../utils/carolWelcome';
 import { retryOnce } from '../../lib/retryOnce';
 import '../../styles/v2-inicio-pecas.css';
 // O Início é o v2 (o único UI desde 2026-12-06; o ramo v1 saiu no lote 2, 2026-12-07).
@@ -78,7 +78,9 @@ export default function Home() {
   // 2026-09-26): o cartão do primeiro dia negava o plano que a Carol tinha
   // acabado de escrever, e escondia o "O que faço hoje" (utils/firstDay.js).
   const acceptedWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
-  const firstDay = isFirstDay({ dataPending, hasRecords, hasUpcomingRace, planWindow: acceptedWindow, plans: coachPlans });
+  // Com uma fatia falhada, as listas vazias não dizem que a conta é nova (21.ª crítica, n.º 2).
+  const failed = useAppStore((s) => firstDaySliceFailed(s.failedSlices));
+  const firstDay = isFirstDay({ dataPending, failed, hasRecords, hasUpcomingRace, planWindow: acceptedWindow, plans: coachPlans });
 
   /* No primeiro dia a Carol lembra-se do arranque (utils/firstDay.js): o
      objetivo e o que o atleta contou vêm da Memória do Coach, que o

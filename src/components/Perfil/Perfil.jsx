@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import AccountDeletionSection from './AccountDeletionSection';
 import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
-import { useAppStore } from '../../store';
+import { useAppStore, sliceReady } from '../../store';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import Button from '../shared/Button';
 import { supabase } from '../../lib/supabase';
 import { ensurePushSubscription, forgetPushSubscriptionOnThisDevice } from '../../lib/push';
@@ -198,6 +199,14 @@ export default function Perfil() {
   const tabs = TABS.filter((t) => tabKeys.includes(t.key));
   const pageIdx = (k) => tabKeys.indexOf(k);
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
+  /* Até o perfil chegar, «A carregar…» no lugar dos campos (21.ª crítica, n.º 1 e 12): vazios e editáveis, guardar
+     escrevia por cima do que estava na base. */
+  const perfilLido = useSlicesReady(['profile']) && !!profile;
+  /* O perfil que não chega (erro, sem rede, sem linha, ou o carregamento acabou sem ele) não é «A carregar…» para
+     sempre: os campos do perfil ficam escondidos (vazios, guardar escrevia por cima do servidor), e a conta, o tema,
+     a Memória e o acesso da assistente ficam à vista (revisão de 77a398b4). */
+  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile));
+  const perfilACarregar = !perfilLido && !perfilFalhou;
   const [tab, setTab] = useState('perfil');
   // O ecrã do consentimento das tabelas (Fase 5) — ecrã inteiro por portal,
   // como o onboarding: não é um separador nem um formulário deste ecrã.
@@ -220,7 +229,15 @@ export default function Perfil() {
   const [leavePrompt, setLeavePrompt] = useState(null);
   // Uma nota da Memória escrita e por guardar ({ save, discard }, do CoachMemoryCard; 20.ª crítica, P2).
   const [memoryPending, setMemoryPending] = useState(null);
-  const leaveDirty = isDirty || !!memoryPending;
+  // Onde treinas: a caixa da procura e o modo «Mudar» (o resto da procura vive mais abaixo).
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeEditing, setPlaceEditing] = useState(false);
+  // O que «Mudar» pôs na caixa: sem mexer, não é uma cidade por escolher.
+  const placeSeed = useRef('');
+  /* «Onde treinas»: a cidade escrita e não escolhida perdia-se, com «Guardado com sucesso» (21.ª crítica, n.º 13).
+     Conta como pendente: o guardar trava no campo (data-problem, useBadFieldGuard) e sair pergunta. */
+  const placePending = (!draft.training_city || placeEditing) && !!placeQuery.trim() && placeQuery.trim() !== (placeEditing ? placeSeed.current : '');
+  const leaveDirty = isDirty || !!memoryPending || placePending;
 
   /* Só os campos que o utilizador mexeu vão para o UPDATE. Mandar a linha
      inteira faria o Perfil escrever por cima de campos que o servidor também
@@ -389,11 +406,9 @@ export default function Perfil() {
   /* Onde treinas (ação 5.6): a procura e a escolha vivem fora do rascunho; só
      o sítio escolhido entra nele — as quatro colunas juntas — e fica com o
      Guardar, como o resto do Perfil. */
-  const [placeQuery, setPlaceQuery] = useState('');
   const [placeChoices, setPlaceChoices] = useState(null); // null: ainda não procurou
   const [placeSearching, setPlaceSearching] = useState(false);
   const [placeError, setPlaceError] = useState(null);
-  const [placeEditing, setPlaceEditing] = useState(false);
   // Só a última procura conta: uma resposta atrasada não pisa a seguinte.
   const placeSearchSeq = useRef(0);
   /* Mudar, Cancelar, escolher e Tirar desmontam o botão que tinha o foco:
@@ -421,7 +436,7 @@ export default function Perfil() {
 
   const searchPlace = async () => {
     const query = placeQuery.trim();
-    if (query.length < 2) return;
+    if (query.length < 2 || placeSearching) return;
     const seq = ++placeSearchSeq.current;
     setPlaceSearching(true);
     setPlaceError(null);
@@ -451,7 +466,8 @@ export default function Perfil() {
   const startPlaceEdit = () => {
     resetPlaceSearch();
     // "Lisboa, Portugal" → "Lisboa": o ponto de partida para procurar outro.
-    setPlaceQuery(String(draft.training_city || '').split(',')[0].trim());
+    placeSeed.current = String(draft.training_city || '').split(',')[0].trim();
+    setPlaceQuery(placeSeed.current);
     setPlaceEditing(true);
     placeFocusNext.current = 'input';
   };
@@ -470,8 +486,12 @@ export default function Perfil() {
 
   const handleSave = async () => {
     if (isSaving || savingRef.current) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
-    if (!isDirty) return true;
+    /* Sem o perfil lido não se guarda (revisão de 77a398b4): o update ia com o id por definir e, sem erro, o
+       setProfile criava um perfil só com os campos mexidos, que passava por lido e mostrava o resto vazio. */
+    if (!perfilLido) return false;
+    if (!isDirty && !placePending) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
+    if (!isDirty) return true;
     savingRef.current = true;
     setIsSaving(true);
     setSaveError(null);
@@ -591,7 +611,7 @@ export default function Perfil() {
 
   const saveAndLeave = async () => {
     const pending = leavePrompt;
-    const saved = isDirty ? await handleSave() : true;
+    const saved = isDirty || placePending ? await handleSave() : true;
     if (!saved) return; // mantém o aviso aberto para o utilizador decidir
     if (memoryPending && !(await memoryPending.save())) return;
     setMemoryPending(null);
@@ -663,7 +683,7 @@ export default function Perfil() {
 
   /* Só no Design v2 (a v1 fica como era): desativado sem estar a gravar, o leitor de ecrã ouve porquê.
      É o estado de repouso, por isso não se mostra: a barra não cresce. */
-  const saveHint = v2 && !isDirty && !isSaving ? 'Sem alterações para guardar' : null;
+  const saveHint = v2 && !isDirty && !placePending && !isSaving ? 'Sem alterações para guardar' : null;
   /* A regra dos registos (11.ª crítica, P2): o valor que não serve diz-se ao sair do campo e trava o
      guardar, com a frase também na barra. Um valor antigo em que ninguém mexeu não trava. */
   const bodyProblems = profileValueProblems(draft, profile);
@@ -687,8 +707,8 @@ export default function Perfil() {
       /* No v2, sem nada por guardar, aria-disabled e não disabled (14.ª crítica, P3): guardado, o botão
          desativava-se e o foco caía no topo da página. Assim fica nele, que diz «Sem alterações para
          guardar»; tocar não faz nada (handleSave sai sem alterações). */
-      disabled={v2 ? false : !isDirty || isSaving}
-      aria-disabled={(v2 && (!isDirty || isSaving)) || undefined}
+      disabled={v2 ? false : (!isDirty && !placePending) || isSaving}
+      aria-disabled={(v2 && ((!isDirty && !placePending) || isSaving)) || undefined}
       keepFocusWhileLoading={v2}
       aria-describedby={saveHint ? 'perfil-save-hint' : undefined}
       isLoading={isSaving}
@@ -750,6 +770,8 @@ export default function Perfil() {
         className="tab-swipe-carousel"
       >
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-pessoal" />}
+          <div className={GAP} hidden={!perfilLido}>
           {/* A pessoa e a conta separadas por título, na mesma página (12.ª crítica, P3). */}
           <h2 className={v2 ? 'v2-sec-h is-big' : 'sr-only'}>{v2 ? 'Sobre ti' : 'Pessoal'}</h2>
           <div className={CARD}>
@@ -919,12 +941,15 @@ export default function Perfil() {
                         enterKeyHint="search"
                         autoComplete="address-level2"
                         className="flex-1 min-w-0"
+                        data-problem={placePending ? 'Toca em «Procurar» e escolhe a cidade.' : undefined}
                         aria-describedby={placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                       />
                       {/* O «Procurar» desativado diz porquê (7.ª crítica): à vista e no nome acessível. */}
                       <button
                         type="submit"
-                        disabled={placeSearching || placeQuery.trim().length < 2}
+                        // A procurar, focável (21.ª crítica, n.º 31): desativado, o foco caía no início da página.
+                        disabled={placeQuery.trim().length < 2}
+                        aria-disabled={placeSearching || undefined}
                         aria-describedby={!placeSearching && placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                         className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0"
                       >
@@ -986,7 +1011,9 @@ export default function Perfil() {
               </div>
             </div>
           </div>
+          </div>
 
+          {/* Fora do esconder: o tema e a conta estão sempre à vista, com ou sem perfil. */}
           {v2 && <h2 className="v2-sec-h is-big mt-2">Aspeto e conta</h2>}
           {/* Aspeto: os três temas da v2 (2026-12-06). Grava ao tocar, fora do rascunho. */}
           {v2 && <AspetoSection className={CARD} />}
@@ -1011,6 +1038,8 @@ export default function Perfil() {
       </div>
 
       <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[1])}>
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-metas" />}
+          <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Metas</h2>
           {/* Bug #41 (2026-09-22): Metas é só o que o atleta quer atingir — a
               altura e o peso atual são medições e passaram para o Pessoal.
@@ -1171,6 +1200,7 @@ export default function Perfil() {
             </p>
 
           </div>
+          </div>
       </div>
 
       {/* Vitrina — os badges, um cartão só (2026-09-22). Nasceu com dois: os
@@ -1252,6 +1282,8 @@ export default function Perfil() {
       </div>
 
       <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('coach')}>
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-coach" />}
+          <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Carol</h2>
           {/* "Objetivos com o Coach" (botão "Pedir ao Coach para definir
               objetivos") foi removido — nunca chegou a chamar a Edge Function
@@ -1537,9 +1569,14 @@ export default function Perfil() {
             )}
           </div>
 
+          </div>
+
+          {/* Fora do esconder: a Memória e o acesso da assistente não vêm do perfil. */}
           <CoachMemoryCard onPendingChange={setMemoryPending} />
 
           <AssistantAccessCard />
+
+          <div className={GAP} hidden={!perfilLido}>
 
           {/* Restrições alimentares — pré-requisito das sugestões do Coach.
               Sem isto o Coach não fica calado, fica errado: sugere frango a
@@ -1603,6 +1640,7 @@ export default function Perfil() {
               a null para todos. A coluna em si não foi apagada, mas desde
               que a suggest-goals foi removida (2026-08-23) já não tem
               leitor nenhum — está morta. */}
+          </div>
       </div>
       </div>
 

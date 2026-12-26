@@ -402,3 +402,24 @@ describe('19.ª crítica (P1): o plano de abastecimento quebra em linhas, uma po
     linhas.forEach((l) => expect(l.textContent).toMatch(/^(Água|Hidratos): km \d+(,\d)?(, \d+(,\d)?)*$/));
   });
 });
+
+/* 21.ª crítica, n.º 29: sem distância, o hub inventava «10 km». Agora não diz quilómetros, diz que falta, e o toque
+   leva aos Detalhes com o foco na distância. */
+describe('Hub v2 — sem distância (21.ª crítica, n.º 29)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  afterEach(() => act(() => setDesignV2(false)));
+  it('não inventa «10 km», diz «Falta a distância da prova.», e o toque leva ao campo', async () => {
+    const sem = race(30, { distance_km: null });
+    render(<RaceHubView race={sem} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-meta')).not.toHaveTextContent(/\bkm\b/);
+    fireEvent.click(screen.getByRole('button', { name: 'Falta a distância da prova.' }));
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: sem.id, focus: 'distancia' });
+  });
+  it('o contrário: com a distância, os quilómetros dela e sem o aviso', async () => {
+    render(<RaceHubView race={race(30, { distance_km: 21.1 })} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-meta')).toHaveTextContent('21,1');
+    expect(screen.queryByTestId('race-hub-no-distance')).toBeNull();
+  });
+});

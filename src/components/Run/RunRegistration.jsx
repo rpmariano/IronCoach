@@ -43,7 +43,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitsTimeSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { zeroTimeProblem, clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitsTimeSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -429,11 +429,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // o tempo oficial compara-se com a distância dela, que aqui não se muda.
     const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
     const secs = parseDurationToSeconds(text);
-    if (saved && (official || Number(saved.distance_km) === Number(distanceKm))
+    // Só um tempo a sério: «0:00» batia com um tempo oficial que não havia (null vira 0) e passava (21.ª crítica, n.º 8).
+    if (secs > 0 && saved && (official || Number(saved.distance_km) === Number(distanceKm))
       && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
     // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica).
     if (!isRaceMode) return runTimeProblem({ text, distanceKm, walk: runKind === 'treino' && runTrainingType === WALK_TRAINING_TYPE });
-    const clock = clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
+    const clock = zeroTimeProblem(text) || clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
     if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;
@@ -645,6 +646,27 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // efeito de carga re-corre quando `runs` muda e repunha a lista por cima
   // de prints juntados/removidos por gravar.
   const [serverPhotosLoaded, setServerPhotosLoaded] = useState(false);
+  /* Os prints que não carregavam a editar deixavam «A carregar os prints…» para sempre (21.ª crítica, n.º 25): agora
+     o indicador para, e «Tentar de novo» volta a pedir. Uma rejeição (sem rede) também conta como falha. */
+  const [serverPhotosFailed, setServerPhotosFailed] = useState(false);
+  const loadServerPhotos = (paths) => {
+    setServerPhotosLoaded(false);
+    setServerPhotosFailed(false);
+    const falhou = (error) => {
+      console.warn('Prints da corrida não carregados', error);
+      setServerPhotosFailed(true);
+    };
+    Promise.resolve().then(() => supabase.storage.from('run-photos').createSignedUrls(paths, 3600)).then(({ data, error }) => {
+      if (!error && Array.isArray(data)) {
+        // Um ficheiro que já não exista no bucket não conta como print
+        // da corrida: não se mostra nem se "remove".
+        const loaded = data.map((d, i) => ({ url: d.signedUrl, dataUrl: d.signedUrl, path: paths[i] })).filter(p => p.url && p.path);
+        originalPhotoPathsRef.current = loaded.map(p => p.path);
+        setRunPhotos((prev) => [...loaded, ...prev.filter(p => p.base64)]);
+        setServerPhotosLoaded(true);
+      } else falhou(error);
+    }, falhou);
+  };
   const photosLoadedForKeyRef = useRef(null);
   // "Mais prints" no aviso das métricas em falta abre o seletor daqui.
   const editPhotoInputRef = useRef(null);
@@ -1012,7 +1034,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!detailsObj.avg_heart_rate_bpm) missing.push('avg_heart_rate_bpm');
     if (walk) return missing;
     if (!detailsObj.cadence_spm) missing.push('cadence_spm');
-    if (!detailsObj.elevation_gain_m) missing.push('elevation_gain_m');
+    // 0 m de subida é um valor (uma corrida plana), não uma falta (21.ª crítica, n.º 5).
+    if (detailsObj.elevation_gain_m === null || detailsObj.elevation_gain_m === undefined || detailsObj.elevation_gain_m === '') missing.push('elevation_gain_m');
     if (!detailsObj.sweat_loss_ml) missing.push('sweat_loss_ml');
     if (!detailsObj.ground_contact_time_ms && !detailsObj.vertical_oscillation_cm && !detailsObj.asymmetry_pct) {
       missing.push('biomechanics');
@@ -1316,20 +1339,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           const paths = Array.isArray(r.photo_paths) ? r.photo_paths : [];
           originalPhotoPathsRef.current = paths;
           if (paths.length > 0) {
-            setServerPhotosLoaded(false);
-            supabase.storage.from('run-photos').createSignedUrls(paths, 3600).then(({ data, error }) => {
-              if (!error && Array.isArray(data)) {
-                // Um ficheiro que já não exista no bucket não conta como print
-                // da corrida: não se mostra nem se "remove".
-                const loaded = data.map((d, i) => ({ url: d.signedUrl, dataUrl: d.signedUrl, path: paths[i] })).filter(p => p.url && p.path);
-                originalPhotoPathsRef.current = loaded.map(p => p.path);
-                setRunPhotos((prev) => [...loaded, ...prev.filter(p => p.base64)]);
-                setServerPhotosLoaded(true);
-              } else {
-                console.warn('Prints da corrida não carregados', error);
-                setErrorMsg('Não consegui carregar os prints desta corrida. Fecha e volta a abrir para os editar.');
-              }
-            });
+            loadServerPhotos(paths);
           } else {
             setServerPhotosLoaded(true);
           }
@@ -2365,6 +2375,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       failValidation(dateBlock());
       return;
     }
+    /* Com os prints lidos, a distância e o tempo que a leitura não trouxe, ou que se apagaram em «Confirma os números»,
+       faltam como à mão (21.ª crítica, P1): «Guardar corrida» gravava sem eles e só depois avisava. A mesma guarda
+       (missingCoreV2), com o erro e o foco no campo. Só com a leitura dos prints de agora feita: com ela falhada,
+       a Carol lê-os ao guardar. A editar, pede-se só o que a corrida já tinha (missingCoreV2). */
+    const leuOsPrints = !!readState && readState.count === runPhotos.length;
+    const coreMissing = v2 && leuOsPrints ? missingCoreV2() : null;
+    if (coreMissing) {
+      failValidation(coreMissing);
+      return;
+    }
     if (runKind === 'treino' && !runTrainingType) {
       failValidation('Escolhe o tipo de treino.');
       return;
@@ -2460,7 +2480,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
   // O fecho da corrida criada pela análise por foto (logo, ou depois do
   // aviso das métricas em falta).
-  const finishCreatedRun = async (run) => {
+  const finishCreatedRun = async (run, missing = []) => {
     if (savingRef.current) return;
     savingRef.current = true;
     tirarAvisos();
@@ -2470,7 +2490,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       await completePlanItemSafely(run);
       // Só se esquece no fim (finishCreateAndGoToCalendar, finishRaceAndGoToHub): esquecida antes de
       // a rede responder, outro toque gravava uma segunda corrida.
-      await finishSavedRun(run, `${NomeReg} registada`);
+      await finishSavedRun(run, `${NomeReg} registada`, missing);
     } finally {
       savingRef.current = false;
       setFinishing(false);
@@ -2605,6 +2625,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const extractedDetails = applyExtractedRun(createdRun);
 
       const missing = detectMissingRunMetrics(extractedDetails, createdRun.distance_km, createdRun.duration_seconds, isWalk(createdRun));
+      /* Design v2 (21.ª crítica, n.º 5, decisão do Rui): por print, como à mão, a análise abre logo a seguir a guardar,
+         e «Juntar mais dados» vai na folha dela (finishCreateAndGoToCalendar). A folha «Métricas em falta» fica só
+         para a corrida que voltou sem a distância ou sem o tempo. */
+      const semNucleo = missing.includes('distance_km') || missing.includes('duration_seconds');
+      if (v2 && missing.length > 0 && !semNucleo) {
+        adoptCreatedRun(createdRun);
+        await finishCreatedRun(createdRun, missing);
+        return;
+      }
       if (missing.length > 0 && !userBypassedMissingSheet) {
         // A corrida JÁ está gravada: entra já no store (sair daqui não a
         // esconde até recarregar), e fica como a corrida deste ecrã.
@@ -2915,7 +2944,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               console.warn('Prints não removidos da corrida', err);
             }
           }
-          setRuns(runs.map(r => (r.id === runIdToEdit ? updatedRun : r)));
+          /* A lista de agora, não a do desenho (21.ª crítica, n.º 4): a resposta chega depois e repunha a antiga. */
+          setRuns((useAppStore.getState().runs || []).map(r => (r.id === runIdToEdit ? updatedRun : r)));
           useAppStore.getState().clearDismissedIntervention(runIdToEdit);
           // A Carol falhou e veio a análise de antes: não houve reanálise (revisão da análise ao guardar, 5).
           await finishSavedRun(updatedRun, reanalisou('run', runs.find(r => r.id === runIdToEdit), updatedRun) ? `${NomeReg} reanalisada pela Carol` : `${NomeReg} atualizada`);
@@ -2925,7 +2955,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           if (error) throw error;
           const currentRun = runs.find(r => r.id === runIdToEdit);
           const updatedRun = currentRun ? { ...currentRun, ...payload } : payload;
-          setRuns(runs.map(r => r.id === runIdToEdit ? { ...r, ...payload } : r));
+          setRuns((useAppStore.getState().runs || []).map(r => r.id === runIdToEdit ? { ...r, ...payload } : r));
           await finishSavedRun(updatedRun, `${NomeReg} atualizada`);
         }
         return;
@@ -4774,8 +4804,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   ))}
                 </div>
               )}
-              {!serverPhotosLoaded && originalPhotoPathsRef.current.length > 0 && (
+              {!serverPhotosLoaded && !serverPhotosFailed && originalPhotoPathsRef.current.length > 0 && (
                 <p className="text-[11px] mb-2" style={{ color: 'var(--text-4)' }}>A carregar os prints…</p>
+              )}
+              {!serverPhotosLoaded && serverPhotosFailed && (
+                <div role="alert" data-testid="run-edit-prints-failed" className="flex items-center gap-2 mb-2">
+                  <p className="text-[11px] flex-1" style={{ color: 'var(--danger)' }}>Não consegui carregar os prints.</p>
+                  <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0" onClick={() => loadServerPhotos(originalPhotoPathsRef.current)}>
+                    Tentar de novo
+                  </button>
+                </div>
               )}
               {serverPhotosLoaded && runPhotos.length < MAX_PHOTOS && (
                 // Neutro (19.ª crítica, P2): na corrida nova o mesmo botão já o era.

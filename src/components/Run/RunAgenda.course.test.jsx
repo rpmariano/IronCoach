@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { scopedDraftKey } from '../../utils/draftScope';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -162,5 +163,45 @@ describe('RunAgenda — percurso (GPX)', () => {
     await waitFor(() => expect(campo.value).toBe('2,4'));
     // A distância não se grava sozinha: espera pelo «Guardar prova».
     expect(mocks.updates).toHaveLength(1);
+  });
+});
+
+/* Revisão de master (dois defeitos de RunAgenda). */
+describe('RunAgenda — o rascunho e a troca de prova', () => {
+  const WEB_INFO = { schedule: [], required_documents: 'Cartão de cidadão.', source_url: 'https://prova.pt/', fetched_at: '2026-12-20T10:00:00.000Z' };
+  beforeEach(() => {
+    mocks.updates.length = 0;
+    mocks.updateError = null;
+    localStorage.clear();
+    useAppStore.setState({
+      raceEvents: [RACE], profile: { id: 'user-1' }, session: { user: { id: 'user-1' } }, runs: [],
+      editingRaceId: 'race-1', activeTab: 'holistica', pendingCalendarDate: null,
+      setRaceEvents: (events) => useAppStore.setState({ raceEvents: events }),
+      setNavGuard: () => {},
+      setEditingRaceId: (id) => useAppStore.setState({ editingRaceId: id }),
+    });
+  });
+
+  // 1. Notas por guardar num rascunho antigo, a informação do site chega ao servidor, reabrir e guardar: ia web_info null.
+  it('guardar um rascunho antigo não apaga a informação do site que entretanto chegou', async () => {
+    localStorage.setItem(scopedDraftKey('ironcoach:prova-rascunho:race-1', 'user-1'), JSON.stringify({ ...RACE, distance_km: '10', notes: 'Levar géis.', web_info: null }));
+    useAppStore.setState({ raceEvents: [{ ...RACE, web_info: WEB_INFO }] });
+    renderAgenda();
+    fireEvent.click(await screen.findByRole('button', { name: /Guardar prova/i }));
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'race_events' && u.patch.notes === 'Levar géis.')).toBe(true));
+    const patch = mocks.updates.find((u) => u.patch.notes === 'Levar géis.').patch;
+    expect('web_info' in patch).toBe(false);
+    expect(useAppStore.getState().raceEvents[0].web_info).toEqual(WEB_INFO);
+  });
+
+  // 2. Trocar de prova logo a seguir a uma escrita do próprio ecrã deixava o formulário da primeira.
+  it('trocar de prova depois de uma escrita do ecrã carrega o formulário da segunda', async () => {
+    const OUTRA = { ...RACE, id: 'race-2', name: 'Meia do Porto', distance_km: 21.0975 };
+    useAppStore.setState({ raceEvents: [RACE, OUTRA] });
+    renderAgenda();
+    fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });
+    await waitFor(() => expect(mocks.updates).toHaveLength(1));
+    act(() => useAppStore.setState({ editingRaceId: 'race-2' }));
+    await waitFor(() => expect(document.getElementById('ra-nome-da-prova')).toHaveValue('Meia do Porto'));
   });
 });

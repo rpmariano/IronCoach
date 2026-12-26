@@ -34,6 +34,14 @@ export function clockProblem(text) {
   return { message: `${clean} não é um tempo: os minutos e os segundos vão até 59.`, suggestion: null };
 }
 
+/** «0:00» (ou «0») como tempo de uma corrida ou de uma prova, ou null. Guardava a corrida sem tempo e, a editar,
+ *  apagava o que havia (21.ª crítica, n.º 8). */
+export function zeroTimeProblem(text) {
+  const clean = String(text ?? '').trim();
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(clean) || clean.split(':').some((n) => Number(n) !== 0)) return null;
+  return { message: 'O tempo tem de ser mais de zero.', suggestion: null };
+}
+
 /* 10 km em 25:00:00 (13.ª crítica, P2). O limite é folgado: uma hora por quilómetro nem numa ultra de
    montanha com as paragens, nem a andar; abaixo de 1 km conta a hora inteira. */
 const SLOWEST_S_PER_KM = 3600;
@@ -59,7 +67,7 @@ export const WALK_FASTEST_S_PER_KM = 210;
 export function runTimeProblem({ text, distanceKm, walk = false }) {
   const km = Number(distanceKm);
   const clean = String(text ?? '').trim();
-  const clock = clockProblem(clean);
+  const clock = zeroTimeProblem(clean) || clockProblem(clean);
   if (clock) return clock;
   const secs = parseClock(clean);
   if (!secs || !(km > 0)) return null;

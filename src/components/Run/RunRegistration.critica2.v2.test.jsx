@@ -197,6 +197,59 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
   });
 });
 
+/* 21.ª crítica, P1: com os prints lidos, guardar sem a distância e sem o tempo trava, como à mão (guardarSemNumeros.test).
+   Um print só com a FC já não cria uma corrida vazia. A folha «Métricas em falta» e a pergunta de apagar ficam para a
+   corrida que volta do servidor sem eles (a leitura trouxe-os, a corrida gravada não), e para as que já estão na base. */
+const LIDO = { distance_km: 10, duration_seconds: 3000, avg_heart_rate_bpm: 150 };
+
+describe('21.ª crítica · um print só com a FC já não cria uma corrida vazia', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    mocks.invoke.mockReset();
+    mocks.deleted.length = 0;
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], shoes: [], runRacePrefill: null });
+    act(() => setDesignV2(true));
+  });
+  afterEach(() => act(() => setDesignV2(false)));
+
+  const lerSoFC = async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { avg_heart_rate_bpm: 150 } }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await screen.findByTestId('v2-reg-confirm');
+  };
+
+  it('guardar trava: a frase, o foco na distância e nenhum pedido; nem folha nem pergunta de apagar', async () => {
+    await lerSoFC();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    expect(await screen.findByText('Para guardar, faltam a distância e o tempo.')).toBeInTheDocument();
+    expect(document.activeElement?.id).toBe('rr-distancia');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1); // só a leitura
+    expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
+    expect(screen.queryByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeNull();
+  });
+
+  it('tem saída: os campos ficam à vista, escrevem-se ali, e guarda com os prints', async () => {
+    await lerSoFC();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    await screen.findByText('Para guardar, faltam a distância e o tempo.');
+    mocks.invoke.mockResolvedValueOnce({ data: { run: { id: 'r1', name: 'Corrida', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] } }, error: null });
+    expect(document.getElementById('rr-distancia')).not.toBeDisabled();
+    expect(document.getElementById('rr-duracao')).not.toBeDisabled();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    expect(screen.getByAltText('Print 1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    const { body } = mocks.invoke.mock.calls[1][1];
+    expect(body.images).toHaveLength(1);
+    expect(body.typed).toMatchObject({ distance_km: 10, duration_seconds: 3000, avg_heart_rate_bpm: 150 });
+  });
+});
+
 describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do print', () => {
   const vazia = { id: 'run-vazia', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: null, duration_seconds: null, details: {}, photo_paths: ['user-1/a.jpg'] };
   beforeEach(() => {
@@ -210,7 +263,7 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
 
   const chegarAFolha = async (onClose) => {
     mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { avg_heart_rate_bpm: 150 } }, error: null })
+      .mockResolvedValueOnce({ data: { preview: LIDO }, error: null })
       .mockResolvedValueOnce({ data: { run: vazia }, error: null });
     render(<RunRegistration onClose={onClose} />);
     const input = document.querySelector('input[type="file"]');
@@ -296,7 +349,7 @@ describe('Revisão do 85ad7d3c · apagar a corrida vazia como o cartão', () => 
 
   const chegarAFolha = async (run, onClose) => {
     mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { avg_heart_rate_bpm: 150 } }, error: null })
+      .mockResolvedValueOnce({ data: { preview: LIDO }, error: null })
       .mockResolvedValueOnce({ data: { run }, error: null });
     render(<ToastProvider><RunRegistration onClose={onClose} /></ToastProvider>);
     const input = document.querySelector('input[type="file"]');

@@ -357,6 +357,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setAssessmentTime(persisted?.assessmentTime ?? startTimeInputValue(a.assessment_time));
     setNotes(persisted?.notes ?? (a.notes || ''));
     setMetrics(persisted?.metrics ?? canonicalMetrics);
+    /* Os textos que não eram números («7a,5»), como no rascunho de uma avaliação nova (21.ª crítica, P1): sem eles o
+       campo reabria vazio e sem erro, e guardar apagava o valor que estava na base. As perguntas, as respostas e a
+       nota da leitura não se repõem aqui: a edição não tem prints. */
+    if (persisted?.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     // A assinatura de partida compara sempre contra o valor CANÓNICO (do
     // servidor), nunca contra o rascunho restaurado.
     setOriginalSnapshot(analyticalSignature(a.date, a.notes, canonicalMetrics));
@@ -549,6 +553,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       return;
     }
     let failed = 0;
+    /* Juntar um print deixava a nota da leitura antiga e perdia as respostas às perguntas dela (21.ª crítica, n.º 22).
+       A nota sai com a leitura, e «Anular» tira o que entrou e repõe a leitura, a nota e as respostas. */
+    const antes = { readState, readAttempt, printQuestions, printAnswers, readNote };
+    const havia = !!(readState || readAttempt || readNote || printQuestions.length);
+    const juntados = [];
     // O 7.º não se descarta em silêncio (18.ª crítica, P2).
     if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'prints'));
     for (const file of files.slice(0, remaining)) {
@@ -560,11 +569,13 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
            Saía ao escolher o ficheiro, e um aviso nascido durante a compressão repunha por cima do que entrou. Uma
            imagem que não se lê, ou que o limite recusa, não muda nada: o aviso fica. */
         mostrarAnular.tirarTodos();
-        photosRef.current = [...photosRef.current, { dataUrl, base64 }];
+        const novo = { dataUrl, base64 };
+        juntados.push(novo);
+        photosRef.current = [...photosRef.current, novo];
         setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReadState(null);
-        setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+        setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); setReadNote(null);
         setIsFormDirty(true);
       } catch (err) {
         failed += 1;
@@ -573,6 +584,15 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     }
     // Uma imagem que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas imagens. Tenta outras.' : 'Não consegui abrir esta imagem. Tenta outra.');
+    if (havia && juntados.length) {
+      mostrarAnular('Print juntado.', () => {
+        photosRef.current = photosRef.current.filter((p) => !juntados.includes(p));
+        setPhotos(photosRef.current);
+        setReadState(antes.readState); setReadAttempt(antes.readAttempt);
+        setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
+        return true;
+      });
+    }
   };
 
   /* Tirar um print já lido (19.ª crítica, P2): a leitura deixava de valer e obrigava a reler, com os valores

@@ -241,8 +241,11 @@ function pillarsOf(view, v2 = false) {
     } else {
       kpi = `${n.pct}%`;
       kpiUnit = 'calorias';
+      /* Calorias no objetivo com a energia disponível abaixo do mínimo (< 30 kcal/kg, verdicts/nutrition.js) não é
+         verde: «Calorias OK» contradizia a frase da energia por baixo (21.ª crítica, n.º 48). */
+      const eaLow = n.ea?.average != null && Number(n.ea.average) < 30;
       badge = n.status === 'ok'
-        ? { label: 'Calorias OK', color: 'green' }
+        ? (eaLow ? { label: 'Na meta, pouco para o treino', color: 'yellow' } : { label: 'Calorias OK', color: 'green' })
         : n.status === 'above' ? { label: 'Acima do objetivo', color: 'yellow' } : { label: 'Abaixo do objetivo', color: 'yellow' };
       lines.push(`Calorias no objetivo em ${n.daysInGoal} de ${n.goalDays} ${plural(n.goalDays, 'dia', 'dias')}`);
       // O1: os dias anteriores ao objetivo não se medem contra um número inventado.

@@ -109,7 +109,8 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
       }, ANALYZE_TIMEOUT_MS));
       if (error) throw new Error(error);
       if (data?.error) throw new Error(data.error);
-      setRuns(runs.map(r => (r.id === run.id ? { ...r, ...data.run } : r)));
+      /* A lista de agora, não a do desenho (21.ª crítica, n.º 4): a resposta chega depois e repunha a antiga. */
+      setRuns((useAppStore.getState().runs || []).map(r => (r.id === run.id ? { ...r, ...data.run } : r)));
       useAppStore.getState().clearDismissedIntervention(run.id);
       showToast('Reanálise concluída');
     } catch (err) {

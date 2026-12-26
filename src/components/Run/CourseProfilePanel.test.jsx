@@ -103,6 +103,13 @@ describe('CourseProfilePanel', () => {
     expect(screen.getByRole('button', { name: /Trocar/ })).toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 69: «Eliminar» o que está guardado (a prova gravada); «Remover» só no rascunho (o teste de cima).
+  it('numa prova gravada, «Eliminar», não «Remover»', () => {
+    render(<CourseProfilePanel profile={PROFILE} race={{ id: 'r1', name: 'Meia de Lisboa', distance_km: 21.0975, elevation_gain_m: 180 }} onFile={vi.fn()} onRemove={vi.fn()} showMap={false} />);
+    expect(screen.getByTestId('course-gpx-remove')).toHaveTextContent('Eliminar');
+    expect(screen.queryByRole('button', { name: /Remover/ })).toBeNull();
+  });
+
   it('elevationSeries: [dist_km, alt_m] do track, reamostrado (com o último ponto) para o gráfico', () => {
     expect(elevationSeries(TRACK)).toEqual([[0, 10], [0.55, 30], [1.0, 45], [1.87, 40], [2.74, 20]]);
     const longo = Array.from({ length: 1000 }, (_, i) => [38.7, -9.1, i * 0.0213, 10 + (i % 50)]);

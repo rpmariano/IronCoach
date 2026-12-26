@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { useAppStore } from '../../store';
 import { setDesignV2 } from '../../utils/designV2';
@@ -698,5 +698,47 @@ describe('PlanoScreen — o lembrado só vale no regresso de um registo', () => 
     useAppStore.setState({ session: { user: { id: 'u2' } } });
     expect(usePlanoScreenStore.getState().saved).toBeNull();
     useAppStore.setState({ activeTab: real.activeTab, session: real.session });
+  });
+});
+
+/* 21.ª crítica, n.º 1 e 12: com os planos ainda a carregar, o ecrã dizia «Sem plano acordado» e pedia um plano. */
+describe('PlanoScreen — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até os planos chegarem: «A carregar…», ocupado, sem «Sem plano acordado» nem o pedido', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: {} });
+    const bloco = screen.getByTestId('plano-loading');
+    expect(bloco).toHaveTextContent('A carregar…');
+    expect(bloco).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Sem plano acordado')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pedir um plano/ })).toBeNull();
+  });
+
+  // Revisão de 77a398b4: com os planos lidos e as provas presas, o plano que já chegou mostra-se.
+  it('com os planos lidos e as provas presas: o plano à vista, sem «A carregar…»', () => {
+    setup({ dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true } });
+    expect(screen.queryByTestId('plano-loading')).toBeNull();
+    expect(screen.queryByText('Sem plano acordado')).toBeNull();
+  });
+
+  it('sem plano e com as provas presas: «A carregar…»', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true } });
+    expect(screen.getByTestId('plano-loading')).toBeInTheDocument();
+  });
+
+  // Revisão de 77a398b4: o título montava outra vez quando os dados chegavam, e o foco caía no body.
+  it('quando os planos chegam, o foco fica no «Voltar»', () => {
+    setup({ dataPending: true, loadedSlices: {} });
+    const voltar = screen.getByRole('button', { name: /Voltar/ });
+    voltar.focus();
+    act(() => useAppStore.setState({ loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true } }));
+    expect(screen.queryByTestId('plano-loading')).toBeNull();
+    expect(document.activeElement).toBe(voltar);
+  });
+
+  it('o contrário: lidos e sem plano, o vazio de sempre', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true } });
+    expect(screen.queryByTestId('plano-loading')).toBeNull();
+    expect(screen.getByText('Sem plano acordado')).toBeInTheDocument();
   });
 });

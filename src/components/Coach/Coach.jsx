@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal';
 import { markDeletionPending } from '../../utils/accountDeletion';
 import { useAppStore, selectCoachHasPendingTopic } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -1354,6 +1355,15 @@ export default function Coach() {
   const [photos, setPhotos] = useState([]);
   const [photoNote, setPhotoNote] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  /* Sair do chat com fotos por enviar perdia-as sem aviso (21.ª crítica, n.º 46): a navegação pergunta, como no Perfil. */
+  const [photosLeaveTarget, setPhotosLeaveTarget] = useState(null);
+  const hasPhotos = photos.length > 0;
+  useEffect(() => {
+    const { setNavGuard } = useAppStore.getState();
+    if (!hasPhotos) return undefined;
+    setNavGuard((intendedTab) => { setPhotosLeaveTarget(intendedTab); return false; });
+    return () => setNavGuard(null);
+  }, [hasPhotos]);
   /* Quantas mensagens antes das últimas 24 h se mostram (19.ª crítica, P1): o chat abria em branco a quem
      não falava com a Carol há mais de um dia, e cada «Carregar» juntava 24 h, muitas vezes vazias. Agora
      mostra-se sempre pelo menos as últimas MSGS_PAGE, e cada toque junta mais MSGS_PAGE. */
@@ -2019,20 +2029,10 @@ export default function Coach() {
   // a Carol já disse o que vem e o atleta pode pedir "e a semana seguinte?".
   useEffect(() => {
     if (!pendingContinuation?.armed || coachLoading) return;
-    const { from, to, part, of, until, planId } = pendingContinuation;
+    const { from, to, part, of, until } = pendingContinuation;
     const sent = { from, to, part, of, ...(until ? { until } : null) };
     setPendingContinuation(null);
     continuationRunsRef.current += 1;
-    /* O turno acaba sem a parte seguinte, ou falha (revisão de cfd45c37): a continuação limpa-se antes de enviar, e a
-       parte 1 reabria com «Aceitar plano» quando a mensagem do store não trazia o plan_continuation; o 1.º toque dava
-       «Não consegui guardar a tua decisão…» sem escrever nada. Repõe-se desarmada, atada à mesma parte, nas três vias
-       (direta, por sondagem e a falhar): a promessa do envio só acaba depois de todas, e na direta depois do
-       queuePlanContinuation, que põe null no fim. Não se repõe se entretanto abriu outra proposta. */
-    const propostaAntes = lastProposedPlanIdRef.current;
-    const repor = () => {
-      if (lastProposedPlanIdRef.current !== propostaAntes) return;
-      setPendingContinuation((c) => c || { ...sent, planId, armed: false });
-    };
     const mandar = () => {
       inflightContinuationRef.current = sent;
       return sendCoachInitiatedPayload({
@@ -2041,7 +2041,7 @@ export default function Coach() {
         plan_continuation: sent,
         userData: profile || {},
         activeInsights: activeInsightsPayload(),
-      }, { again: () => mandar() }).finally(() => { inflightContinuationRef.current = null; repor(); });
+      }, { again: () => mandar() }).finally(() => { inflightContinuationRef.current = null; });
     };
     mandar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2137,6 +2137,19 @@ export default function Coach() {
 
   return (
     <div className="flex flex-col coach-screen tab-enter-fade">
+      <UnsavedChangesModal
+        isOpen={!!photosLeaveTarget}
+        title="Tens fotos por enviar"
+        message="Se saíres, perdem-se."
+        onDiscardAndLeave={() => {
+          const target = photosLeaveTarget;
+          setPhotosLeaveTarget(null);
+          useAppStore.getState().setNavGuard(null);
+          setPhotos([]);
+          useAppStore.getState().setActiveTab(target);
+        }}
+        onCancel={() => setPhotosLeaveTarget(null)}
+      />
       <div role="log" aria-live="polite" aria-label="Última mensagem da Carol" className="sr-only" data-testid="coach-live">
         {announced && <p key={announced.id}>{announced.text}</p>}
       </div>

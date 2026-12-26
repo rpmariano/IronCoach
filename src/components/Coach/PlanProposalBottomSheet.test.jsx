@@ -281,6 +281,21 @@ describe('PlanProposalBottomSheet — a que prova o plano se refere', () => {
     expect(screen.queryByText(/corridas, detalhados/)).not.toBeInTheDocument();
   });
 
+  /* 21.ª crítica, n.º 37: um plano de 7 dias para uma prova lá à frente dizia «até» a prova e «o resto defino mais
+     perto da data». */
+  it('7 dias antes da prova: «a preparar a», sem a frase dos treinos detalhados', () => {
+    const semana = { id: 'plan-4', race_id: 'race-a', period_start: '2026-09-21', period_end: '2026-09-27' };
+    const itens = [{ id: 'k1', plan_id: 'plan-4', planned_date: '2026-09-22', kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' }];
+    render(<PlanProposalBottomSheet plan={semana} items={itens} raceEvents={raceEvents} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.getByText(/Plano de 7 dias, a preparar a Meia dos Descobrimentos, com 1 corrida\./)).toBeInTheDocument();
+    expect(screen.queryByText(/defino mais perto da data/)).toBeNull();
+  });
+
+  it('numa parte de um plano longo, sem a frase dos treinos detalhados', () => {
+    render(<PlanProposalBottomSheet plan={planParaProvaA} items={itensParciais} raceEvents={raceEvents} partInfo={{ part: 1, of: 3, last: false, nextDays: 28, from: '2026-09-21', to: '2026-10-18' }} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.queryByText(/defino mais perto da data/)).toBeNull();
+  });
+
   it('sem prova vinculada, mantém a frase de sempre — sem "até" nem prova nenhuma', () => {
     const semProva = { id: 'plan-3', period_start: '2026-08-15', period_end: '2026-08-20' };
     const itens = [{ id: 'j1', plan_id: 'plan-3', planned_date: '2026-08-20', kind: 'corrida', training_type: 'continuo', target_distance_km: 5, status: 'pendente' }];

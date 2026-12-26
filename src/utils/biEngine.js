@@ -830,7 +830,7 @@ export function detectCoachInsights(dataIn, profile) {
           const kmTexto = (n) => `${Number.isInteger(Number(n)) ? Number(n) : fmtDec(n, 1)}\u00a0km`;
           if (viability.flags.includes('ultra_para_iniciante')) {
             if (antesDoPolimento) insights.push({
-              id: 'race_tactic_ultra', severity: 'critical',
+              id: `race_tactic_ultra_${next.id || 'next'}`, severity: 'critical',
               title: 'Risco elevado: ultra-trail',
               message: `Falta-te histórico de corrida de fundo (maratona) para suportar as cargas de uma Ultra. Recomendo-te reduzir a distância para evitar sobrecargas articulares.`,
               metric: 'Viabilidade', value: 0, threshold: 0, module: 'corrida'
@@ -846,7 +846,7 @@ export function detectCoachInsights(dataIn, profile) {
               // Sem objetivo de tempo não há expectativa nenhuma a baixar.
               const temObjetivo = targetSeconds > 0 || Number(next.target_pace_seconds_per_km) > 0;
               insights.push({
-                id: 'race_tactic_time', severity: 'warning',
+                id: `race_tactic_time_${next.id || 'next'}`, severity: 'warning',
                 title: `Calendário apertado: ${raceName}`,
                 message: `${quanto} para ${distLabel || raceName}, menos do que a distância pede. O plano fica na adaptação${temObjetivo ? ', e o objetivo de tempo tem de baixar' : ''}.`,
                 metric: 'Tempo', value: daysLeft, threshold: 0, module: 'corrida'
@@ -854,7 +854,7 @@ export function detectCoachInsights(dataIn, profile) {
             }
           } else if (viability.flags.includes('volume_insuficiente')) {
             if (antesDoPolimento) insights.push({
-              id: 'race_volume', severity: 'warning',
+              id: `race_volume_${next.id || 'next'}`, severity: 'warning',
               title: `Volume de treino insuficiente: ${raceName}`,
               message: `O teu volume semanal médio (${kmTexto(weeklyVol)}) não suporta em segurança a distância de ${kmTexto(dist)}. Recomendo-te aumentar a carga gradualmente (regra dos 10%/semana) ou rever a distância.`,
               metric: 'Volume', value: weeklyVol, threshold: 0, module: 'corrida', raceId: next.id || null
@@ -863,7 +863,7 @@ export function detectCoachInsights(dataIn, profile) {
             const paceDiffPct = (predictedPaceReal - targetPace) / targetPace;
             if (paceDiffPct > 0.10) {
               insights.push({
-                id: 'race_tactic_pace', severity: 'warning',
+                id: `race_tactic_pace_${next.id || 'next'}`, severity: 'warning',
                 title: `Ritmo-alvo irrealista: ${raceName}`,
                 message: `O teu alvo de ritmo é excessivamente otimista face ao teu VDOT atual. Aviso-te desde já: manter esse ritmo vai causar quebra a meio da prova. Recalcula o alvo.`,
                 metric: 'Pace', value: predictedPaceReal, threshold: targetPace, module: 'corrida'

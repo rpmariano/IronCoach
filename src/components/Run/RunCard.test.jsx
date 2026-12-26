@@ -1,5 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
+import { ToastProvider } from '../shared/ToastProvider';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import RunCard from './RunCard';
@@ -193,3 +195,25 @@ describe('RunCard — caminhada', () => {
     expect(screen.queryByTestId('icone-caminhada')).toBeNull();
   });
 });
+
+/* 21.ª crítica, n.º 4: a reanálise escrevia a lista do desenho, e uma corrida gravada entretanto desaparecia. */
+describe('RunCard — reanalisar com a lista mudada entretanto', () => {
+  const COM_PRINT = { ...RUN, photo_paths: ['user-1/a.jpg'] };
+  beforeEach(() => {
+    invokeEdgeFunctionWithTimeout.mockReset();
+    useAppStore.setState({ profile: { id: 'user-1' }, runs: [COM_PRINT], setRuns: (runs) => useAppStore.setState({ runs }) });
+  });
+
+  it('a resposta não repõe a lista antiga, e a corrida reanalisada atualiza-se', async () => {
+    let chega;
+    invokeEdgeFunctionWithTimeout.mockReturnValue(new Promise((r) => { chega = r; }));
+    render(<ToastProvider><RunCard run={COM_PRINT} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Reanalisar' }));
+    const NOVA = { ...RUN, id: 'run-2', name: 'Rodagem' };
+    useAppStore.setState({ runs: [...useAppStore.getState().runs, NOVA] });
+    chega({ data: { run: { id: 'run-1', coach_comment: 'Nova análise.' } }, error: null });
+    await waitFor(() => expect(useAppStore.getState().runs.find((r) => r.id === 'run-1').coach_comment).toBe('Nova análise.'));
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-1', 'run-2']);
+  });
+});
+

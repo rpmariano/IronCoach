@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Brain, Plus, Trash2, Pencil, Check, Loader2, MessageCircle, HelpCircle } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { accountIdOf } from '../../utils/accountId';
+import ACarregar from '../shared/ACarregar';
 import { useToast } from '../shared/ToastProvider';
 import Button from '../shared/Button';
 import PremiumModal from '../shared/PremiumModal';
@@ -91,6 +92,12 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
   useEffect(() => { reloadCoachNotes(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const notes = (coachNotes || []).filter((n) => !hidden.has(n.id));
+  /* Até as notas desta conta chegarem, «A carregar…» em vez de «Ainda sem notas» (21.ª crítica, n.º 1 e 12). Na demo
+     não há notas no servidor para ler. */
+  const notasLidas = useAppStore((s) => {
+    const id = accountIdOf(s);
+    return id === 'demo-user' || (!!id && s.coachNotesReadFor === (s.session?.user?.id || s.profile?.id)) || (s.coachNotes || []).length > 0;
+  });
 
   const resetAdd = () => { setAdding(false); setDraftNote(''); setDraftCat('preferencia_alimentar'); };
 
@@ -100,7 +107,12 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
     setBusy(true);
     const ok = await addCoachNote({ category: draftCat, note: text });
     setBusy(false);
-    if (ok) { showToast('Guardado na memória da Carol', { haptic: 'success' }); resetAdd(); }
+    if (ok) {
+      showToast('Guardado na memória da Carol', { haptic: 'success' });
+      resetAdd();
+      // O campo e o botão saem: o foco volta a «Acrescentar um facto», e não ao início da página (21.ª crítica, n.º 31).
+      setTimeout(() => document.querySelector('[data-testid="cm-add"]')?.focus(), 0);
+    }
     else showToast('Não foi possível guardar', 'error');
     return !!ok;
   };
@@ -218,7 +230,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
         )}
       </p>
 
-      {notes.length === 0 && !adding && (
+      {!notasLidas && notes.length === 0 && !adding && <ACarregar className="text-[11px] text-[var(--text-3)] italic mb-4" testId="coach-memory-loading" />}
+      {notasLidas && notes.length === 0 && !adding && (
         <p className="text-[11px] text-[var(--text-3)] italic mb-4">
           Ainda sem notas. À medida que falares com a Carol, ela vai registando aqui o que for
           importante. Ou podes começar tu.
@@ -300,7 +313,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
                   )}
                   <button
                     type="button"
-                    aria-label="Remover memória"
+                    // «Eliminar» o que está guardado, «Remover» o que ainda não está (21.ª crítica, n.º 69).
+                    aria-label="Eliminar memória"
                     onClick={() => handleDelete(n.id)}
                     className="v2-act is-icon"
                   >
@@ -327,7 +341,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
                     moduleColor="var(--mod-coach-to)"
                     className="text-[11px] py-2 px-3"
                     onClick={() => handleSaveEdit(n.id)}
-                    disabled={busy || !editText.trim()}
+                    disabled={!editText.trim()}
+                    aria-disabled={busy || undefined}
                     aria-describedby={editText.trim() ? undefined : 'cm-editar-falta'}
                     icon={<Check size={14} />}
                   >
@@ -378,7 +393,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
             className="resize-none"
           />
           <div className="flex items-center gap-2">
-            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} disabled={busy || !draftNote.trim()} aria-describedby={draftNote.trim() ? undefined : 'cm-nova-falta'} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
+            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} data-testid="cm-add-save" disabled={!draftNote.trim()} aria-disabled={busy || undefined} aria-describedby={draftNote.trim() ? undefined : 'cm-nova-falta'} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
               Guardar
             </Button>
             <button type="button" onClick={resetAdd} className="v2-act">

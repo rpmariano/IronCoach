@@ -103,7 +103,8 @@ export function reactToFood(draft) {
     return { mood: 'neutral', text: `${POR_EXTENSO[ativas.length] || 'Todas'} ficam como regra. Nenhuma sugestão minha vai falhar uma delas${notas ? ', nem o que escreveste por baixo' : ''}.` };
   }
   if (ativas.length === 1) {
-    return { mood: 'neutral', text: SOBRE_RESTRICAO[ativas[0]] };
+    // Com uma nota escrita, a frase dizia só a opção, e a nota parecia não contar (21.ª crítica, n.º 51).
+    return { mood: 'neutral', text: notas ? `${SOBRE_RESTRICAO[ativas[0]]} O que escreveste por baixo também fica como regra.` : SOBRE_RESTRICAO[ativas[0]] };
   }
   if (notas) {
     return { mood: 'neutral', text: 'Anotado. O que escreves aqui pesa tanto como os botões lá em cima.' };

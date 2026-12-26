@@ -360,3 +360,26 @@ describe('Calendário v2 — o filtro Prova conta pelo momento da prova', () => 
     expect(screen.getByTestId('calendar-list-title')).toHaveTextContent('1 prova por registar');
   });
 });
+
+/* 21.ª crítica, n.º 1 e 12: com os registos ainda a carregar, o dia dizia-se vazio e convidava a registar. */
+describe('Calendário — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+  const vazio = { runs: [], meals: [], raceEvents: [] };
+
+  it('até os registos chegarem: «A carregar…», sem o dia vazio nem «Registar neste dia»', () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ ...vazio, dataPending: true, loadedSlices: {} });
+    renderCalendario();
+    expect(screen.getByTestId('calendar-v2-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByTestId('calendar-v2-empty')).toBeNull();
+    expect(screen.queryByTestId('calendar-register-day')).toBeNull();
+  });
+
+  it('o contrário: com o carregamento acabado, o dia vazio de sempre', () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ ...vazio, dataPending: false });
+    renderCalendario();
+    expect(screen.queryByTestId('calendar-v2-loading')).toBeNull();
+    expect(screen.getByTestId('calendar-v2-empty')).toBeInTheDocument();
+  });
+});

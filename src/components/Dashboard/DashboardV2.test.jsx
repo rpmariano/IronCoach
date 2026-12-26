@@ -309,3 +309,34 @@ describe('Evolução v2 · Corrida: a tabela não repete o herói', () => {
     expect(visivel.match(comFronteira)).toHaveLength(1);
   });
 });
+
+/* 21.ª crítica, n.º 1 e 12: com as corridas ainda a carregar, a área dizia «Ainda sem corridas» e convidava a
+   registar. */
+describe('Evolução v2 · a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até as fatias da área chegarem: «A carregar…», sem o vazio nem o convite', async () => {
+    useAppStore.setState({ runs: [], dataPending: true, loadedSlices: {} });
+    render(<Host />);
+    const area = await screen.findByTestId('evo-v2-area-corrida');
+    expect(within(area).getByTestId('evo-v2-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(within(area).queryByRole('button', { name: /^Registar/ })).toBeNull();
+    expect(area.textContent).not.toMatch(/sem corridas/i);
+  });
+
+  it('o Geral também espera', async () => {
+    useAppStore.setState({ activeTab: 'holistica', runs: [], dataPending: true, loadedSlices: {} });
+    render(<Host />);
+    const area = await screen.findByTestId('evo-v2-area-hub');
+    expect(within(area).getByTestId('evo-v2-loading')).toBeInTheDocument();
+  });
+
+  it('o contrário: lidas e sem corridas, o convite de sempre', async () => {
+    useAppStore.setState({ runs: [], dataPending: true, loadedSlices: { profile: true, training: true } });
+    render(<Host />);
+    const area = await screen.findByTestId('evo-v2-area-corrida');
+    expect(within(area).queryByTestId('evo-v2-loading')).toBeNull();
+    expect(within(area).getAllByRole('button', { name: /^Registar/ }).length).toBeGreaterThan(0);
+  });
+});
+

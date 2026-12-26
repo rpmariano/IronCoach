@@ -251,6 +251,15 @@ describe('boas-vindas — variedade, dados e o check-in', () => {
     expect(w.action).toBeUndefined();
     expect(w.lines.join(' ')).not.toMatch(/check-in/);
   });
+
+  // Revisão de 3d4bf6bc: só as fatias que o decidem tiram o primeiro dia; a água falhada não.
+  it('com a água falhada continua a ser o primeiro dia; com os treinos falhados, não', () => {
+    const vazio = { ...base, coachPlans: [], runs: [], meals: [], raceEvents: [] };
+    const agua = buildWelcome('manha', { ...vazio, failedSlices: { waterLogs: true } }, at('2026-09-22T07:00:00'));
+    expect(agua.lines.join(' ')).not.toMatch(/check-in/);
+    const treinos = buildWelcome('manha', { ...vazio, failedSlices: { training: true } }, at('2026-09-22T07:00:00'));
+    expect(treinos.lines.join(' ')).toMatch(/check-in/);
+  });
 });
 
 

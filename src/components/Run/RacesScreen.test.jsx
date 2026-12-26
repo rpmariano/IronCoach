@@ -120,6 +120,18 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
     });
   });
 
+  // 21.ª crítica, n.º 1 e 12: com as provas ainda a carregar, dizia «Ainda sem provas marcadas».
+  it('até as provas chegarem: «A carregar…», sem o convite', async () => {
+    useAppStore.setState({ dataPending: true, loadedSlices: {} });
+    try {
+      render(<RacesScreen />);
+      expect(await screen.findByTestId('races-v2-loading')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.queryByTestId('races-v2-empty')).toBeNull();
+    } finally {
+      useAppStore.setState({ dataPending: false, loadedSlices: {} });
+    }
+  });
+
   it('sem provas, convida a marcar a primeira', async () => {
     render(<RacesScreen />);
     await esperarLista();

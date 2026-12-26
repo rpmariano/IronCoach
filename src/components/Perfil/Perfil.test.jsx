@@ -226,6 +226,27 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(mocks.updates).toHaveLength(0);
   });
 
+  // 21.ª crítica, n.º 69: uma nota da Memória já está guardada: «Eliminar», não «Remover».
+  it('a nota guardada da Memória tem «Eliminar memória»', () => {
+    useAppStore.setState({ coachNotes: [{ id: 'n1', category: 'preferencia_alimentar', note: 'Corro sempre de manhã' }], reloadCoachNotes: vi.fn() });
+    render(<Perfil />);
+    expect(screen.getByRole('button', { name: 'Eliminar memória' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remover memória' })).toBeNull();
+  });
+
+  // 21.ª crítica, n.º 31: guardada a nota, o campo e o botão saíam e o foco caía no início da página.
+  it('guardada uma nota da Memória, o foco volta a «Acrescentar um facto»', async () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    const guardarNota = screen.getByTestId('cm-add-save');
+    guardarNota.focus();
+    fireEvent.click(guardarNota);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('cm-add')));
+  });
+
   it('a nota da Memória: «Sair sem guardar» sai sem a guardar; sem nada escrito, sai sem perguntar', () => {
     const addCoachNote = vi.fn().mockResolvedValue(true);
     useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
@@ -887,6 +908,40 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     });
   });
 
+  // 21.ª crítica, n.º 13: a cidade escrita e não escolhida perdia-se, com «Guardado com sucesso».
+  it('escrita e não escolhida: guardar não grava nem diz «Guardado», e o campo diz para escolher', async () => {
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'Lisboa' } });
+    fireEvent.click(guardar());
+    await waitFor(() => expect(screen.getByLabelText('Onde treinas')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getAllByText('Toca em «Procurar» e escolhe a cidade.').length).toBeGreaterThan(0);
+    expect(mocks.updates).toHaveLength(0);
+    expect(screen.queryByText('Guardado com sucesso')).toBeNull();
+    // E sair pergunta.
+    expect(useAppStore.getState().navGuard).toBeTruthy();
+  });
+
+  it('o contrário: sem nada escrito na procura, guardar segue como sempre e sair não pergunta', () => {
+    render(<Perfil />);
+    expect(screen.getByLabelText('Onde treinas')).not.toHaveAttribute('aria-invalid');
+    expect(useAppStore.getState().navGuard).toBeFalsy();
+  });
+
+  // 21.ª crítica, n.º 31: a procurar, o «Procurar» desativava-se e o foco caía no início da página.
+  it('a procurar, o «Procurar» continua focável e não procura duas vezes', async () => {
+    let fim;
+    lugar.search = vi.fn(() => new Promise((r) => { fim = r; }));
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'lisboa' } });
+    const botao = campo().getByRole('button', { name: /Procurar|A procurar/ });
+    fireEvent.click(botao);
+    expect(botao).not.toBeDisabled();
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(botao);
+    expect(lugar.search).toHaveBeenCalledTimes(1);
+    await act(async () => { fim([LISBOA]); });
+  });
+
   it('com vários, escolhe-se o certo', async () => {
     lugar.search = vi.fn(() => Promise.resolve([{ ...MADRID, id: 'co', label: 'Madrid, Colômbia' }, MADRID]));
     render(<Perfil />);
@@ -906,10 +961,14 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     render(<Perfil />);
     procurar('xqzwv');
     expect(await campo().findByText(/Não encontrei esse sítio/)).toBeInTheDocument();
-    expect(guardar()).toBeDisabled();
+    // Desde a 21.ª crítica (n.º 13), o texto escrito e não escolhido conta como pendente: «Guardar» fica ativo para
+    // dizer «Toca em «Procurar» e escolhe a cidade.», mas não grava nada.
+    fireEvent.click(guardar());
     procurar('lisboa');
     expect(await campo().findByText('Não consegui procurar agora. Tenta daqui a pouco.')).toBeInTheDocument();
-    expect(guardar()).toBeDisabled();
+    fireEvent.click(guardar());
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(mocks.updates).toHaveLength(0);
     calado.mockRestore();
   });
 

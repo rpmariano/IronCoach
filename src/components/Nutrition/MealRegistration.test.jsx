@@ -1895,6 +1895,26 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
   /* A4-3 (contrato items_new, Backend c592f2f0/a5652c2a): juntar, mudar ou tirar um alimento escrito
      depois de ler já não deita a leitura fora; o que mudou vai em items_new, e items_written fica com os
      que a leitura tinha. */
+  // 21.ª crítica, n.º 24: «Juntar ou mudar um escrito volta a pedir a leitura» era falso, e a frase vinha sem escritos lidos.
+  it('com escritos que entraram na leitura: só «Os alimentos que escreveste já estão nesta lista.»', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    render(<MealRegistration onClose={onClose} />);
+    addItem('Pão', 60);
+    await addPhoto();
+    await readPhotos();
+    expect(screen.getByText('Os alimentos que escreveste já estão nesta lista.')).toBeInTheDocument();
+    expect(screen.queryByText(/volta a pedir a leitura/)).toBeNull();
+  });
+  it('o contrário: escritos só depois de ler, a frase não aparece', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    addItem('Café', 50);
+    expect(screen.getByTestId('meal-items')).toHaveTextContent('Juntado depois de ler · 1');
+    expect(screen.queryByText(/já estão nesta lista/)).toBeNull();
+  });
+
   it('A4-3: um alimento juntado, outro mudado e outro tirado depois de ler vão em items_new, sem reler', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     const pergunta = { id: 'qn1', item_id: 'it-cafe', question: 'O café tinha açúcar?', options: ['Sim', 'Não'], answer: null };

@@ -18,7 +18,7 @@ const primeiro = vi.hoisted(() => ({ falha: 0 }));
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), signedFail: 0 }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: () => ({
@@ -30,7 +30,9 @@ vi.mock('../../lib/supabase', () => ({
       from: () => ({
         upload: (path) => Promise.resolve({ data: { path }, error: null }),
         createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
-        createSignedUrls: (paths) => Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null }),
+        createSignedUrls: (paths) => (mocks.signedFail > 0 && mocks.signedFail--
+          ? Promise.resolve({ data: null, error: { message: 'sem rede' } })
+          : Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null })),
         remove: () => Promise.resolve({ data: null, error: null }),
       }),
     },
@@ -99,6 +101,24 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.getByRole('button', { name: 'Guardar alterações' })).toBeEnabled();
   });
 
+  /* 21.ª crítica, n.º 4: guardar a edição escrevia a lista do desenho, e uma corrida gravada entretanto desaparecia. */
+  it('a editar, a resposta não repõe a lista antiga: a corrida gravada entretanto fica', async () => {
+    const antiga = { id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
+    useAppStore.setState({ runs: [antiga] });
+    let chega;
+    mocks.invoke.mockReturnValue(new Promise((r) => { chega = r; }));
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-old" />);
+    await screen.findByTestId('v2-reg-step5');
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+    const nova = { ...antiga, id: 'r-nova', name: 'Rodagem' };
+    act(() => { useAppStore.setState({ runs: [...useAppStore.getState().runs, nova] }); });
+    await act(async () => { chega({ data: { run: { ...antiga, distance_km: 9 } }, error: null }); });
+    await waitFor(() => expect(useAppStore.getState().runs.find((r) => r.id === 'r-old').distance_km).toBe(9));
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['r-old', 'r-nova']);
+  });
+
   // 19.ª crítica, P2: apagar a distância e o tempo de uma corrida gravada e guardar levava null aos dois.
   it('a editar, apagar a distância e o tempo que a corrida tinha não deixa guardar e diz o que falta', async () => {
     const antiga = { id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
@@ -147,16 +167,10 @@ describe('O registo à mão · Design v2', () => {
   });
 
   it('«Preencher à mão» da folha das métricas em falta, com o que falta no passo 5: abre-o e leva o foco ao campo', async () => {
-    mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
-      .mockResolvedValueOnce({ data: { run: { id: 'run-p', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] } }, error: null });
-    render(<RunRegistration onClose={vi.fn()} />);
-    const input = document.querySelector('input[type="file"]');
-    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
-    await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
-    await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    // Por print, a folha já não aparece ao guardar (21.ª crítica, n.º 5): chega-se a ela pelo «Juntar mais dados» da análise.
+    const run = { id: 'run-p', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] };
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-p', missing: ['avg_heart_rate_bpm', 'cadence_spm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-p" />);
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -166,16 +180,9 @@ describe('O registo à mão · Design v2', () => {
 
   it('«Preencher à mão» com só as zonas de frequência cardíaca em falta: abre o passo 5 e o foco vai para o grupo das zonas', async () => {
     const tudo = { avg_heart_rate_bpm: 150, cadence_spm: 170, elevation_gain_m: 50, sweat_loss_ml: 500, ground_contact_time_ms: 240, aerobic_threshold_bpm: 150, splits: [{ distance_km: 1, time_seconds: 300 }] };
-    mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
-      .mockResolvedValueOnce({ data: { run: { id: 'run-z', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: tudo, photo_paths: ['user-1/a.jpg'] } }, error: null });
-    render(<RunRegistration onClose={vi.fn()} />);
-    const input = document.querySelector('input[type="file"]');
-    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
-    await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
-    await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    const run = { id: 'run-z', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: tudo, photo_paths: ['user-1/a.jpg'] };
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-z', missing: ['hr_zones'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-z" />);
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -728,6 +735,64 @@ describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () 
   });
 });
 
+/* 21.ª crítica, n.º 25: a editar, prints que não carregavam deixavam «A carregar os prints…» para sempre. */
+describe('21.ª crítica, n.º 25: os prints que não carregam a editar', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  const comPrint = { id: 'r-print', name: 'Corrida', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: ['user-1/a.jpg'] };
+  it('falhou: o indicador para, «Não consegui carregar os prints.», e «Tentar de novo» carrega-os', async () => {
+    mocks.signedFail = 1;
+    useAppStore.setState({ runs: [comPrint] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    const aviso = await screen.findByTestId('run-edit-prints-failed');
+    expect(aviso).toHaveTextContent('Não consegui carregar os prints.');
+    expect(screen.queryByText('A carregar os prints…')).toBeNull();
+    fireEvent.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByTestId('run-edit-prints-failed')).toBeNull());
+    expect(await screen.findByTestId('run-edit-add-prints')).toBeInTheDocument();
+  });
+  it('o contrário: carregados à primeira, sem aviso', async () => {
+    mocks.signedFail = 0;
+    useAppStore.setState({ runs: [comPrint] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    expect(await screen.findByTestId('run-edit-add-prints')).toBeInTheDocument();
+    expect(screen.queryByTestId('run-edit-prints-failed')).toBeNull();
+  });
+});
+
+/* 21.ª crítica, n.º 8: «0:00» guardava a corrida sem tempo e, a editar, apagava o que havia (o tempo oficial que não
+   havia, null, batia com o 0 e passava). Agora é um erro no campo, também no tempo oficial. */
+describe('21.ª crítica, n.º 8: o tempo zero é um erro no campo', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  // No v2 o campo do tempo apaga «0:00» sozinho (a máscara do cronómetro); «0» fica, lido como 0 minutos.
+  it('a criar, «0»: o campo diz «O tempo tem de ser mais de zero.» e não grava', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('O tempo tem de ser mais de zero.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('a editar, «0» por cima do tempo gravado: o mesmo erro, e não grava', async () => {
+    const antiga = { id: 'r-zero', name: 'Corrida', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
+    useAppStore.setState({ runs: [antiga] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-zero" />);
+    await screen.findByTestId('v2-reg-step5');
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('O tempo tem de ser mais de zero.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('o contrário: um tempo a sério passa, e o zero só é zero', async () => {
+    const { zeroTimeProblem } = await import('../../utils/plausibleValues');
+    expect(zeroTimeProblem('0:00')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0:00:00')?.message).toBe('O tempo tem de ser mais de zero.');
+    expect(zeroTimeProblem('0:01')).toBeNull();
+    expect(zeroTimeProblem('45:00')).toBeNull();
+    expect(zeroTimeProblem('')).toBeNull();
+  });
+});
+
 describe('18.ª crítica (P2): as parciais verificam-se', () => {
   beforeEach(() => act(() => setDesignV2(true)));
   it('2×6 km numa corrida de 10 km, uma em 0:10: o campo diz e não grava', async () => {
@@ -874,6 +939,35 @@ describe('O registo à mão · a análise ao guardar', () => {
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
     expect(screen.queryByTestId('record-confirmation')).toBeNull();
     expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' }, more: { missing: expect.any(Array) } });
+  });
+
+  /* 21.ª crítica, n.º 5 (decisão do Rui): por print, «Métricas em falta» travava cada corrida antes da análise. Agora
+     é como à mão: a análise abre logo a seguir a guardar, com «Juntar mais dados» na folha dela. */
+  const porPrint = async (run) => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { distance_km: 8, duration_seconds: 2700 } }, error: null })
+      .mockResolvedValueOnce({ data: { run }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await screen.findByTestId('v2-reg-confirm');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+  };
+  it('por print, com métricas em falta: sem a folha «Métricas em falta», a análise abre logo, com «Juntar mais dados»', async () => {
+    await porPrint(gravada({ id: 'run-print', photo_paths: ['user-1/a.jpg'], coach_notes: 'Bom treino.', details: { elevation_gain_m: 0 } }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
+    const novo = useAppStore.getState().newlyCreatedRecord;
+    expect(novo).toMatchObject({ type: 'run', analysis: true, record: { id: 'run-print' }, more: { missing: expect.any(Array) } });
+    // 0 m de subida é um valor (uma corrida plana), não uma falta.
+    expect(novo.more.missing).not.toContain('elevation_gain_m');
+    expect(novo.more.missing).toContain('avg_heart_rate_bpm');
+  });
+  it('o contrário: por print, o servidor devolve a corrida sem a distância, e a folha continua a aparecer', async () => {
+    await porPrint(gravada({ id: 'run-print', photo_paths: ['user-1/a.jpg'], coach_notes: 'Bom treino.', distance_km: null }));
+    expect(await screen.findByTestId('missing-metrics-bottom-sheet')).toBeInTheDocument();
+    expect(useAppStore.getState().activeTab).not.toBe('calendario');
   });
 
   it('sem análise: a folha não leva análise', async () => {

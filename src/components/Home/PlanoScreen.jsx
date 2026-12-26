@@ -19,6 +19,7 @@ import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import '../../styles/v2-plano.css';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
 
@@ -179,6 +180,10 @@ export default function PlanoScreen({ onClose }) {
   const [mealDay, setMealDay] = useState(null);
 
   const planWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
+  // Até os planos chegarem, «A carregar…» em vez de «Sem plano acordado» (21.ª crítica, n.º 1 e 12).
+  const planosLidos = useSlicesReady(['plans', 'planItems', 'races']);
+  // Com os planos lidos e um plano em curso, mostra-se mesmo com as provas presas (revisão de 77a398b4).
+  const planosBaseLidos = useSlicesReady(['plans', 'planItems']);
   /* Com os planos: um cancelado que o sistema arrumou (bloco antigo
      fechado, prova antecipada) sai do dia, e um plano sem prova conta como
      escrito até ao fim — ver buildPlanDays (pedido 2026-09-26). */
@@ -369,13 +374,23 @@ export default function PlanoScreen({ onClose }) {
   };
 
   /* O título como os outros ecrãs v2 (ScreenTitleV2: o voltar e o nome), e o período por baixo. */
-  const Header = ({ subtitle }) => (
+  /* Uma função, não um componente (revisão de 77a398b4): criado dentro do ecrã, cada render era um tipo novo, o
+     título montava outra vez quando os dados chegavam e o foco caía no body. */
+  const header = (subtitle) => (
     <>
       <ScreenTitleV2 title="O plano" onBack={() => onClose?.()} />
       {subtitle && <p className="v2-sub v2-plano-sub">{subtitle}</p>}
     </>
   );
 
+  if (!planosBaseLidos || (!planWindow && !planosLidos)) {
+    return (
+      <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
+        {header()}
+        <ACarregar className="v2-plano-panel v2-plano-empty" testId="plano-loading" />
+      </div>
+    );
+  }
   if (!planWindow) {
     // O mesmo texto do "O que faço hoje" (DayPlanCard, noPlanCopy): com uma
     // proposta por decidir, ela aponta para a proposta em vez de pedir outra,
@@ -386,7 +401,7 @@ export default function PlanoScreen({ onClose }) {
     });
     return (
       <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
-        <Header />
+        {header()}
         <section className="v2-plano-panel v2-plano-empty">
           <h2 className="v2-plano-empty-t">{copy.title}</h2>
           <p className="v2-plano-empty-b">
@@ -413,7 +428,7 @@ export default function PlanoScreen({ onClose }) {
 
   return (
     <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
-      <Header subtitle={subtitle} />
+      {header(subtitle)}
 
       <div className="v2-plano-panel v2-plano-stats">
         <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões do plano" />

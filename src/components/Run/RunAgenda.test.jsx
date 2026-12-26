@@ -898,6 +898,14 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     expect(useAppStore.getState().raceHubFocus).toBeNull();
   });
 
+  // 21.ª crítica, n.º 29: «Falta a distância da prova.» no hub leva aos Detalhes, com o foco no campo da distância.
+  it('aberto com o foco «distancia», passa aos Detalhes e o foco vai para a distância', async () => {
+    useAppStore.setState({ raceHubFocus: { raceId: 'race-1', focus: 'distancia' } });
+    renderAgenda();
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('ra-distancia')), { timeout: 1500 });
+  });
+
   // Revisão de e5b4cea9: depois da partida, o plano está num <details> fechado; o foco «plano» abre-o.
   it('com o foco «plano» e o plano num <details> fechado, abre-o antes do scroll', async () => {
     const details = document.createElement('details');

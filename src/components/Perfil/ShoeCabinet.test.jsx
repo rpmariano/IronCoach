@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -86,6 +86,24 @@ describe('ShoeCabinet', () => {
     renderCabinet();
     expect(screen.getByText('Aposentadas')).toBeInTheDocument();
     expect(screen.getByText('Nike Vaporfly 3')).toBeInTheDocument();
+  });
+
+  // 21.ª crítica, n.º 31: a guardar, o «Guardar» desativava-se e o foco caía no início da página.
+  it('a guardar, o «Guardar» continua focável e não grava duas vezes', async () => {
+    let fim;
+    addShoe.mockImplementationOnce(() => new Promise((r) => { fim = r; }));
+    seed({ shoes: [] });
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    const botao = screen.getByRole('button', { name: 'Guardar' });
+    fireEvent.click(botao);
+    await waitFor(() => expect(botao).toHaveAttribute('aria-disabled', 'true'));
+    expect(botao).not.toBeDisabled();
+    fireEvent.click(botao);
+    expect(addShoe).toHaveBeenCalledTimes(1);
+    await act(async () => { fim(true); });
   });
 
   it('grava um par novo com os campos do formulário', async () => {
@@ -270,6 +288,22 @@ describe('ShoeCabinet', () => {
     expect(deleteShoe).not.toHaveBeenCalled();
   });
 
+  // 21.ª crítica, n.º 44: aposentar ou reativar falhava em silêncio.
+  it('aposentar que falha diz «Não consegui guardar. Tenta de novo.»', async () => {
+    updateShoe.mockResolvedValueOnce(false);
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Aposentar/ }));
+    expect(await screen.findByText('Não consegui guardar. Tenta de novo.')).toBeInTheDocument();
+    expect(screen.queryByText('Par aposentado')).toBeNull();
+  });
+
+  it('o contrário: aposentar que guarda não diz que falhou', async () => {
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Aposentar/ }));
+    expect(await screen.findByText('Par aposentado')).toBeInTheDocument();
+    expect(screen.queryByText('Não consegui guardar. Tenta de novo.')).toBeNull();
+  });
+
   // 18.ª crítica, P2: com «Anular», como a Despensa e a Memória; era uma janela e um DELETE imediato.
   it('apagar sai já do armário com «Anular» e o nome no aviso; só se apaga quando o aviso acaba', async () => {
     vi.useFakeTimers();
@@ -291,5 +325,24 @@ describe('ShoeCabinet', () => {
     await act(async () => { vi.advanceTimersByTime(9000); });
     expect(deleteShoe).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+/* 21.ª crítica, n.º 1 e 12: com as sapatilhas ainda a carregar, o armário dizia-se vazio. */
+describe('ShoeCabinet — a carregar', () => {
+  afterEach(() => useAppStore.setState({ dataPending: false, loadedSlices: {} }));
+
+  it('até as sapatilhas chegarem: «A carregar…», sem «Ainda não tens sapatilhas»', () => {
+    seed({ shoes: [], dataPending: true, loadedSlices: {} });
+    renderCabinet();
+    expect(screen.getByTestId('shoes-loading')).toHaveTextContent('A carregar…');
+    expect(screen.queryByText(/Ainda não tens sapatilhas/)).toBeNull();
+  });
+
+  it('o contrário: lidas e sem nenhuma, o vazio de sempre', () => {
+    seed({ shoes: [], dataPending: true, loadedSlices: { shoes: true } });
+    renderCabinet();
+    expect(screen.queryByTestId('shoes-loading')).toBeNull();
+    expect(screen.getByText(/Ainda não tens sapatilhas/)).toBeInTheDocument();
   });
 });

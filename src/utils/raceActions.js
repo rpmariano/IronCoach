@@ -7,10 +7,11 @@ import { useAppStore } from '../store';
    · kind 'openRacePlan': o hub, já no plano dos ritmos;
    · kind 'openRaceGoal': os Detalhes da prova, onde se marca o objetivo;
    · kind 'openRaceTime': os Detalhes, com «Mais dados» aberto e o foco na hora de partida;
+   · kind 'openRaceDistance': os Detalhes, com o foco na distância (21.ª crítica, n.º 29);
    · o resto ('openRace', ou sem kind): o hub. */
 
 /** O foco do hub de cada kind (RunAgenda lê-o em `raceHubFocus` e limpa-o). */
-export const RACE_HUB_FOCUS = { openRacePlan: 'plano', openRaceGoal: 'objetivo', openRaceTime: 'hora' };
+export const RACE_HUB_FOCUS = { openRacePlan: 'plano', openRaceGoal: 'objetivo', openRaceTime: 'hora', openRaceDistance: 'distancia' };
 
 /** Corre a ação. `onOpenRace(id)`: quem abre o hub (sem ele, o store). */
 export function runRaceAction(action, { onOpenRace = null } = {}) {

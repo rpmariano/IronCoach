@@ -20,6 +20,7 @@ import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
+import { releasePassedInsights } from '../utils/insightState';
 
 /* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
    answerPlan). O ecrã lê-as em `planAnswering`. */
@@ -34,10 +35,14 @@ const dropPlanAnswers = (userId) => {
   [...planAnswers.values()].filter((e) => e.user !== userId).forEach((e) => e.expire());
   lostAnswers.clear();
 };
-/* A ordem das releituras dos planos (revisão de cfd45c37): uma releitura antiga que chegava depois da resposta voltava
-   a pôr o plano em «proposto». Conta-se cada pedido; só escreve a última pedida, e nenhuma pedida antes de uma resposta
-   dada (answerPlan marca `planosAntesDaResposta`). Uma ultrapassada devolve o que a última devolver. */
-const releiturasDosPlanos = { pedidas: 0, antesDaResposta: 0, ultima: null };
+/* A ordem das releituras dos planos (revisão de cfd45c37; revista na de 04d2c65d): uma releitura antiga que chegava
+   depois da resposta voltava a pôr o plano em «proposto». Conta-se cada pedido e guarda-se a última que ESCREVEU:
+   - uma pedida antes dela não escreve e devolve o que essa escrita trouxe (nunca espera por uma posterior: se essa
+     falhasse ou ficasse pendurada, a folha dizia «Plano aceite» com o store em «proposto», ou ficava em «A guardar…»);
+   - uma pedida antes de uma resposta confirmada também não escreve (devolve null). A marca põe-se só com a escrita da
+     resposta confirmada, nas releituras da própria resposta (`depoisDaResposta`): uma resposta que falha, ou um
+     segundo answerPlan igual, não deita fora uma releitura legítima. */
+const releiturasDosPlanos = { pedidas: 0, antesDaResposta: 0, escrita: { seq: 0, plans: null } };
 
 /* O que ficou de uma resposta a uma proposta (answerPlan). */
 const PLAN_ANSWER = Object.freeze({
@@ -394,6 +399,13 @@ export const useAppStore = create((set, get) => ({
     // Guarda na cache local tambem para nao se perder ao fechar a app
     const next = { ...s.insightStates, [insightId]: state };
     localStorage.setItem('ironcoach_insight_states', JSON.stringify(next));
+    return { insightStates: next };
+  }),
+  // Passada a condição, o «Percebi» sai (21.ª crítica, n.º 7; utils/insightState.js, releasePassedInsights).
+  releaseInsightStates: (activeIds) => set((s) => {
+    const next = releasePassedInsights(s.insightStates, activeIds);
+    if (!next) return {};
+    try { localStorage.setItem('ironcoach_insight_states', JSON.stringify(next)); } catch { /* sem storage */ }
     return { insightStates: next };
   }),
   // "Agora não" (pedido 2026-09-27): o insight sai do botão e da janela até
@@ -753,11 +765,12 @@ export const useAppStore = create((set, get) => ({
 
   // Recarrega planos e itens — usado pelo Coach quando a resposta criou uma
   // proposta (plan_proposed), para o Início a mostrar sem refrescar a página.
-  reloadCoachPlans: () => {
+  reloadCoachPlans: ({ depoisDaResposta = false } = {}) => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return Promise.resolve(undefined);
     const seq = ++releiturasDosPlanos.pedidas;
-    const promise = (async () => {
+    if (depoisDaResposta) releiturasDosPlanos.antesDaResposta = seq - 1;
+    return (async () => {
     const [{ data: plans, error: plansError }, { data: items, error: itemsError }] = await Promise.all([
       supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false }),
       supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true }),
@@ -770,15 +783,14 @@ export const useAppStore = create((set, get) => ({
     // acabou de recusar — aceitá-la ficava 'aceite' (revisão de fdd212f).
     if (plansError || itemsError) return null;
     if ((get().session?.user?.id || get().profile?.id) !== userId) return null;
-    // Pediu-se outra depois desta: vale a dessa (que pode já ter escrito o plano respondido).
-    if (seq < releiturasDosPlanos.pedidas) return releiturasDosPlanos.ultima.promise;
-    // Pedida antes de uma resposta dada: pode trazer a proposta ainda por responder.
+    // Uma pedida depois desta já escreveu: vale o que essa trouxe.
+    if (seq < releiturasDosPlanos.escrita.seq) return releiturasDosPlanos.escrita.plans;
+    // Pedida antes de uma resposta confirmada: pode trazer a proposta ainda por responder.
     if (seq <= releiturasDosPlanos.antesDaResposta) return null;
     set({ coachPlans: plans || [], coachPlanItems: items || [] });
+    releiturasDosPlanos.escrita = { seq, plans };
       return plans;
     })();
-    releiturasDosPlanos.ultima = { seq, promise };
-    return promise;
   },
 
   /* Depois de apagar uma corrida. O trigger da BD
@@ -892,6 +904,7 @@ export const useAppStore = create((set, get) => ({
   // A Carol escreve-os pela ferramenta save_coach_note; o atleta lê, corrige
   // e acrescenta os seus aqui — é memória partilhada, não um registo dela.
   coachNotes: [],
+  coachNotesReadFor: null,
 
   reloadCoachNotes: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
@@ -902,9 +915,11 @@ export const useAppStore = create((set, get) => ({
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    if (error) { console.error('Error loading coach notes:', error); return []; }
+    // Uma falha conta como lida, como antes: o aviso de falha é o n.º 2, à espera do Rui.
+    if (error) { console.error('Error loading coach notes:', error); if (still()) set({ coachNotesReadFor: userId }); return []; }
     if (!still()) return [];
-    set({ coachNotes: data || [] });
+    // De que conta já se leram (21.ª crítica, n.º 1 e 12): até lá, a Memória diz «A carregar…», não «Ainda sem notas».
+    set({ coachNotes: data || [], coachNotesReadFor: userId });
     return data || [];
   },
 
@@ -1167,8 +1182,6 @@ export const useAppStore = create((set, get) => ({
      mesma resposta. Ao aceitar, se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e
      mostra-as. Recusar recusa todas as que houver. */
   answerPlan: (planId, accept, { partes = null } = {}) => {
-    // As releituras dos planos pedidas até aqui já não escrevem (ver releiturasDosPlanos).
-    releiturasDosPlanos.antesDaResposta = releiturasDosPlanos.pedidas;
     // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
     [...planAnswers.values()].filter((e) => Date.now() - e.at >= PLAN_ANSWER_MAX_MS).forEach((e) => e.expire());
     const running = planAnswers.get(planId);
@@ -1263,7 +1276,7 @@ export const useAppStore = create((set, get) => ({
       const accepted = !plan || plan.status === 'aceite';
       if (plan?.status === 'proposto') run.answer = { ok: false, reason: PLAN_ANSWER.A_MEIO };
       else run.answer = accepted ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true } : { ok: !accept, reason: PLAN_ANSWER.RECUSADA, already: true };
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       return still() ? run.answer : failed();
     };
     /* Antes de escrever: a proposta ainda está por responder, e ainda tem os treinos
@@ -1346,7 +1359,7 @@ export const useAppStore = create((set, get) => ({
       if (Array.isArray(rejected) && !rejected.some((p) => p.id === planId)) return answeredElsewhere();
       if (!still()) return failed();
       run.answer = { ok: true, reason: PLAN_ANSWER.RECUSADA };
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       return run.answer;
     }
 
@@ -1384,7 +1397,7 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return failed();
       markAccepted();
       if (trainingId) await dropKept(trainingId, still);
-      await get().reloadCoachPlans();
+      await get().reloadCoachPlans({ depoisDaResposta: true });
       if (!still()) return failed();
       get().loadDailySummary({ force: true }).catch(() => {});
       return run.answer;
@@ -2440,6 +2453,22 @@ export const useAppStore = create((set, get) => ({
      só entra aqui no set único do fim do orçamento (ou quando tudo chega,
      se for antes). Até lá isto fica vazio — ver sliceReady. */
   loadedSlices: {},
+  /* As fatias do carregamento inicial que falharam (21.ª crítica, n.º 2), { fatia: true }. Uma falha conta como
+     chegada para os gráficos (loadedSlices), mas a conta não se dá por nova enquanto houver alguma (isFirstDay). */
+  failedSlices: {},
+  /** Repete só as fatias que falharam. Com um carregamento a meio, espera por ele. */
+  retryFailedSlices: () => {
+    const userId = get().session?.user?.id;
+    if (!userId) return Promise.resolve();
+    if (initialLoad && initialLoad.userId === userId) return initialLoad.promise;
+    const only = new Set(Object.keys(get().failedSlices || {}));
+    if (!only.size) return Promise.resolve();
+    const promise = runInitialLoad(set, get, userId, { only })
+      .catch((err) => console.error('Error retrying failed slices:', err))
+      .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
+    initialLoad = { userId, promise };
+    return promise;
+  },
   loadInitialData: (userId, { join = false } = {}) => {
     // Uma gravação que acabou depois de outra conta entrar pedia os dados de quem saiu, e limpava os de quem está.
     const active = get().session?.user?.id;
@@ -2462,10 +2491,11 @@ const sliceSeq = {}; // por fatia, o carregamento que a escreveu por último
 
 const EMPTY_DATA = {
   profile: null, isAdmin: false, meals: [], runs: [], gymSessions: [], bodyAssessments: [], waterLogs: [], goalHistory: [],
-  coachMessages: [], coachSuggestions: [], coachLoading: false, coachIntent: null, coachNotes: [], dailySummaryLoading: false, raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
+  coachMessages: [], coachSuggestions: [], coachLoading: false, coachIntent: null, coachNotes: [], coachNotesReadFor: null, dailySummaryLoading: false, raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
   percentileSnapshots: [], leaderboardEntries: [],
   trainingLoadedFor: null,
   loadedSlices: {},
+  failedSlices: {},
   cup: CUP_EMPTY,
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
@@ -2577,8 +2607,12 @@ export function keepTransientCoachMessages(fromDb, current) {
   return keep.length ? [...fromDb, ...keep] : fromDb;
 }
 
-async function runInitialLoad(set, get, userId) {
-  const seq = ++loadSeq;
+async function runInitialLoad(set, get, userId, { only = null } = {}) {
+  /* Repetir as fatias que falharam (`only`) não é um carregamento novo (revisão de 3d4bf6bc): não mexe no dataPending
+     nem no completeUserId, e partilha o número do carregamento em curso, para o fim deste (ou o prazo) continuar a
+     valer. Antes, a repetição desligava o dataPending com outras fatias ainda presas. */
+  const retry = !!only;
+  const seq = retry ? loadSeq : ++loadSeq;
   // Só se limpa quando havia OUTRA conta carregada. No arranque a frio o
   // store já está vazio, e um set de listas vazias (arrays novos) fazia o
   // dailySummaryRefresh tomá-las como ponto de partida: as corridas que
@@ -2592,79 +2626,84 @@ async function runInitialLoad(set, get, userId) {
 
   // [fatia, pedido, o que escrever com o resultado]. Um erro nunca escreve:
   // fica o que já lá estava (vazio, se a conta mudou).
-  const jobs = [
-    ['profile', supabase.from('profiles').select('*').eq('id', userId).single(),
+  const allJobs = [
+    ['profile', () => (supabase.from('profiles').select('*').eq('id', userId).single()),
       (data) => (data ? { profile: data, isAdmin: data.is_admin } : null)],
     /* meals, runs, workout_sessions, body_assessments e water_logs paginam
        (fetchAllPaged): o PostgREST corta em 1000 linhas. A ordem é a de
        sempre, com `id` como desempate para as páginas não se sobreporem. */
-    ['meals', fetchAllPaged(() => supabase.from('meals').select('*, meal_items(*)').eq('user_id', userId).order('date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false })),
+    ['meals', () => (fetchAllPaged(() => supabase.from('meals').select('*, meal_items(*)').eq('user_id', userId).order('date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ meals: list(data) })],
     // Corridas e ginásio juntos: o dailySummaryRefresh toma a primeira lista
     // que chega como ponto de partida — uma sem a outra fazia a segunda
     // parecer treinos novos e pedia um resumo ao modelo em vão.
-    ['training', both(
+    ['training', () => (both(
       fetchAllPaged(() => supabase.from('runs').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
       fetchAllPaged(() => supabase.from('workout_sessions').select('*, workout_session_sets(*)').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
-    ), (data) => ({ runs: list(data[0]), gymSessions: list(data[1]), trainingLoadedFor: userId })],
-    ['bodyAssessments', fetchAllPaged(() => supabase.from('body_assessments').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false })),
+    )), (data) => ({ runs: list(data[0]), gymSessions: list(data[1]), trainingLoadedFor: userId })],
+    ['bodyAssessments', () => (fetchAllPaged(() => supabase.from('body_assessments').select('*').eq('user_id', userId).order('date', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ bodyAssessments: list(data) })],
-    ['waterLogs', fetchAllPaged(() => supabase.from('water_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false })),
+    ['waterLogs', () => (fetchAllPaged(() => supabase.from('water_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }))),
       (data) => ({ waterLogs: list(data) })],
     // O histórico de objetivos (#51, F3): lido uma vez com o resto, para a
     // Nutrição (e as vistas pré-calculadas) o terem pronto antes de entrar.
     // Poucas linhas (uma por mudança de objetivos): sem paginação.
-    ['goalHistory', queryGoalHistory(userId), (data) => ({ goalHistory: list(data) })],
-    ['coachMessages', supabase.from('coach_messages').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
+    ['goalHistory', () => (queryGoalHistory(userId)), (data) => ({ goalHistory: list(data) })],
+    ['coachMessages', () => (supabase.from('coach_messages').select('*').eq('user_id', userId).order('created_at', { ascending: true })),
       (data) => ({ coachMessages: keepTransientCoachMessages(list(data), get().coachMessages) })],
-    ['raceEvents', supabase.from('race_events').select('*').eq('user_id', userId).order('date', { ascending: true }),
+    ['raceEvents', () => (supabase.from('race_events').select('*').eq('user_id', userId).order('date', { ascending: true })),
       (data) => ({ raceEvents: list(data) })],
-    ['coachPlans', supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false }),
+    ['coachPlans', () => (supabase.from('coach_plans').select('*').eq('user_id', userId).order('period_start', { ascending: false })),
       (data) => ({ coachPlans: list(data) })],
     /* As propostas de objetivos chegam com as mensagens. Relatado a
        2026-10-01: o atleta saiu da app com a Carol a pensar; ao voltar, a
        recarga trouxe a mensagem dela ("enviei uma proposta…") mas não a
        proposta — só o Coach a lia, ao montar — e o "Objetivos por rever"
        não aparecia. Mesma consulta de reloadCoachGoalProposals. */
-    ['coachGoalProposals', supabase.from('coach_goal_proposals').select('*').eq('user_id', userId).eq('status', 'proposto').order('created_at', { ascending: false }),
+    ['coachGoalProposals', () => (supabase.from('coach_goal_proposals').select('*').eq('user_id', userId).eq('status', 'proposto').order('created_at', { ascending: false })),
       (data) => ({ coachGoalProposals: list(data) })],
-    ['coachPlanItems', supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true }),
+    ['coachPlanItems', () => (supabase.from('coach_plan_items').select('*').eq('user_id', userId).order('planned_date', { ascending: true })),
       (data) => ({ coachPlanItems: list(data) })],
-    ['shoes', supabase.from('shoes').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    ['shoes', () => (supabase.from('shoes').select('*').eq('user_id', userId).order('created_at', { ascending: false })),
       (data) => ({ shoes: list(data) })],
     /* O resumo é o do dia de Lisboa, o mesmo que o servidor grava; sem o
        de hoje, o de outro dia sai do store — não fica lá a passar por o de
        hoje (pedido 2026-09-26; o cartão da Carol já o ignora). */
-    ['dailySummary', supabase.from('coach_daily_summary').select('*').eq('user_id', userId).eq('date', lisbonTodayISO()).maybeSingle(),
+    ['dailySummary', () => (supabase.from('coach_daily_summary').select('*').eq('user_id', userId).eq('date', lisbonTodayISO()).maybeSingle()),
       (data) => (data ? { dailySummary: data } : (get().dailySummary && get().dailySummary.date !== lisbonTodayISO() ? { dailySummary: null } : null))],
     // 120 dias: o ciclo precisa de 90 para dizer alguma coisa.
-    ['dailyCheckins', supabase.from('daily_checkins').select('*').eq('user_id', userId)
+    ['dailyCheckins', () => (supabase.from('daily_checkins').select('*').eq('user_id', userId)
       .gte('date', new Date(Date.now() - 119 * 86400000).toISOString().slice(0, 10))
-      .order('date', { ascending: true }),
+      .order('date', { ascending: true })),
       (data) => ({ dailyCheckins: list(data) })],
     // O que já foi mostrado e dispensado, em qualquer dispositivo (ação 5.1).
     // Em erro ficam os conjuntos que já havia: um falhanço passageiro numa
     // recarga não pode fazer a app esquecer o que já saudou.
-    ['impressions', queryImpressionKeys(userId), (data) => () => applyImpressionRows(set, get, data)],
+    ['impressions', () => (queryImpressionKeys(userId)), (data) => () => applyImpressionRows(set, get, data)],
     // A Vitrina. Separados: um erro nas tabelas (ex.: antes da migração) não
     // pode apagar as distribuições. As colunas nomeadas são obrigatórias — os
     // GRANTs por coluna recusam um select('*') em percentile_snapshots.
-    ['percentileSnapshots', supabase.from('percentile_snapshots')
+    ['percentileSnapshots', () => (supabase.from('percentile_snapshots')
       .select('metric, age_band, gender, terrain, window_start, window_end, n_band, boundaries, computed_at')
-      .eq('metric', 'plan_execution').order('window_start', { ascending: false }).limit(400),
+      .eq('metric', 'plan_execution').order('window_start', { ascending: false }).limit(400)),
       (data) => ({ percentileSnapshots: list(data) })],
-    ['leaderboardEntries', supabase.from('leaderboard_entries')
+    ['leaderboardEntries', () => (supabase.from('leaderboard_entries')
       .select('window_start, window_end, rank, score, age_band, gender, terrain')
-      .eq('user_id', userId).order('window_start', { ascending: false }).limit(8),
+      .eq('user_id', userId).order('window_start', { ascending: false }).limit(8)),
       (data) => ({ leaderboardEntries: list(data) })],
   ];
+  /* Os pedidos só se fazem aqui (21.ª crítica, n.º 2): repetir as fatias que falharam (`only`) não volta a pedir as
+     que chegaram bem. */
+  const jobs = allJobs
+    .filter(([slice]) => !only || only.has(slice))
+    .map(([slice, request, toPatch]) => [slice, request(), toPatch]);
 
   // dataPending só no primeiro carregamento completo de cada conta: num
   // regresso à app os dados que já lá estão chegam para tirar conclusões, e
   // fazê-lo subir e descer voltava a disparar o que espera por ele.
   // Uma troca de conta é sempre um primeiro carregamento, mesmo que essa
   // conta já tenha estado completa antes (A → B → A).
-  const firstForUser = completeUserId !== userId || switching;
+  const firstForUser = !retry && (completeUserId !== userId || switching);
   if (switching) dropPlanAnswers(userId);
   if (switching || firstForUser) set({ ...(switching ? EMPTY_DATA : {}), ...(firstForUser ? { dataPending: true } : {}) });
   // Auditoria B2: na troca de conta, os rascunhos da anterior saem; ao entrar, os antigos sem conta na chave também.
@@ -2684,9 +2723,20 @@ async function runInitialLoad(set, get, userId) {
   let inTime = true;
   const onTime = {};
   const settledOnTime = new Set(); // fatias que responderam (bem ou mal) dentro do prazo
+  const failedOnTime = new Set(); // e, dessas, as que falharam
+  /* As fatias que falharam (21.ª crítica, n.º 2): continuam a contar como chegadas para os gráficos (loadedSlices),
+     mas a conta não se dá por nova (isFirstDay) e retryFailedSlices repete só estas. */
+  const markFailed = (slice, failed) => {
+    if (!canWrite(slice)) return;
+    const atual = get().failedSlices || {};
+    if (!!atual[slice] === failed) return;
+    const next = { ...atual };
+    if (failed) next[slice] = true; else delete next[slice];
+    set({ failedSlices: next });
+  };
   const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= seq;
   const done = () => {
-    if (seq !== loadSeq) return {};
+    if (seq !== loadSeq || retry) return {};
     completeUserId = userId;
     return firstForUser ? { dataPending: false } : {};
   };
@@ -2712,12 +2762,12 @@ async function runInitialLoad(set, get, userId) {
         if (canWrite(slice)) sliceSeq[slice] = seq;
         // Falhou: não há mais nada a esperar desta fatia — conta como
         // chegada (o gráfico anima com o que há, não fica 45 s à espera).
-        if (inTime) settledOnTime.add(slice);
-        else writeLate(slice, null);
+        if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
+        else { writeLate(slice, null); markFailed(slice, true); }
         return;
       }
       if (inTime) { onTime[slice] = toPatch(res?.data); settledOnTime.add(slice); }
-      else writeLate(slice, toPatch(res?.data));
+      else { writeLate(slice, toPatch(res?.data)); markFailed(slice, false); }
     })
     .catch((err) => {
       console.warn(`Carregamento inicial (${slice}):`, err);
@@ -2725,9 +2775,9 @@ async function runInitialLoad(set, get, userId) {
       // também é "nada mais a esperar desta fatia" — igual ao caminho de
       // erro acima. Antes ficava fora de loadedSlices e o gráfico esperava
       // que o dataPending descesse (até 45 s).
-      if (inTime) settledOnTime.add(slice);
+      if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
       else {
-        try { writeLate(slice, null); } catch { /* nada a fazer */ }
+        try { writeLate(slice, null); markFailed(slice, true); } catch { /* nada a fazer */ }
       }
     })
     .finally(() => {
@@ -2745,11 +2795,14 @@ async function runInitialLoad(set, get, userId) {
   // e os ecrãs veem uma mudança, não treze).
   const merged = {};
   let loadedSlices = null;
+  let failedSlices = null;
   for (const [slice] of jobs) {
     const patch = onTime[slice];
     if (settledOnTime.has(slice) && canWrite(slice)) {
       loadedSlices = loadedSlices || { ...get().loadedSlices };
       loadedSlices[slice] = true;
+      failedSlices = failedSlices || { ...(get().failedSlices || {}) };
+      if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
     }
     if (!patch || !canWrite(slice)) continue;
     sliceSeq[slice] = seq;
@@ -2757,6 +2810,7 @@ async function runInitialLoad(set, get, userId) {
     else Object.assign(merged, shareUnchanged(patch, get()));
   }
   if (loadedSlices) merged.loadedSlices = loadedSlices;
+  if (failedSlices) merged.failedSlices = failedSlices;
   if (pending === 0) Object.assign(merged, done());
   set(merged);
 }

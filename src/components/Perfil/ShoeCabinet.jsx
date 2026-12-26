@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useImperativeHandle, forwardRef } from 'react';
 import { Footprints, Plus, Pencil, Trash2, Archive, RotateCcw, Sparkles, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../store';
+import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
@@ -83,6 +84,8 @@ function shoeProblem(key, form) {
    texto, e o formulário com os botões do v2. */
 const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const { shoes, runs, profile, addShoe, updateShoe, deleteShoe } = useAppStore();
+  // Até as sapatilhas chegarem, «A carregar…» em vez de «Ainda não tens sapatilhas» (21.ª crítica, n.º 1 e 12).
+  const sapatilhasLidas = useSlicesReady(['shoes']);
   const { showToast } = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -257,6 +260,9 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       showUndoToast(showToast, retiring ? 'Par aposentado' : 'Par de volta ao ativo', () => updateShoe(shoe.id, {
         status: shoe.status || 'ativa', retired_at: shoe.retired_at || null,
       }));
+    } else {
+      // Falhava em silêncio: o par ficava como estava, sem uma palavra (21.ª crítica, n.º 44).
+      showToast('Não consegui guardar. Tenta de novo.', 'error');
     }
   };
 
@@ -304,7 +310,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         a entressola mais depressa.
       </p>
 
-      {active.length === 0 && retired.length === 0 && (
+      {!sapatilhasLidas && active.length === 0 && retired.length === 0 && <ACarregar className="v2-pfs-empty" testId="shoes-loading" />}
+      {sapatilhasLidas && active.length === 0 && retired.length === 0 && (
         <p className="v2-pfs-empty">
           Ainda não tens sapatilhas no armário. Adiciona um par para
           começares a contar os km.
@@ -453,8 +460,10 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             <button
               ref={saveBtnRef}
               type="button"
-              onClick={handleSave}
-              disabled={saving || askingCarol}
+              // A guardar, focável (21.ª crítica, n.º 31): desativado, o foco caía no início da página.
+              onClick={() => { if (!saving) handleSave(); }}
+              disabled={askingCarol}
+              aria-disabled={saving || undefined}
               aria-busy={saving || undefined}
               className="v2-pfs-btn is-primary"
             >

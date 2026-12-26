@@ -10,7 +10,8 @@ import { todayISO } from '../../lib/utils';
 import { useToast } from '../shared/ToastProvider';
 import { useHapticOnOpen } from '../../utils/haptics';
 import { raceHasResult, raceResultRuns, clearRaceResult } from '../../utils/raceResultClear';
-import { deleteRecordWithUndo } from '../../utils/recordDeletion';
+import { deleteRecordWithUndo, hideForUndo, restoreHidden, commitHidden } from '../../utils/recordDeletion';
+import { supabase } from '../../lib/supabase';
 
 /* Apagar numa prova (bug de 2026-11-15: a atleta queria refazer o tempo e apagou a prova inteira).
    Regras do Rui — dois diálogos, cada um no seu sítio:
@@ -26,15 +27,34 @@ const fmtDay = (iso) => {
 const fmtKm = (km) => (Number(km) > 0 ? `${String(Math.round(Number(km) * 100) / 100).replace('.', ',')} km` : '');
 const runLabel = (run) => [fmtDay(run?.date), fmtKm(run?.distance_km)].filter(Boolean).join(' · ');
 
+/* O «Anular» do «Eliminar registo» (21.ª crítica, n.º 27): a prova volta ao estado, ao balanço e à data do balanço
+   de antes, e as corridas à ligação e aos detalhes de antes. Devolve se correu bem. */
+async function restoreRaceResult(prova, runs, userId) {
+  if (userId !== 'demo-user') {
+    const back = { status: prova.status ?? 'concluida', coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null };
+    const { error } = await Promise.resolve(supabase.from('race_events').update(back).eq('id', prova.id).eq('user_id', userId)).catch((err) => ({ error: err }));
+    if (error) return false;
+    for (const r of runs) {
+      const { error: e } = await Promise.resolve(supabase.from('runs').update({ race_id: r.race_id ?? null, details: r.details ?? null }).eq('id', r.id).eq('user_id', userId)).catch((err) => ({ error: err }));
+      if (e) return false;
+    }
+  }
+  const now = useAppStore.getState();
+  now.setRaceEvents((now.raceEvents || []).map((e) => (e.id === prova.id ? { ...e, status: prova.status, coach_balance: prova.coach_balance ?? null, coach_balance_at: prova.coach_balance_at ?? null } : e)));
+  now.setRuns((now.runs || []).map((r) => { const a = runs.find((x) => x.id === r.id); return a ? { ...r, race_id: a.race_id ?? null, details: a.details ?? null } : r; }));
+  return true;
+}
+
 export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId = null, onClose, onCleared, onDeleted, keepScrollOnBack = false }) {
   const { runs, profile, session, coachPlans } = useAppStore();
   const { showToast } = useToast();
   const userId = session?.user?.id || profile?.id;
-  const [runChoice, setRunChoice] = useState('delete');
+  // «Eliminar só o resultado» por omissão (21.ª crítica, n.º 27, decisão do Rui): era a corrida, e de vez.
+  const [runChoice, setRunChoice] = useState('keep');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (isOpen) { setRunChoice('delete'); setBusy(false); }
+    if (isOpen) { setRunChoice('keep'); setBusy(false); }
   }, [isOpen, race?.id]);
   useHapticOnOpen(isOpen && !!race, 'warn');
 
@@ -48,19 +68,41 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
   const nome = race.name ? `«${race.name}»` : 'A prova';
 
   if (mode === 'registo') {
+    /* Com «Anular», como os outros registos (21.ª crítica, n.º 27). O resultado sai já, porque se desfaz no servidor
+       (a prova e as corridas voltam ao que eram). As corridas a eliminar só saem das listas: no servidor
+       eliminam-se quando o aviso acabar (recordDeletion), e «Anular» repõe-nas com o resultado. */
     const doClear = async () => {
+      const st = useAppStore.getState();
+      const antesProva = (st.raceEvents || []).find((e) => e.id === race.id) || race;
+      const antesRuns = resultRuns.map((r) => (st.runs || []).find((x) => x.id === r.id) || r);
       setBusy(true);
       const deleteRuns = runChoice === 'delete';
-      const res = await clearRaceResult({ race, userId, deleteRuns, runId });
+      const res = await clearRaceResult({ race, userId, deleteRuns: false, runId });
       setBusy(false);
       if (!res.ok) { showToast(res.message, 'error'); return; }
-      showToast(deleteRuns ? 'Registo eliminado. A prova voltou a agendada.' : 'Resultado eliminado. A corrida ficou como treino.', 'success');
+      const ids = antesRuns.map((r) => r.id);
+      if (deleteRuns) {
+        const agora = useAppStore.getState().runs || [];
+        for (const r of antesRuns) hideForUndo('run', agora.find((x) => x.id === r.id) || r, userId);
+      }
+      let anulado = false;
+      const anular = async () => {
+        anulado = true;
+        if (deleteRuns) ids.forEach((id) => restoreHidden('run', id));
+        if (await restoreRaceResult(antesProva, antesRuns, userId)) { showToast('Anulado.'); return; }
+        showToast('Não consegui guardar. Tenta de novo.', { type: 'error', action: { label: 'Tentar de novo', onClick: anular } });
+      };
+      showToast(deleteRuns ? 'Registo eliminado. A prova voltou a agendada.' : 'Resultado eliminado. A corrida ficou como treino.', {
+        type: 'success',
+        action: { label: 'Anular', onClick: anular },
+        onExpire: () => { if (!anulado && deleteRuns) ids.forEach((id) => commitHidden('run', id, userId, showToast)); },
+      });
       onCleared?.({ deletedRuns: deleteRuns });
       onClose?.();
     };
     const label = resultRuns.length === 1 && runLabel(resultRuns[0]) ? ` (${runLabel(resultRuns[0])})` : '';
     const options = [
-      { key: 'delete', title: `Eliminar a corrida${label}`, help: 'Sai do histórico e dos totais. Não se desfaz.' },
+      { key: 'delete', title: `Eliminar a corrida${label}`, help: 'Sai do histórico e dos totais. Podes anular logo a seguir.' },
       { key: 'keep', title: 'Eliminar só o resultado', help: 'A corrida fica no histórico, como treino, sem o tempo oficial nem a classificação.' },
     ];
     return (

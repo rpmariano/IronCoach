@@ -250,15 +250,18 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
         >
           {saveFailed?.final
             ? `${saveFailed.text} Troca a imagem e guarda outra vez.`
-            : 'Não consegui guardar as memórias. Podes tentar outra vez sem perder nada.'}
+            : `${diplomaOnly ? 'Não consegui guardar o diploma.' : 'Não consegui guardar as memórias.'} Podes tentar outra vez sem perder nada.`}
         </Warning>
       )}
 
       <button
         type="button"
         data-testid="race-memories-save"
-        onClick={save}
-        disabled={!dirty || saving || !loaded}
+        /* A guardar, o botão fica focável (21.ª crítica, n.º 31): desativado, o foco caía no início da página e uma
+           falha deixava quem usa teclado ou leitor de ecrã sem sítio. O segundo toque não guarda outra vez. */
+        onClick={() => { if (!saving) save(); }}
+        disabled={!dirty || !loaded}
+        aria-disabled={saving || undefined}
         className="v2-pvf-btn is-wide v2-pvf-save"
       >
         <Award size={16} aria-hidden="true" /> {saving ? 'A guardar…' : diplomaOnly ? 'Guardar o diploma' : 'Guardar as memórias'}
