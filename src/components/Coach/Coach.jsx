@@ -23,7 +23,7 @@ import { messageMood } from '@formulas/carolMood.ts';
 import RecordConfirmation from '../shared/RecordConfirmation';
 import { planStartMoment } from '../../utils/planStart';
 import { todayISO } from '../../lib/utils';
-import { insightStateForCarol, arrivedSlices, silencesNow } from '../../utils/insightState';
+import { insightStateForCarol, freshSlices, silencesNow } from '../../utils/insightState';
 import { goalsResolver } from '../../utils/goalHistory';
 import { splitIntoBubbles, typingDelayFor, prefersReducedMotion, BUBBLE_GAP_MS } from '../../utils/coachBubbles';
 import { listProactiveTriggers, wasProactiveSent, markProactiveSent, writeRaceBalanceCache } from '../../utils/coachProactive';
@@ -501,9 +501,9 @@ export default function Coach() {
     const active = detectCoachInsights(data, profile);
     const allInsights = withoutCoveredAdherence(active, data, profile?.id);
     const today = todayISO();
-    const { insightSilences, loadedSlices, failedSlices, goalHistory } = useAppStore.getState();
+    const { insightSilences, sliceDays, failedSlices, goalHistory } = useAppStore.getState();
     const { silences } = silencesNow(data, active.map((i) => i.id), insightSilences, {
-      loaded: arrivedSlices(loadedSlices, failedSlices), today, goalsFor: goalsResolver(goalHistory, profile, today),
+      loaded: freshSlices(sliceDays, failedSlices, today), today, goalsFor: goalsResolver(goalHistory, profile, today),
     });
     return allInsights.map(i => ({
       title: i.title,

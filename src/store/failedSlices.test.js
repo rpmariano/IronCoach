@@ -1,3 +1,4 @@
+import { todayISO } from '../lib/utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /* 21.ª crítica, n.º 2: uma fatia do carregamento inicial que falhava contava como chegada, e a conta parecia nova
@@ -76,6 +77,18 @@ describe('failedSlices', () => {
     expect(sliceKnown(s, ['runs'])).toBe(true);
     useAppStore.getState().setSession(null);
     expect(useAppStore.getState().readSlices).toEqual({});
+  });
+  it('sliceDays guarda o dia da última leitura boa; uma releitura falhada noutro dia não o muda, e sair da conta limpa-o', async () => {
+    const id = entrar();
+    await useAppStore.getState().loadInitialData(id);
+    expect(useAppStore.getState().sliceDays.raceEvents).toBe(todayISO());
+    useAppStore.setState({ sliceDays: { raceEvents: '2026-01-01', meals: '2026-01-01' } });
+    net.plan.race_events = { error: { message: 'sem rede' } };
+    await useAppStore.getState().loadInitialData(id);
+    expect(useAppStore.getState().sliceDays.raceEvents).toBe('2026-01-01');
+    expect(useAppStore.getState().sliceDays.meals).toBe(todayISO());
+    useAppStore.getState().setSession(null);
+    expect(useAppStore.getState().sliceDays).toEqual({});
   });
   it('sliceRead é estrito: presa fora do prazo, com o dataPending desligado, não conta', () => {
     const s = { dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {} };

@@ -2501,6 +2501,9 @@ export const useAppStore = create((set, get) => ({
      de conta. Uma releitura que falha com os dados bons no store não tira a marca: «não se sabe» quer dizer
      «nunca lida» (sliceKnown). failedSlices fica para o «Tentar de novo». */
   readSlices: {},
+  /* O dia da última leitura boa de cada fatia, { fatia: 'AAAA-MM-DD' }: ao voltar à app dias depois, os dados são os de
+     então até à releitura, e um «Percebi» não se larga com eles (utils/insightState.js, freshSlices). */
+  sliceDays: {},
   /** Repete só as fatias que falharam. Com um carregamento a meio, espera por ele. */
   retryFailedSlices: () => {
     const userId = get().session?.user?.id;
@@ -2547,6 +2550,7 @@ const EMPTY_DATA = {
   loadedSlices: {},
   failedSlices: {},
   readSlices: {},
+  sliceDays: {},
   cup: CUP_EMPTY,
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
@@ -2804,6 +2808,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     }, DATA_PENDING_MAX_MS);
   }
   let pending = jobs.length;
+  const readDay = todayISO(); // o dia em que se pediu
   let inTime = true;
   const onTime = {};
   const settledOnTime = new Set(); // fatias que responderam (bem ou mal) dentro do prazo
@@ -2831,6 +2836,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     // A fatia chegou (mesmo sem nada a escrever — ex.: sem resumo de hoje):
     // vai para loadedSlices no mesmo set do que escreve (ver sliceReady).
     const loadedSlices = { ...get().loadedSlices, [slice]: true };
+    if (ok) set({ sliceDays: { ...get().sliceDays, [slice]: readDay } });
     if (ok && !get().readSlices?.[slice]) set({ readSlices: { ...(get().readSlices || {}), [slice]: true } });
     if (!patch) { set({ loadedSlices }); return; }
     sliceSeq[slice] = tok;
@@ -2882,6 +2888,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   let loadedSlices = null;
   let failedSlices = null;
   let readSlices = null;
+  let sliceDays = null;
   for (const [slice] of jobs) {
     const patch = onTime[slice];
     if (settledOnTime.has(slice) && canWrite(slice)) {
@@ -2889,7 +2896,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
       loadedSlices[slice] = true;
       failedSlices = failedSlices || { ...(get().failedSlices || {}) };
       if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
-      if (!failedOnTime.has(slice)) { readSlices = readSlices || { ...(get().readSlices || {}) }; readSlices[slice] = true; }
+      if (!failedOnTime.has(slice)) { readSlices = readSlices || { ...(get().readSlices || {}) }; readSlices[slice] = true; sliceDays = sliceDays || { ...get().sliceDays }; sliceDays[slice] = readDay; }
     }
     if (!patch || !canWrite(slice)) continue;
     sliceSeq[slice] = tok;
@@ -2898,7 +2905,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   }
   if (loadedSlices) merged.loadedSlices = loadedSlices;
   if (failedSlices) merged.failedSlices = failedSlices;
-  if (readSlices) merged.readSlices = readSlices;
+  if (readSlices) { merged.readSlices = readSlices; merged.sliceDays = sliceDays; }
   if (pending === 0) Object.assign(merged, done());
   set(merged);
 }

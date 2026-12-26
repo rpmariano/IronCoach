@@ -6,7 +6,7 @@ import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
 import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, divergenceLinesV2, allReasonsFixable } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
-import { isInsightHidden, arrivedSlices } from '../../utils/insightState';
+import { isInsightHidden, freshSlices } from '../../utils/insightState';
 import useInsightSilences from './useInsightSilences';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
 import { dismissProfileIntervention, resolvedProfile } from '../../utils/profileIntervention';
@@ -88,17 +88,17 @@ export default function useCarolNotices() {
   }, [active, data, profile, insightStates, insightSnoozes, today, v2, raceVoice, silences, days]);
 
   /* «Percebi» só até a condição passar (21.ª crítica, n.º 7): o que já não se aplica larga o 'understood', mas só
-     com as fatias que esse aviso lê de facto chegadas (loadedSlices) e não falhadas (revisão de 99d45160). O fim
+     com as fatias que esse aviso lê de facto lidas hoje (sliceDays) e não falhadas (revisão de 99d45160). O fim
      do dataPending não chega: aos 45 s desliga com as refeições ainda presas, e a energia parecia passada. */
-  const loadedSlices = useAppStore((s) => s.loadedSlices);
+  const sliceDays = useAppStore((s) => s.sliceDays);
   const failedSlices = useAppStore((s) => s.failedSlices);
   const releaseInsightStates = useAppStore((s) => s.releaseInsightStates);
   useEffect(() => {
     if (!profile || !releaseInsightStates) return;
-    const loaded = arrivedSlices(loadedSlices, failedSlices);
+    const loaded = freshSlices(sliceDays, failedSlices, today);
     if (!loaded.length) return;
     releaseInsightStates(active.map((i) => i.id), { loaded, silences });
-  }, [loadedSlices, failedSlices, active, profile, releaseInsightStates, silences]);
+  }, [sliceDays, failedSlices, active, profile, today, releaseInsightStates, silences]);
 
   const interventionPending = profile?.coach_intervention_status === 'needed' || profile?.coach_intervention_status === 'in_progress';
 

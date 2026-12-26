@@ -69,8 +69,8 @@ const canRelease = (loaded) => {
   const lidas = loaded ? new Set(loaded) : null;
   return (id) => !lidas || insightSlices(id).every((s) => lidas.has(s));
 };
-/** As fatias chegadas e não falhadas. */
-export const arrivedSlices = (loadedSlices, failedSlices) => Object.keys(loadedSlices || {}).filter((k) => loadedSlices[k] && !failedSlices?.[k]);
+/** As fatias lidas hoje (sliceDays, no store) e sem uma releitura falhada: por ler ou de outro dia, não chegam para largar nada. */
+export const freshSlices = (sliceDays, failedSlices, today) => Object.keys(sliceDays || {}).filter((k) => sliceDays[k] === today && !failedSlices?.[k]);
 
 /* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas. A energia e a carga
    não passam por aqui: o silêncio delas é da família (silencesNow). */
