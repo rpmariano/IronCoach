@@ -15,6 +15,7 @@ const PESSOA = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibil
 let v;        // o comportamento do vídeo falso
 let criados;  // os elementos criados
 let motores;  // os motores abertos
+let rede;     // os pedidos dos ficheiros do motor
 const originais = {};
 
 const sobre = (proto, nome, desc) => {
@@ -31,6 +32,7 @@ beforeEach(() => {
     motores.push(m);
     return m;
   });
+  rede = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }));
   const create = document.createElement.bind(document);
   vi.spyOn(document, 'createElement').mockImplementation((tag, o) => { const el = create(tag, o); criados[tag]?.push(el); return el; });
   URL.createObjectURL = vi.fn(() => 'blob:video');
@@ -52,7 +54,10 @@ beforeEach(() => {
   });
   sobre(HTMLVideoElement.prototype, 'videoWidth', { get: () => v.width });
   sobre(HTMLVideoElement.prototype, 'videoHeight', { get: () => v.height });
-  sobre(HTMLCanvasElement.prototype, 'getContext', { value: () => ({ drawImage: vi.fn() }) });
+  v.desenha = vi.fn();
+  v.larga = vi.fn();
+  v.contexto = (tipo) => (tipo === '2d' ? { drawImage: v.desenha } : { getExtension: () => ({ loseContext: v.larga }) });
+  sobre(HTMLCanvasElement.prototype, 'getContext', { value(tipo) { return v.contexto(tipo); } });
   sobre(HTMLCanvasElement.prototype, 'toDataURL', { value() { return `data:image/jpeg;${this.width}x${this.height}@${criados.video.at(-1).currentTime}`; } });
 });
 
@@ -109,7 +114,8 @@ describe('measurePoseVideo', () => {
     const [files, { baseOptions, runningMode, numPoses }] = motor.criar.mock.calls[0];
     expect(files.wasmLoaderPath).toMatch(/^\/pose\/[\d.]+\/vision_wasm_internal\.js$/);
     expect(files.wasmBinaryPath).toMatch(/^\/pose\/[\d.]+\/vision_wasm_internal\.wasm$/);
-    expect(baseOptions.modelAssetPath).toBe('/pose/pose_landmarker_full.task');
+    expect(baseOptions.modelAssetBuffer).toBeInstanceOf(Uint8Array);
+    expect(rede.mock.calls.map(([url]) => url)).toEqual(['/pose/pose_landmarker_full.task', files.wasmLoaderPath, files.wasmBinaryPath]);
     expect([runningMode, numPoses]).toEqual(['VIDEO', 1]);
   });
 
@@ -149,7 +155,8 @@ describe('measurePoseVideo', () => {
   it('sem ninguém no vídeo, também a CPU não vê: devolve as imagens vazias, sem erro', async () => {
     motor.criar = async () => { const m = { close: vi.fn(), detectForVideo: () => ({ landmarks: [] }) }; motores.push(m); return m; };
     const r = await measurePoseVideo(ficheiro);
-    expect(r.delegate).toBe('CPU');
+    expect(motores).toHaveLength(2);
+    expect(r.frames).toHaveLength(30);
     expect(r.frames.every((f) => f.points === null)).toBe(true);
   });
 
@@ -211,12 +218,119 @@ describe('measurePoseVideo', () => {
     tudoLiberto();
   });
 
-  it('não vai à rede nem guarda nada', async () => {
-    const rede = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('rede'));
+  it('o que se descarregou entrega-se ao motor, para não vir da rede duas vezes; e nada fica na página', async () => {
+    const normal = motor.criar;
+    const compila = vi.spyOn(WebAssembly, 'instantiate').mockResolvedValue({ instance: 'i', module: 'm' });
+    const pronto = vi.fn();
+    motor.criar = async (...a) => { window.Module.instantiateWasm({ env: 1 }, pronto); return normal(...a); };
+    await measurePoseVideo(ficheiro);
+    expect(compila).toHaveBeenCalledWith(expect.any(ArrayBuffer), { env: 1 });
+    expect(pronto).toHaveBeenCalledWith('i', 'm');
+    expect('Module' in window).toBe(false);
+    // Um WebAssembly que o telemóvel não compila é um motor que não arranca, e não uma espera.
+    compila.mockRejectedValue(new Error('memória'));
+    motor.criar = () => { window.Module.instantiateWasm({}, pronto); return new Promise(() => {}); };
+    await expect(measurePoseVideo(ficheiro)).rejects.toMatchObject({ code: 'motor' });
+  });
+
+  it('só vai buscar o motor à própria app, sem mandar nada, e não guarda nada', async () => {
     const guarda = vi.spyOn(Storage.prototype, 'setItem');
     await measurePoseVideo(ficheiro);
-    expect(rede).not.toHaveBeenCalled();
+    rede.mock.calls.forEach(([url, o]) => { expect(url).toMatch(/^\/pose\//); expect(Object.keys(o)).toEqual(['signal']); });
     expect(guarda).not.toHaveBeenCalled();
+  });
+});
+
+describe('measurePoseVideo: o que falha num telemóvel', () => {
+  it('se o `seeked` nunca chega mas o salto acaba, não se perde tempo', async () => {
+    vi.useFakeTimers();
+    v.seeked = () => false; // e `seeking` volta logo a falso
+    const antes = Date.now();
+    const r = await adianta(measurePoseVideo(ficheiro));
+    expect(r.frames).toHaveLength(30);
+    expect(Date.now() - antes).toBeLessThan(5000); // eram 60 s
+  });
+
+  it('um salto que não acaba não conta como imagem; muitos seguidos, o vídeo não dá', async () => {
+    vi.useFakeTimers();
+    v.seeked = () => false;
+    v.aoProcurar = (el) => { el.aProcurar = true; };
+    const antes = Date.now();
+    await expect(adianta(measurePoseVideo(ficheiro))).rejects.toMatchObject({ code: 'video' });
+    expect(Date.now() - antes).toBeLessThan(20000);
+    tudoLiberto();
+  });
+
+  it('num telemóvel lento demais, a medição tem um prazo', async () => {
+    vi.useFakeTimers();
+    v.duration = 15;
+    motor.criar = async () => { const m = { close: vi.fn(), detectForVideo: () => { vi.setSystemTime(Date.now() + 3000); return { landmarks: [PESSOA] }; } }; motores.push(m); return m; };
+    const antes = Date.now();
+    await expect(adianta(measurePoseVideo(ficheiro))).rejects.toMatchObject({ code: 'motor' });
+    expect(Date.now() - antes).toBeLessThan(160000);
+    tudoLiberto();
+  });
+
+  it('quem demora a entrar em cena não perde a placa gráfica', async () => {
+    let n = 0;
+    motor.criar = vi.fn(async () => { const m = { close: vi.fn(), detectForVideo: () => { n += 1; return { landmarks: n > 25 ? [PESSOA] : [] }; } }; motores.push(m); return m; });
+    const r = await measurePoseVideo(ficheiro);
+    expect(r.delegate).toBe('GPU');
+    expect(motor.criar).toHaveBeenCalledTimes(1);
+    expect(r.frames.filter((f) => f.points)).toHaveLength(5);
+  });
+
+  it('sem ninguém, a CPU confirma em poucas imagens, em vez de repetir tudo', async () => {
+    const vistas = [];
+    motor.criar = async (_, { baseOptions }) => { const m = { close: vi.fn(), detectForVideo: () => { vistas.push(baseOptions.delegate); return { landmarks: [] }; } }; motores.push(m); return m; };
+    v.duration = 10;
+    const r = await measurePoseVideo(ficheiro);
+    expect(r.frames).toHaveLength(150);
+    expect(vistas.filter((d) => d === 'CPU')).toHaveLength(8);
+    tudoLiberto();
+  });
+
+  it('cada motor fecha com o seu contexto WebGL largado', async () => {
+    await measurePoseVideo(ficheiro);
+    await measurePoseVideo(ficheiro);
+    expect(v.larga).toHaveBeenCalledTimes(2);
+    expect(motor.criar.mock.calls[0][1].canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(motor.criar.mock.calls[0][1].canvas).not.toBe(motor.criar.mock.calls[1][1].canvas);
+  });
+
+  it('cancelar com o motor preso, e repetir: a segunda tentativa não espera pela primeira', async () => {
+    vi.useFakeTimers();
+    const normal = motor.criar;
+    motor.criar = () => new Promise(() => {});
+    const c = new AbortController();
+    const primeira = measurePoseVideo(ficheiro, { signal: c.signal });
+    setTimeout(() => c.abort(), 1000);
+    await expect(adianta(primeira)).rejects.toMatchObject({ code: 'cancelado' });
+    motor.criar = normal;
+    const antes = Date.now();
+    expect((await adianta(measurePoseVideo(ficheiro))).frames).toHaveLength(30);
+    expect(Date.now() - antes).toBeLessThan(5000); // eram 115 s
+  });
+
+  it('cancelar a meio de descarregar para o que vinha a caminho', async () => {
+    vi.useFakeTimers();
+    rede.mockImplementation((_, { signal }) => new Promise((_ok, erro) => { signal.addEventListener('abort', () => erro(signal.reason)); }));
+    const c = new AbortController();
+    const p = measurePoseVideo(ficheiro, { signal: c.signal });
+    setTimeout(() => c.abort(), 500);
+    await expect(adianta(p)).rejects.toMatchObject({ code: 'cancelado' });
+    expect(rede.mock.calls).toHaveLength(3);
+    rede.mock.calls.forEach(([, { signal }]) => expect(signal.aborted).toBe(true));
+    expect(motor.criar).not.toHaveBeenCalled();
+    tudoLiberto();
+  });
+
+  it('sem rede é «rede»; um ficheiro que o servidor não tem é «motor»', async () => {
+    rede.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(measurePoseVideo(ficheiro)).rejects.toMatchObject({ code: 'rede' });
+    rede.mockResolvedValue({ ok: false, status: 404 });
+    await expect(measurePoseVideo(ficheiro)).rejects.toMatchObject({ code: 'motor' });
+    tudoLiberto();
   });
 });
 
@@ -258,5 +372,58 @@ describe('evaluateTechnique', () => {
     v.duration = 40;
     expect(await adianta(evaluateTechnique(ficheiro, 'curl-biceps'))).toMatchObject({ ok: false, reason: 'longo', text: 'O vídeo tem mais de 15 segundos. Escolhe um mais curto.' });
     await expect(evaluateTechnique(ficheiro, 'curl-biceps', { signal: AbortSignal.abort() })).rejects.toMatchObject({ code: 'cancelado' });
+  });
+
+  it('nunca rejeita: sem canvas, com o desenho a falhar, sem rede ou com um erro qualquer, volta um texto', async () => {
+    const contexto = v.contexto;
+    const semCanvas = () => { v.contexto = (tipo) => (tipo === '2d' ? null : contexto(tipo)); };
+    const semDesenho = () => { v.contexto = contexto; v.desenha.mockImplementation(() => { throw new DOMException('x', 'InvalidStateError'); }); };
+    const semRede = () => { v.desenha.mockReset(); rede.mockRejectedValue(new TypeError('Load failed')); };
+    const outro = () => { URL.createObjectURL = () => { throw new Error('sem memória'); }; };
+    const textos = {
+      motor: 'Não consegui arrancar a medição neste telemóvel.',
+      video: 'Não consegui abrir este vídeo. Tenta outro.',
+      rede: 'Sem ligação à internet. Verifica a rede e tenta de novo.',
+    };
+    for (const [prepara, reason] of [[semCanvas, 'motor'], [semDesenho, 'video'], [semRede, 'rede'], [outro, 'motor']]) {
+      prepara();
+      expect(await evaluateTechnique(ficheiro, 'curl-biceps')).toEqual({ ok: false, reason, text: textos[reason] });
+    }
+  });
+
+  it('se o vídeo não abre segunda vez, os pontos vêm sem imagem', async () => {
+    filma({ down: 0.9, reps: 3 });
+    const abre = vi.fn(() => 'blob:video');
+    URL.createObjectURL = abre;
+    const p = evaluateTechnique(ficheiro, 'curl-biceps', { onProgress: (f) => { if (f === 1) v.erro = true; } });
+    const r = await adianta(p);
+    expect(abre).toHaveBeenCalledTimes(2);
+    expect(r.ok).toBe(true);
+    expect(r.points.length).toBeGreaterThan(0);
+    r.points.forEach((q) => expect(q.image).toBeNull());
+  });
+
+  it('a app em segundo plano cancela, e a vez seguinte mede', async () => {
+    let estado = 'visible';
+    sobre(document, 'visibilityState', { get: () => estado });
+    const esconde = (valor) => { estado = valor; document.dispatchEvent(new Event('visibilitychange')); };
+    const p = evaluateTechnique(ficheiro, 'curl-biceps', { onProgress: (f) => { if (f > 0.3) esconde('hidden'); } });
+    await expect(p).rejects.toMatchObject({ code: 'cancelado' });
+    expect(motores[0].stamps.length).toBeLessThan(12);
+    tudoLiberto();
+    esconde('visible');
+    expect(await evaluateTechnique(ficheiro, 'curl-biceps')).toMatchObject({ ok: false }); // mede até ao fim
+    expect(motores[1].stamps).toHaveLength(30);
+  });
+
+  it('pede ao telemóvel que não apague o ecrã, e larga-o no fim', async () => {
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => ({ release }));
+    sobre(navigator, 'wakeLock', { get: () => ({ request }) });
+    await evaluateTechnique(ficheiro, 'curl-biceps');
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(release).toHaveBeenCalledTimes(1);
+    request.mockRejectedValue(new Error('bateria fraca'));
+    expect(await evaluateTechnique(ficheiro, 'curl-biceps')).toMatchObject({ ok: false });
   });
 });
