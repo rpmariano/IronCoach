@@ -8,6 +8,7 @@ import { pt } from 'date-fns/locale';
 import { House, Dumbbell, Plus, Camera, User, Calendar, LayoutDashboard, Trophy, Footprints, Droplets, Calculator, X, MessageCircle } from 'lucide-react';
 import CarolIcon from '../Coach/CarolIcon';
 import ReportIssueButton from '../shared/ReportIssueButton';
+import { isTester } from '../../utils/isTester';
 import BugNotificationsHandler from '../shared/BugNotificationsHandler';
 import BrandMark from '../shared/BrandMark';
 import AppBackground from './AppBackground';
@@ -79,7 +80,7 @@ export default function Layout({ children }) {
   const openCreationMode = useAppStore((s) => s.openCreationMode);
   const setOpenCreationMode = useAppStore((s) => s.setOpenCreationMode);
   // O 🐞 «Reportar um problema» só para testers (admin ou bug_reviewer), na v1 e no v2.
-  const canReportIssues = useAppStore((s) => !!(s.isAdmin || s.profile?.is_admin || s.profile?.bug_reviewer));
+  const canReportIssues = useAppStore(isTester);
   const lastDashboardTab = useAppStore((s) => s.lastDashboardTab);
   const setWaterSheetOpen = useAppStore((s) => s.setWaterSheetOpen);
   const waterSheetOpen = useAppStore((s) => s.waterSheetOpen);

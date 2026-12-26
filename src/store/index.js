@@ -8,6 +8,7 @@ import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { absorbMeals, acceptMeals, carryMeals, dropKept } from './planMealsFlow';
 import { quotaNotice } from '../utils/quotaNotice';
 import { clearAllDrafts, purgeUnscopedDrafts } from '../utils/draftScope';
+import { clearTechniqueAdvice } from '../utils/techniqueAdvice';
 import { todayISO, lisbonTodayISO, addDaysISO } from '../lib/utils';
 import { markOnboardingDoneLocally } from '../utils/onboarding';
 import { newCheckinAlarms, interventionReasonFor, mergeCheckin, readCheckinReason, checkinReasonNow } from '../utils/checkin';
@@ -530,6 +531,7 @@ export const useAppStore = create((set, get) => ({
     try { localStorage.removeItem('ironcoach_insight_snoozes'); } catch { /* sem storage */ }
     // Os rascunhos (texto e fotos) também não passam para quem entra a seguir (auditoria B2).
     clearAllDrafts();
+    clearTechniqueAdvice();
     // proactiveKeyRequested (P.9): uma chave pedida antes do sign-out não é
     // para o próximo utilizador deste telemóvel.
     // A competição (cupSlice.js) também: a inscrição de quem saiu não passa
@@ -2905,7 +2907,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   if (switching) dropPlanAnswers(userId);
   if (switching || firstForUser) set({ ...(switching ? EMPTY_DATA : {}), ...(firstForUser ? { dataPending: true } : {}) });
   // Auditoria B2: na troca de conta, os rascunhos da anterior saem; ao entrar, os antigos sem conta na chave também.
-  if (switching) clearAllDrafts();
+  if (switching) { clearAllDrafts(); clearTechniqueAdvice(); }
   else if (firstForUser) purgeUnscopedDrafts();
   if (firstForUser) {
     setTimeout(() => {

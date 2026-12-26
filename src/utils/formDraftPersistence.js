@@ -121,6 +121,12 @@ export function flushPendingFormDraft(key) {
   try { writeDraft(key, draft); } catch (_) { /* sem storage */ }
 }
 
+/** Grava já tudo o que está à espera, sem saber de que formulário é: antes de abrir a câmara ou a galeria do telemóvel,
+ *  que podem fazer o Android matar a app (avaliar a técnica). */
+export function flushAllPendingFormDrafts() {
+  for (const key of [...pendingTimers.keys()]) flushPendingFormDraft(key);
+}
+
 /** Grava já o rascunho de `key`, sem esperar pelo debounce (e cancela o que estava à espera). Para
  *  quem sai do formulário sem o fechar: o «Voltar» da reentrada perdia a última alteração (3.ª revisão). */
 export function flushPersistedFormDraft(key, draft) {
