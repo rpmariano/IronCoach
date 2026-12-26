@@ -15,7 +15,8 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const down = (a, l) => [S(a * R) * l, -C(a * R) * l, 0];
 
 /** pose: { trunk (graus para a frente), thigh (acima da horizontal), shank, splay, heel,
- *  arm: { fwd, flex } no plano do corpo | { elev, plane, inward } para cima } → as articulações de cada lado (1: perto) */
+ *  arm: { fwd, flex } no plano do corpo | { elev, plane, inward } para cima, farArm: o de lá, se não vai com o de cá }
+ *  → as articulações de cada lado (1: perto) */
 export function body(p) {
   const J = {};
   [1, -1].forEach((s) => {
@@ -29,7 +30,7 @@ export function body(p) {
     const knee = [ankle[0] + S(shank) * L.shank, ankle[1] + C(shank) * L.shank, s * (L.hipZ + lat)];
     const hip = [knee[0] - C(p.thigh * R) * L.thigh * C(splay), knee[1] + S(p.thigh * R) * L.thigh, s * L.hipZ];
     const shoulder = [hip[0] + S(p.trunk * R) * L.torso, hip[1] + C(p.trunk * R) * L.torso, s * L.shZ];
-    const { arm } = p;
+    const arm = (s === -1 && p.farArm) || p.arm;
     let elbow;
     let wrist;
     if (arm.elev != null) {
@@ -171,6 +172,9 @@ export function phase({ lead = 0.7, there, back, hold = 0.25, rest = 0.25, reps,
   return at;
 }
 
+/** A pose com o braço de lá noutro momento do movimento (`farPhase`). */
+export const uneven = (pose, ph, farPhase) => (t) => ({ ...pose(ph(t)), farArm: pose(farPhase(t)).arm });
+
 const jerk = (v) => { const x = clamp(v); return 10 * x ** 3 - 15 * x ** 4 + 6 * x ** 5; };
 const trap = (v) => { const x = clamp(v); const a = 0.15; const k = 1 / (1 - a); if (x < a) return (k * x * x) / 2 / a; return x > 1 - a ? 1 - (k * (1 - x) ** 2) / 2 / a : k * (x - a / 2); };
 const travada = (v) => { const x = clamp(v); return x < 0.35 ? (0.55 * x) / 0.35 : 0.55 + (x - 0.35) * (0.45 / 0.65); };
@@ -238,7 +242,7 @@ export function cena(kind, seed, { yaw = [0, 15] } = {}) {
   const bent = (b, arm) => ({ ...still, trunk: mix(still.trunk, BEND.trunk, b), shank: mix(still.shank, BEND.shank, b), thigh: mix(still.thigh, BEND.thigh, b), arm });
   const poseAt = (t) => {
     const { how, k: far, first } = away(t);
-    if (!far) return pose(ph(t));
+    if (!far) return lag ? uneven(pose, ph, (s) => ph(s - lag))(t) : pose(ph(t));
     // De pé, em baixo a meio do caminho, e outra vez de pé, de mãos vazias.
     const [k, up] = how === 'pega' && first ? [clamp(far * 2), clamp(far * 2 - 1)] : [far, 0];
     if (how === 'anda') {
@@ -277,6 +281,8 @@ export function cena(kind, seed, { yaw = [0, 15] } = {}) {
   const farLevel = u2(0.2, 0.7);
   const farHides = { nada: () => false, sempre: () => true, fundo: (t) => (df ? ph(t) > farLevel : ph(t) < 1 - farLevel), cima: (t) => (df ? ph(t) < 1 - farLevel : ph(t) > farLevel) };
   const swaps = Array.from({ length: Math.floor(rnd2() * 4) }, () => { const a = u2(0, T); return { a, b: a + u2(0.13, 0.55), what: [['bracos'], ['pernas'], ['bracos', 'pernas']][Math.floor(rnd2() * 3)] }; });
+  // Um braço de cada vez, ou só desfasados. Quem pousa os pesos ou sai a seguir acaba com os dois.
+  const lag = !df && exit === 'quieto' && rnd2() < 0.5 ? [u2(0.3, 0.8), cycle / 2][Math.floor(rnd2() * 2)] : 0;
   const cam = { h: odds(0.3) ? u(0.05, 0.3) : u(0.3, 1.4), d: u(2.1, 3.2), yaw: (odds(0.5) ? -1 : 1) * u(...yaw), roll: u(-3, 3) };
   const side = odds(0.5) ? 1 : -1;
   const video = shoot(poseAt, {
@@ -315,5 +321,5 @@ export function cena(kind, seed, { yaw = [0, 15] } = {}) {
     }),
   }[kind]();
   truth.tempo = over(1.7 - descent);
-  return { ...video, exerciseId: ID[kind], reps, truth, o: { ...o, semi, descent, ascent, hold, rest, entry, exit, idle0, idle1, joint: hideHow && `${joint} ${hideHow}`, lado: farHow !== 'nada' && `${farJoint} ${farHow}`, trocas: swaps.length, cam, profile: profile.name } };
+  return { ...video, exerciseId: ID[kind], reps, truth, o: { ...o, semi, descent, ascent, hold, rest, entry, exit, idle0, idle1, joint: hideHow && `${joint} ${hideHow}`, lado: farHow !== 'nada' && `${farJoint} ${farHow}`, trocas: swaps.length, lag, cam, profile: profile.name } };
 }

@@ -152,9 +152,9 @@ export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
   /* Quem faz só meio movimento também está a fazer a série: procura-se outra vez, com menos, mas só onde a posição não
      deixa dúvidas. */
   if (reps < REPS.min && exercise.half) {
-    const { minRange, above } = exercise.half;
-    const up = signal.map((v) => (v != null && v >= above ? v : null));
-    const again = findSeries(longestRun(up), times, { minRange, rest: exercise.rest });
+    const { minRange, inside } = exercise.half;
+    const clear = signal.map((v) => (v != null && inside(v) ? v : null));
+    const again = findSeries(longestRun(clear), times, { minRange, rest: exercise.rest });
     const found = countReps(movements(again, exercise.downTo));
     if (found >= REPS.min) { turns = again; reps = found; half = true; }
   }
@@ -185,8 +185,8 @@ export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
   };
   const apart = (a, b) => Math.abs(a.x - b.x);
   const wide = { shoulder: gapOf('shoulder', apart), hip: gapOf('hip', apart) };
-  if (wide.shoulder != null ? wide.shoulder > FRAMING.maxShoulders : wide.hip > FRAMING.maxHips) return refuse('de_lado');
-  const fromSide = wide.shoulder != null || wide.hip != null;
+  if (wide.shoulder != null ? wide.shoulder > FRAMING.maxShoulders : wide.hip > FRAMING.farHips) return refuse('de_lado');
+  const fromSide = wide.shoulder != null || (wide.hip != null && wide.hip <= FRAMING.maxHips);
   // Quanto o ombro de cá se vê mais alto do que o de lá, em troncos: é o erro da perspetiva.
   const nearHigher = gapOf('shoulder', side === 0 ? (a, b) => b.y - a.y : (a, b) => a.y - b.y);
   if (reps < REPS.min) return refuse(reps === 1 ? 'uma_repeticao' : 'sem_repeticoes', { reps });

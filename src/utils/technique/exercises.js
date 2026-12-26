@@ -1,5 +1,5 @@
 import { angleAt, dist, leanDown, leanUp, median, quantile } from './geometry';
-import { CURL, HALF_PRESS, HINGE, PRESS, SQUAT } from './limits';
+import { CURL, HALF_HINGE, HALF_PRESS, HINGE, PRESS, SQUAT } from './limits';
 
 /* O que se mede em cada exercício (specs/avaliar-tecnica.md). Cada medida devolve um valor por
    repetição, com a imagem em que aconteceu; analyze.js junta-as e decide.
@@ -174,6 +174,7 @@ const deadlift = {
   kind: 'hinge',
   needs: ['shoulder', 'hip', 'knee'],
   signal: hipAngle,
+  half: HALF_HINGE,
   downTo: 'min',
   draw: (p) => [bar(p.shoulder, p.hip), bar(p.hip, p.knee)],
   points: [lockout],
@@ -221,18 +222,25 @@ const press = {
       id: 'press_baixo',
       ...PRESS.bottom,
       /* A média das duas mãos: uma mais perto do telemóvel do que o ombro vê-se mais alta ou mais baixa do que está, e
-         na outra o erro é o contrário. Sem a de lá, os dois ombros, que estão à mesma altura, mostram quanto é esse
-         erro: a mão de cá está algures entre a altura a que se vê e essa menos o erro. Só se afirma com as duas. */
+         na outra o erro é o contrário. Os dois ombros, que estão à mesma altura, mostram quanto é esse erro: a mão de cá
+         está algures entre a altura a que se vê e essa menos o erro. Só se afirma com as duas pontas.
+         A média só vale com as mãos à mesma altura, tirando esse erro. Quem empurra um braço de cada vez tem uma em cima
+         e outra em baixo, e a média dava meio caminho: aí, e sem se ver a de lá, conta só a de cá. */
       values: ({ turns, series, bothSides, nearHigher, scale }) => {
         const mean = bothSides(['shoulder', 'wrist'])(handHeight);
         const mine = series(handHeight);
-        const { reach, noise } = PRESS.oneHand;
+        const { reach, noise, level } = PRESS.oneHand;
+        const error = (nearHigher ?? 0) * reach;
         const values = at(turns, 'min', { edges: false }).map((t) => {
-          if (mean[t.i] != null) return { i: t.i, value: mean[t.i] / scale[t.i] };
-          if (mine[t.i] == null || nearHigher == null) return { i: t.i, value: null };
+          if (mine[t.i] == null) return { i: t.i, value: null };
           const seen = mine[t.i] / scale[t.i];
-          const [low, high] = [Math.min(0, -nearHigher * reach), Math.max(0, -nearHigher * reach)];
-          return { i: t.i, value: seen + (low + high) / 2, best: seen + low - noise, calm: seen + high + noise };
+          const [low, high] = [seen - Math.max(0, error) - noise, seen - Math.min(0, error) + noise];
+          const value = mean[t.i] == null ? null : mean[t.i] / scale[t.i];
+          const higher = 2 * (seen - value); // a de cá acima da de lá
+          if (value != null && higher >= Math.min(0, 2 * error) - level && higher <= Math.max(0, 2 * error) + level) {
+            return { i: t.i, value, best: Math.min(value, high), calm: Math.max(value, low) };
+          }
+          return { i: t.i, value: nearHigher == null ? null : (low + high) / 2, best: low, calm: high };
         });
         // Sem se ver, diz-se que não se viu, em vez de calar.
         return values.filter((v) => v.value != null).length > values.length / 2 ? values : null;
