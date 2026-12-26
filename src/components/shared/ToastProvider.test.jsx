@@ -82,6 +82,28 @@ describe('ToastProvider', () => {
     expect(screen.getAllByTestId('toast')[TOASTS_VISIVEIS - 1]).toHaveTextContent(`Aviso ${TOASTS_VISIVEIS + 3}`);
   });
 
+  /* Revisão de 81ee7ce8: o fixo («Tentar de novo» de um «Anular» que falhou) saía com quatro avisos por cima. */
+  it('o fixo fica à vista com quatro avisos por cima, e não sai com o tempo', () => {
+    vi.useFakeTimers();
+    function Fixo() {
+      const { showToast } = useToast();
+      return <button type="button" onClick={() => showToast('Não consegui guardar. Tenta de novo.', { type: 'error', sticky: true, action: { label: 'Tentar de novo', onClick: () => {} } })}>fixo</button>;
+    }
+    render(<ToastProvider><Fixo /><Disparador quantos={4} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'fixo' }));
+    disparar();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(60000); });
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.queryByText('Aviso 1')).toBeNull();
+  });
+  it('o contrário: um aviso simples sai da pilha com quatro por cima', () => {
+    montar({ quantos: 5 });
+    disparar();
+    expect(screen.queryByText('Aviso 1')).toBeNull();
+    expect(screen.getByText('Aviso 5')).toBeInTheDocument();
+  });
+
   it('com um só escondido, o plural acerta', () => {
     montar({ quantos: TOASTS_VISIVEIS + 1 });
     disparar();

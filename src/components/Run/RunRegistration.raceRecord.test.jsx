@@ -17,20 +17,42 @@ vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 vi.mock('../../lib/image', () => ({ compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }) }));
 
-const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn(), falhaLigar: false }));
+/* `db`: o servidor, por tabela e id (revisão de 81ee7ce8: o «Anular» lê-o antes de repor). Uma tabela sem linhas
+   responde como antes (o id do filtro), para os testes que não precisam dele. */
+const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn(), falhaLigar: false, db: {} }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table) => {
       const op = { table, kind: null, patch: null, filters: {} };
+      let sel = false;
+      const linhas = () => Object.values(mocks.db[table] || {}).filter((r) => Object.entries(op.filters).every(([c, v]) => (v && v.in ? v.in.includes(r[c]) : r[c] === v)));
+      const temTabela = () => !!mocks.db[table];
+      const aplicar = () => {
+        if (op.kind === 'update' && temTabela()) linhas().forEach((r) => { Object.assign(r, structuredClone(op.patch)); });
+        if (op.kind === 'delete' && temTabela()) linhas().forEach((r) => { delete mocks.db[table][r.id]; });
+      };
       const q = {
         delete: () => { op.kind = 'delete'; return q; },
         update: (patch) => { op.kind = 'update'; op.patch = patch; return q; },
         insert: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
-        select: () => q,
+        select: () => { if (!op.kind) op.kind = 'select'; sel = true; return q; },
         eq: (col, val) => { op.filters[col] = val; return q; },
+        in: (col, vals) => { op.filters[col] = { in: vals }; return q; },
         single: () => q,
-        maybeSingle: () => { mocks.ops.push(op); return Promise.resolve({ data: { id: op.filters.id }, error: null }); },
-        then: (res, rej) => { mocks.ops.push(op); return Promise.resolve(mocks.falhaLigar && op.patch?.race_id ? { data: null, error: new Error('rede') } : { data: [], error: null }).then(res, rej); },
+        maybeSingle: () => {
+          mocks.ops.push(op);
+          if (op.kind === 'select') return Promise.resolve({ data: temTabela() ? (structuredClone(linhas()[0]) ?? null) : { id: op.filters.id }, error: null });
+          aplicar();
+          return Promise.resolve({ data: { id: op.filters.id }, error: null });
+        },
+        then: (res, rej) => {
+          mocks.ops.push(op);
+          if (mocks.falhaLigar && op.patch?.race_id) return Promise.resolve({ data: null, error: new Error('rede') }).then(res, rej);
+          if (op.kind === 'select') return Promise.resolve({ data: temTabela() ? structuredClone(linhas()) : [], error: null }).then(res, rej);
+          const alvo = temTabela() ? linhas().map((r) => ({ id: r.id })) : [{ id: op.filters.id }];
+          aplicar();
+          return Promise.resolve({ data: sel ? alvo : [], error: null }).then(res, rej);
+        },
       };
       return q;
     },
@@ -124,9 +146,14 @@ describe('Registo da prova — a ligação falha depois de gravar à mão', () =
 });
 
 describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
+  afterEach(() => { mocks.db = {}; mocks.falhaLigar = false; });
   beforeEach(() => {
     mocks.ops.length = 0;
     localStorage.clear();
+    mocks.db = {
+      race_events: { 'race-1': structuredClone({ ...PROVA, user_id: 'user-1', status: 'concluida', coach_balance: 'Boa.', coach_balance_at: null, diploma_path: 'u/d.jpg' }) },
+      runs: { 'run-1': structuredClone(CORRIDA) },
+    };
     useAppStore.setState({
       profile: PROFILE, session: { user: { id: 'user-1' } }, shoes: [], coachPlans: [], coachPlanItems: [],
       raceEvents: [{ ...PROVA, status: 'concluida', coach_balance: 'Boa.', diploma_path: 'u/d.jpg' }],
@@ -198,6 +225,57 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /* Revisão de 81ee7ce8 (bloqueador): o «Tentar de novo» fixo repunha os valores antigos por cima do que se guardou
+     entretanto, e dizia «Anulado.». Agora lê o servidor e só grava por cima do que o eliminar deixou. */
+  const eliminarSoResultadoEFalharAnular = async () => {
+    renderReg({ runIdToEdit: 'run-1' });
+    fireEvent.click(screen.getByTestId('race-record-remove-button'));
+    const popup = await screen.findByTestId('race-remove-record');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    mocks.falhaLigar = true;
+    fireEvent.click(anular);
+    return screen.findByRole('button', { name: 'Tentar de novo' });
+  };
+
+  it('«Tentar de novo» depois de a corrida ser guardada com outros valores: não grava por cima, e o aviso sai', async () => {
+    const tentar = await eliminarSoResultadoEFalharAnular();
+    mocks.falhaLigar = false;
+    // Outro guardar da corrida, no servidor (49:00 e FC 161), sem passar pelo ecrã.
+    Object.assign(mocks.db.runs['run-1'], { details: { race_type: '10k', avg_hr: 161, official_time_seconds: 2940 } });
+    const antes = structuredClone(mocks.db);
+    fireEvent.click(tentar);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(mocks.db).toEqual(antes);
+    expect(screen.queryByText('Anulado.')).toBeNull();
+  });
+
+  it('o contrário: sem nada mudado, «Tentar de novo» repõe a corrida e diz «Anulado.»', async () => {
+    const tentar = await eliminarSoResultadoEFalharAnular();
+    mocks.falhaLigar = false;
+    fireEvent.click(tentar);
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(mocks.db.runs['run-1']).toMatchObject({ race_id: 'race-1', details: CORRIDA.details });
+    expect(mocks.db.race_events['race-1']).toMatchObject({ status: 'concluida', coach_balance: 'Boa.' });
+  });
+
+  it('um novo guardar da corrida no ecrã tira o «Tentar de novo»', async () => {
+    await eliminarSoResultadoEFalharAnular();
+    act(() => { useAppStore.setState({ runs: useAppStore.getState().runs.map((r) => (r.id === 'run-1' ? { ...r, details: { ...r.details, avg_hr: 161 } } : r)) }); });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
+  });
+
+  it('outra conta (ou terminar sessão): o «Tentar de novo» sai, e nada se grava', async () => {
+    await eliminarSoResultadoEFalharAnular();
+    mocks.falhaLigar = false;
+    const antes = structuredClone(mocks.db);
+    act(() => { useAppStore.setState({ session: { user: { id: 'user-2' } }, profile: { id: 'user-2' } }); });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
+    expect(mocks.db).toEqual(antes);
+    expect(screen.queryByText('Anulado.')).toBeNull();
   });
 
   it('«Eliminar só o resultado»: a corrida fica como treino, sem os campos do resultado', async () => {
