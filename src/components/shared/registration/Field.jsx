@@ -145,6 +145,11 @@ export const UnreadableContext = createContext(null);
     só o primeiro (11.ª crítica: na avaliação era um erro por tentativa). */
 export const RevealContext = createContext(0);
 
+/** Desfazer as alterações sem sair do ecrã (o «Sair sem guardar» do Perfil, revisor p22): a cada mudança, os campos
+    de número voltam a mostrar o valor e largam o texto escrito. Um «60,,» que não se lia ficava no campo, com o
+    valor já reposto, e prendia o guardar seguinte. */
+export const ResetTextsContext = createContext(0);
+
 /** O travão do guardar: `blockBadField()` procura o primeiro campo errado dentro de `rootRef`, leva-lhe o
  *  foco e deixa a frase em `badField` (para a barra); corrigido ou tirado o campo, a frase sai. */
 export function useBadFieldGuard() {
@@ -259,6 +264,14 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
   const same = !number || (fromDraftRef.current && !unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
   useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
+  const resetSeq = useContext(ResetTextsContext);
+  const resetRef = useRef(resetSeq);
+  useEffect(() => {
+    if (resetRef.current === resetSeq) return;
+    resetRef.current = resetSeq;
+    fromDraftRef.current = false;
+    setText(textFromNumber(value, number));
+  }, [resetSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   // O rascunho reposto depois de montar (DraftTextsContext): o campo sem valor mostra o texto que tinha.
   const seqRef = useRef(draft?.seq);
   useEffect(() => {
@@ -311,6 +324,14 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
   const [left, setLeft] = useState(showProblem ? 'shown' : null); // como apareceu: ao sair ('blur') ou ao guardar ('shown')
   const tries = useContext(RevealContext);
   useEffect(() => { if (tries || showProblem) setLeft('shown'); }, [tries, showProblem]);
+  // Desfeitas as alterações (ResetTextsContext), a frase do texto que já não está lá sai também.
+  const resetSeq = useContext(ResetTextsContext);
+  const resetRef = useRef(resetSeq);
+  useEffect(() => {
+    if (resetRef.current === resetSeq) return;
+    resetRef.current = resetSeq;
+    setBad(null); setLeft(showProblem ? 'shown' : null);
+  }, [resetSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   const own = 'aria-invalid' in props;
   const said = !own && !!ctx?.message && !!props.id && ctx.field === props.id ? ctx.message : null;
   const message = bad || (left && problem) || said || null;
