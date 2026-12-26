@@ -646,6 +646,27 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // efeito de carga re-corre quando `runs` muda e repunha a lista por cima
   // de prints juntados/removidos por gravar.
   const [serverPhotosLoaded, setServerPhotosLoaded] = useState(false);
+  /* Os prints que não carregavam a editar deixavam «A carregar os prints…» para sempre (21.ª crítica, n.º 25): agora
+     o indicador para, e «Tentar de novo» volta a pedir. Uma rejeição (sem rede) também conta como falha. */
+  const [serverPhotosFailed, setServerPhotosFailed] = useState(false);
+  const loadServerPhotos = (paths) => {
+    setServerPhotosLoaded(false);
+    setServerPhotosFailed(false);
+    const falhou = (error) => {
+      console.warn('Prints da corrida não carregados', error);
+      setServerPhotosFailed(true);
+    };
+    Promise.resolve().then(() => supabase.storage.from('run-photos').createSignedUrls(paths, 3600)).then(({ data, error }) => {
+      if (!error && Array.isArray(data)) {
+        // Um ficheiro que já não exista no bucket não conta como print
+        // da corrida: não se mostra nem se "remove".
+        const loaded = data.map((d, i) => ({ url: d.signedUrl, dataUrl: d.signedUrl, path: paths[i] })).filter(p => p.url && p.path);
+        originalPhotoPathsRef.current = loaded.map(p => p.path);
+        setRunPhotos((prev) => [...loaded, ...prev.filter(p => p.base64)]);
+        setServerPhotosLoaded(true);
+      } else falhou(error);
+    }, falhou);
+  };
   const photosLoadedForKeyRef = useRef(null);
   // "Mais prints" no aviso das métricas em falta abre o seletor daqui.
   const editPhotoInputRef = useRef(null);
@@ -1318,20 +1339,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           const paths = Array.isArray(r.photo_paths) ? r.photo_paths : [];
           originalPhotoPathsRef.current = paths;
           if (paths.length > 0) {
-            setServerPhotosLoaded(false);
-            supabase.storage.from('run-photos').createSignedUrls(paths, 3600).then(({ data, error }) => {
-              if (!error && Array.isArray(data)) {
-                // Um ficheiro que já não exista no bucket não conta como print
-                // da corrida: não se mostra nem se "remove".
-                const loaded = data.map((d, i) => ({ url: d.signedUrl, dataUrl: d.signedUrl, path: paths[i] })).filter(p => p.url && p.path);
-                originalPhotoPathsRef.current = loaded.map(p => p.path);
-                setRunPhotos((prev) => [...loaded, ...prev.filter(p => p.base64)]);
-                setServerPhotosLoaded(true);
-              } else {
-                console.warn('Prints da corrida não carregados', error);
-                setErrorMsg('Não consegui carregar os prints desta corrida. Fecha e volta a abrir para os editar.');
-              }
-            });
+            loadServerPhotos(paths);
           } else {
             setServerPhotosLoaded(true);
           }
@@ -4796,8 +4804,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   ))}
                 </div>
               )}
-              {!serverPhotosLoaded && originalPhotoPathsRef.current.length > 0 && (
+              {!serverPhotosLoaded && !serverPhotosFailed && originalPhotoPathsRef.current.length > 0 && (
                 <p className="text-[11px] mb-2" style={{ color: 'var(--text-4)' }}>A carregar os prints…</p>
+              )}
+              {!serverPhotosLoaded && serverPhotosFailed && (
+                <div role="alert" data-testid="run-edit-prints-failed" className="flex items-center gap-2 mb-2">
+                  <p className="text-[11px] flex-1" style={{ color: 'var(--danger)' }}>Não consegui carregar os prints.</p>
+                  <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0" onClick={() => loadServerPhotos(originalPhotoPathsRef.current)}>
+                    Tentar de novo
+                  </button>
+                </div>
               )}
               {serverPhotosLoaded && runPhotos.length < MAX_PHOTOS && (
                 // Neutro (19.ª crítica, P2): na corrida nova o mesmo botão já o era.

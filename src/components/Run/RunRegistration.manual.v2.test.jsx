@@ -18,7 +18,7 @@ const primeiro = vi.hoisted(() => ({ falha: 0 }));
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), signedFail: 0 }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: () => ({
@@ -30,7 +30,9 @@ vi.mock('../../lib/supabase', () => ({
       from: () => ({
         upload: (path) => Promise.resolve({ data: { path }, error: null }),
         createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
-        createSignedUrls: (paths) => Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null }),
+        createSignedUrls: (paths) => (mocks.signedFail > 0 && mocks.signedFail--
+          ? Promise.resolve({ data: null, error: { message: 'sem rede' } })
+          : Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null })),
         remove: () => Promise.resolve({ data: null, error: null }),
       }),
     },
@@ -730,6 +732,30 @@ describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () 
     expect(await screen.findByTestId('rr-duracao-erro')).toBeInTheDocument();
     expect(screen.getByTestId('rr-duracao-erro').textContent).not.toMatch(/Falta/);
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+/* 21.ª crítica, n.º 25: a editar, prints que não carregavam deixavam «A carregar os prints…» para sempre. */
+describe('21.ª crítica, n.º 25: os prints que não carregam a editar', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  const comPrint = { id: 'r-print', name: 'Corrida', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: ['user-1/a.jpg'] };
+  it('falhou: o indicador para, «Não consegui carregar os prints.», e «Tentar de novo» carrega-os', async () => {
+    mocks.signedFail = 1;
+    useAppStore.setState({ runs: [comPrint] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    const aviso = await screen.findByTestId('run-edit-prints-failed');
+    expect(aviso).toHaveTextContent('Não consegui carregar os prints.');
+    expect(screen.queryByText('A carregar os prints…')).toBeNull();
+    fireEvent.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByTestId('run-edit-prints-failed')).toBeNull());
+    expect(await screen.findByTestId('run-edit-add-prints')).toBeInTheDocument();
+  });
+  it('o contrário: carregados à primeira, sem aviso', async () => {
+    mocks.signedFail = 0;
+    useAppStore.setState({ runs: [comPrint] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-print" />);
+    expect(await screen.findByTestId('run-edit-add-prints')).toBeInTheDocument();
+    expect(screen.queryByTestId('run-edit-prints-failed')).toBeNull();
   });
 });
 
