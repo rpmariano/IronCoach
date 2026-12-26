@@ -406,8 +406,12 @@ function RunAgenda({ onClose, onRestart = null }) {
       if (ev?.status === 'concluida') return;
       // Depois da inicialização do rascunho, que põe a página no hub (o efeito de editingEventId).
       const hora = raceHubFocus.focus === 'hora';
+      /* Com um campo a focar, a página chega sem animação (revisão de 75fc1255): o scrollIntoView do foco cortava o
+         deslizar a meio, e o carrossel, parado antes de meio caminho, voltava ao hub 50 a 300 ms depois (no trail,
+         a distância ocupa meia largura). */
+      const comCampo = hora || raceHubFocus.focus === 'distancia';
       timers.timeout = setTimeout(() => {
-        setActivePage('details'); scrollToRef.current?.(1);
+        setActivePage('details'); scrollToRef.current?.(1, comCampo);
         // «Marcar a hora» (20.ª crítica, P1 9): a hora vive em «Mais dados», que se abre.
         if (hora) { setMoreOpen(true); setTimeout(() => focusMissingField('ra-hora-de-partida'), 0); }
         // «Falta a distância da prova.» (21.ª crítica, n.º 29): o foco no campo dela.
