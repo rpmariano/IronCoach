@@ -716,7 +716,12 @@ export default function App() {
   // Outra conta (ou nenhuma) larga o arranque preso a guardar (revisão da 19.ª, médio 16): a seguinte via-o.
   const sessionUserId = session?.user?.id || null;
   useEffect(() => { setArranqueAGuardar(null); }, [sessionUserId]);
-  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen)) || !!arranqueAGuardar);
+  /* Aberto, o primeiro acesso fica até ao seu onDone (revisão de ed155713): um pedido preso que acabava por falhar
+     tirava o needsOnboarding, e o arranque sumia a meio e aparecia o Início. Só para esta conta. */
+  const primeiroAcessoRef = useRef(null);
+  if (needsOnboarding && !showTutorial && sessionUserId) primeiroAcessoRef.current = sessionUserId;
+  const primeiroAcessoAberto = !!sessionUserId && primeiroAcessoRef.current === sessionUserId;
+  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen || primeiroAcessoAberto)) || !!arranqueAGuardar);
 
   useEffect(() => {
     if (silentlyDone) markOnboardingDone();
@@ -1459,10 +1464,10 @@ export default function App() {
       <ToastProvider>
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
-            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !needsOnboarding}
-            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !needsOnboarding } : null)}
+            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !(needsOnboarding || primeiroAcessoAberto)}
+            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !(needsOnboarding || primeiroAcessoAberto) } : null)}
             // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
-            onDone={() => { setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
+            onDone={() => { primeiroAcessoRef.current = null; setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>
