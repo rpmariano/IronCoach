@@ -137,16 +137,29 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     expect(await screen.findByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
   });
-  it('o caminho contrário: tirar um print por ler deixa a nota', async () => {
+  /* 21.ª crítica, n.º 22: juntar um print deixava a nota da leitura antiga («carrega em «Guardar avaliação»», com o
+     botão à espera de uma leitura nova) e perdia as respostas. A nota sai, e «Anular» repõe o que havia. */
+  it('juntar um print depois de ler: a nota sai, «Print juntado.», e o «Anular» tira o print e devolve a nota', async () => {
     mocks.invoke.mockResolvedValueOnce(lido(80.1));
     const { ToastProvider } = await import('../shared/ToastProvider');
     render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
     await selectPhoto({ ler: false });
     await ler(1);
-    await juntarPrint(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(screen.getByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
+    await juntarPrint(2);
+    await waitFor(() => expect(screen.queryByText(/carrega em «Guardar avaliação»/)).toBeNull());
+    expect(await screen.findByText('Print juntado.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
+    expect(document.querySelectorAll('img[alt^="Print"]')).toHaveLength(1);
+  });
+  it('o contrário: juntar um print sem leitura nenhuma não diz «Print juntado.»', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
+    await selectPhoto({ ler: false });
+    await juntarPrint(2);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText('Print juntado.')).toBeNull();
   });
 
   it('tirar o print a meio da leitura: a leitura ultrapassada é ignorada', async () => {
