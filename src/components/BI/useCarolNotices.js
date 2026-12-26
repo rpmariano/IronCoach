@@ -6,8 +6,8 @@ import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
 import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, divergenceLinesV2, allReasonsFixable } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
-import { isInsightHidden } from '../../utils/insightState';
-import { closedDayFamilyIds } from '../../utils/insightFamilies';
+import { isInsightHidden, arrivedSlices } from '../../utils/insightState';
+import useInsightSilences from './useInsightSilences';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
 import { dismissProfileIntervention, resolvedProfile } from '../../utils/profileIntervention';
 import { pendingTopicLines, interventionTopicLine } from '../../utils/carolTopics';
@@ -75,15 +75,17 @@ export default function useCarolNotices() {
      dizia «Parte com calma» enquanto o Início pedia o registo (3.ª crítica, 2026-11-30). */
   const v2 = useDesignV2();
   const raceVoice = useRaceDayVoice();
-  // Os últimos dias fechados da energia e da carga (insightFamilies.js): o dia de hoje a meio não decide nada.
-  const closed = useMemo(() => closedDayFamilyIds({ runs, gymSessions, meals, bodyAssessments }, today), [runs, gymSessions, meals, bodyAssessments, today]);
+  const data = useMemo(() => ({ runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }),
+    [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes]);
+  // `today` entra nas dependências: os avisos contam semanas até hoje, e à meia-noite mudam.
+  const active = useMemo(() => detectCoachInsights(data, profile), [data, profile, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { silences, days } = useInsightSilences(data, active, profile, today);
   const insights = useMemo(() => {
-    const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
-    const list = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id, today)
-      .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today, closed }));
+    const list = withoutCoveredAdherence(active, data, profile?.id, today)
+      .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today, silences, days }));
     // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
     return v2 ? withoutRaceDayInsight(list, raceVoice) : list;
-  }, [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, insightStates, insightSnoozes, today, v2, raceVoice, closed]);
+  }, [active, data, profile, insightStates, insightSnoozes, today, v2, raceVoice, silences, days]);
 
   /* «Percebi» só até a condição passar (21.ª crítica, n.º 7): o que já não se aplica larga o 'understood', mas só
      com as fatias que esse aviso lê de facto chegadas (loadedSlices) e não falhadas (revisão de 99d45160). O fim
@@ -93,11 +95,10 @@ export default function useCarolNotices() {
   const releaseInsightStates = useAppStore((s) => s.releaseInsightStates);
   useEffect(() => {
     if (!profile || !releaseInsightStates) return;
-    const loaded = Object.keys(loadedSlices || {}).filter((k) => loadedSlices[k] && !failedSlices?.[k]);
+    const loaded = arrivedSlices(loadedSlices, failedSlices);
     if (!loaded.length) return;
-    const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
-    releaseInsightStates(detectCoachInsights(data, profile).map((i) => i.id), { loaded, closed });
-  }, [loadedSlices, failedSlices, runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, today, releaseInsightStates, closed]);
+    releaseInsightStates(active.map((i) => i.id), { loaded, silences });
+  }, [loadedSlices, failedSlices, active, profile, releaseInsightStates, silences]);
 
   const interventionPending = profile?.coach_intervention_status === 'needed' || profile?.coach_intervention_status === 'in_progress';
 

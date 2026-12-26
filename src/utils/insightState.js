@@ -1,4 +1,4 @@
-import { insightFamily, INSIGHT_FAMILIES, CLOSED_DAYS_TO_PASS } from './insightFamilies';
+import { insightFamily, INSIGHT_FAMILIES, isSilenced, knownFamilyDays, settleSilence } from './insightFamilies';
 
 /* O estado de um insight da Carol, lido num sítio só.
 
@@ -9,34 +9,34 @@ import { insightFamily, INSIGHT_FAMILIES, CLOSED_DAYS_TO_PASS } from './insightF
    (BI/useCarolNotices.js) e o banner da Evolução · Geral
    (BI/SmartInsightsBanner.jsx) usam a mesma régua, para um insight nunca
    sair de um e ficar no outro. */
-export function isInsightHidden(id, { states = {}, snoozes = {}, today, closed } = {}) {
-  return isUnderstood(id, states, closed) || (!!today && (snoozes || {})[id] === today);
+export function isInsightHidden(id, { states, snoozes, today, silences, days } = {}) {
+  return isUnderstood(id, { states, silences, days }) || (!!today && (snoozes || {})[id] === today);
 }
 
-/* Percebido? Nas famílias da energia e da carga (utils/insightFamilies.js), calar um cala os iguais e os menos
-   graves; um mais grave só volta se o último dia fechado (`closed`, de closedDayFamilyIds) estiver nesse nível
-   acima do calado. Sem `closed`, nunca volta: o dia de hoje a meio não chega. */
-export function isUnderstood(id, states = {}, closed) {
-  const st = states || {};
+/* Percebido? Na energia e na carga decide o silêncio da família (utils/insightFamilies.js): `silences` e `days`, os
+   de silencesNow. Nos outros, o 'understood' do próprio aviso. */
+export function isUnderstood(id, { states, silences, days } = {}) {
   const fam = insightFamily(id);
-  if (!fam) return st[id] === 'understood';
-  const membros = INSIGHT_FAMILIES[fam.key];
-  const calado = membros.reduce((min, m, r) => (st[m] === 'understood' && r < min ? r : min), Infinity);
-  if (!Number.isFinite(calado)) return false;
-  if (fam.rank >= calado) return true;
-  const ontem = closed?.[fam.key]?.[0];
-  const rOntem = ontem ? membros.indexOf(ontem) : -1;
-  return !(rOntem >= 0 && rOntem < calado);
+  if (!fam) return (states || {})[id] === 'understood';
+  return isSilenced(fam.key, silences?.[fam.key], days?.[fam.key], id);
 }
 
 /* O que a Carol lê sobre cada insight no chat (Coach.jsx, activeInsights):
    com os nomes dos botões que o atleta vê e sem inventar — 'understood' vem
    tanto do "Percebi" como do "Falar com a Carol", e um 'ignored' antigo (ou
-   vindo de outro dispositivo) já não quer dizer "até amanhã". */
-export function insightStateForCarol(id, { states = {}, snoozes = {}, today, closed } = {}) {
-  if (isUnderstood(id, states, closed)) return 'Tratado pelo atleta (carregou em "Percebi" ou já falou dele contigo)';
+   vindo de outro dispositivo) já não quer dizer "até amanhã". Com um aviso mais leve da família calado, o mais
+   grave não está tratado: di-lo, menos quando foi este mesmo que ele calou e o silêncio desceu entretanto. */
+export function insightStateForCarol(id, { states = {}, snoozes = {}, today, silences } = {}) {
+  const fam = insightFamily(id);
+  const calado = fam && silences?.[fam.key];
+  const rank = (level) => insightFamily(level)?.rank ?? Infinity;
+  // Um mais grave que ainda espera confirmação está escondido, mas não está tratado.
+  if (fam ? !!calado && fam.rank >= rank(calado.level) : isUnderstood(id, { states })) return 'Tratado pelo atleta (carregou em "Percebi" ou já falou dele contigo)';
   if (today && (snoozes || {})[id] === today) return 'Ativo, posto de lado hoje pelo atleta ("Agora não"); volta a aparecer-lhe amanhã';
   if ((states || {})[id] === 'ignored') return 'Ativo (o atleta já o pôs de lado noutro dia)';
+  if (calado?.level && rank(calado.pressed || calado.level) > fam.rank) {
+    return 'Ativo (o atleta carregou em "Percebi" num aviso mais leve do mesmo tema, ou falou dele contigo; este, mais grave, ainda não o viu)';
+  }
   return 'Ativo (pendente)';
 }
 
@@ -65,13 +65,18 @@ export function insightSlices(id) {
   return hit ? hit[1] : INSIGHT_SOURCE_SLICES;
 }
 
-/* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas.
-   `closed`: os últimos dias fechados de cada família (closedDayFamilyIds). Um aviso da energia ou da carga só se
-   larga com 3 dias fechados seguidos sem nenhum aviso da família; sem `closed`, não se larga. */
-export function releasePassedInsights(states = {}, activeIds = [], { loaded, closed } = {}) {
-  const active = new Set(activeIds);
+const canRelease = (loaded) => {
   const lidas = loaded ? new Set(loaded) : null;
-  const podeLargar = (id) => !lidas || insightSlices(id).every((s) => lidas.has(s));
+  return (id) => !lidas || insightSlices(id).every((s) => lidas.has(s));
+};
+/** As fatias chegadas e não falhadas. */
+export const arrivedSlices = (loadedSlices, failedSlices) => Object.keys(loadedSlices || {}).filter((k) => loadedSlices[k] && !failedSlices?.[k]);
+
+/* `loaded`: as fatias lidas (sem as falhadas). Sem ele, quem chama garante que chegaram todas. A energia e a carga
+   não passam por aqui: o silêncio delas é da família (silencesNow). */
+export function releasePassedInsights(states = {}, activeIds = [], { loaded } = {}) {
+  const active = new Set(activeIds);
+  const podeLargar = canRelease(loaded);
   const next = { ...(states || {}) };
   let changed = false;
   for (const legacy of LEGACY_RACE_INSIGHT_IDS) {
@@ -81,13 +86,51 @@ export function releasePassedInsights(states = {}, activeIds = [], { loaded, clo
     changed = true;
   }
   for (const [id, state] of Object.entries(next)) {
-    if (state !== 'understood' || !podeLargar(id)) continue;
-    const fam = insightFamily(id);
-    const passou = fam
-      ? (closed?.[fam.key]?.length >= CLOSED_DAYS_TO_PASS && closed[fam.key].slice(0, CLOSED_DAYS_TO_PASS).every((d) => !d))
-      : !active.has(id);
-    if (passou) { delete next[id]; changed = true; }
+    if (state !== 'understood' || insightFamily(id) || !podeLargar(id) || active.has(id)) continue;
+    delete next[id];
+    changed = true;
   }
   return changed ? next : null;
 }
 
+/** O silêncio de um «Percebi» de hoje num aviso da energia ou da carga; null nos outros. */
+export function silenceFor(id, today) {
+  const fam = insightFamily(id);
+  return fam ? { key: fam.key, silence: { level: id, since: today, pressed: id } } : null;
+}
+
+/**
+ * Os silêncios de hoje, já descidos ou largados (settleSilence), e os dias conhecidos de cada família, para
+ * isInsightHidden e insightStateForCarol. Uma família com uma fatia por ler fica como está. `silences` volta o mesmo
+ * objeto quando nada muda.
+ */
+export function silencesNow(data, activeIds, silences, { loaded, today, goalsFor } = {}) {
+  const podeLargar = canRelease(loaded);
+  const days = knownFamilyDays(data, silences, today, goalsFor);
+  let next = silences || {};
+  for (const [key, ids] of Object.entries(INSIGHT_FAMILIES)) {
+    const atual = next[key];
+    if (!atual || !podeLargar(ids[0])) continue;
+    const novo = settleSilence(key, atual, days[key], ids.find((id) => activeIds.includes(id)) || null);
+    if (novo && novo.level === atual.level) continue;
+    next = { ...next };
+    if (novo) next[key] = { ...atual, ...novo }; else delete next[key];
+  }
+  return { silences: next, days };
+}
+
+/* Os «Percebi» de antes, guardados por aviso e sem dia: contam como calados hoje, no mais grave de cada família.
+   Devolve null se não há nenhum. */
+export function adoptOldSilences(states, silences, today) {
+  const next = { ...(states || {}) };
+  const out = { ...(silences || {}) };
+  let changed = false;
+  for (const [key, ids] of Object.entries(INSIGHT_FAMILIES)) {
+    const old = ids.filter((id) => next[id] === 'understood');
+    if (!old.length) continue;
+    if (!out[key]) out[key] = silenceFor(old[0], today).silence;
+    for (const id of old) delete next[id];
+    changed = true;
+  }
+  return changed ? { states: next, silences: out } : null;
+}

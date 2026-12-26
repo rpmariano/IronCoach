@@ -23,8 +23,8 @@ import { messageMood } from '@formulas/carolMood.ts';
 import RecordConfirmation from '../shared/RecordConfirmation';
 import { planStartMoment } from '../../utils/planStart';
 import { todayISO } from '../../lib/utils';
-import { insightStateForCarol } from '../../utils/insightState';
-import { closedDayFamilyIds } from '../../utils/insightFamilies';
+import { insightStateForCarol, arrivedSlices, silencesNow } from '../../utils/insightState';
+import { goalsResolver } from '../../utils/goalHistory';
 import { splitIntoBubbles, typingDelayFor, prefersReducedMotion, BUBBLE_GAP_MS } from '../../utils/coachBubbles';
 import { listProactiveTriggers, wasProactiveSent, markProactiveSent, writeRaceBalanceCache } from '../../utils/coachProactive';
 import { isPlanGapInFlight } from '../../utils/planGap';
@@ -498,14 +498,19 @@ export default function Coach() {
 
   const activeInsightsPayload = () => {
     const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
-    const allInsights = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id);
-    const closed = closedDayFamilyIds(data);
+    const active = detectCoachInsights(data, profile);
+    const allInsights = withoutCoveredAdherence(active, data, profile?.id);
+    const today = todayISO();
+    const { insightSilences, loadedSlices, failedSlices, goalHistory } = useAppStore.getState();
+    const { silences } = silencesNow(data, active.map((i) => i.id), insightSilences, {
+      loaded: arrivedSlices(loadedSlices, failedSlices), today, goalsFor: goalsResolver(goalHistory, profile, today),
+    });
     return allInsights.map(i => ({
       title: i.title,
       message: i.message,
       metric: i.metric,
       value: i.value,
-      state: insightStateForCarol(i.id, { states: insightStates, snoozes: insightSnoozes, today: todayISO(), closed }),
+      state: insightStateForCarol(i.id, { states: insightStates, snoozes: insightSnoozes, today, silences }),
     }));
   };
 

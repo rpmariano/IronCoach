@@ -19,11 +19,13 @@ vi.mock('../../utils/biEngine', () => ({ detectCoachInsights: vi.fn(() => INSIGH
 const { default: SmartInsightsBanner, useBannerShown, resetBannerShown } = await import('./SmartInsightsBanner');
 const { detectCoachInsights } = await import('../../utils/biEngine');
 
+const CARGA_CALADA = { carga: { level: 'acwr_danger', since: todayISO(), pressed: 'acwr_danger' } };
+
 const renderBanner = (props = {}) => render(<SmartInsightsBanner data={{}} profile={{}} {...props} />);
 
 describe('SmartInsightsBanner', () => {
   beforeEach(() => {
-    useAppStore.setState({ insightStates: {}, insightSnoozes: {} });
+    useAppStore.setState({ insightStates: {}, insightSilences: {}, insightSnoozes: {} });
     detectCoachInsights.mockImplementation(() => INSIGHTS);
     resetBannerShown();
   });
@@ -50,7 +52,7 @@ describe('SmartInsightsBanner', () => {
   });
 
   it('o que já foi percebido não aparece, e sem nada não ocupa espaço', () => {
-    useAppStore.setState({ insightStates: { acwr_danger: 'understood', race_day_x: 'understood' } });
+    useAppStore.setState({ insightSilences: CARGA_CALADA, insightStates: { race_day_x: 'understood' } });
     const { container } = renderBanner();
     expect(container).toBeEmptyDOMElement();
   });
@@ -109,7 +111,7 @@ describe('SmartInsightsBanner', () => {
     });
 
     it('o que foi percebido ou posto de lado não é publicado (não está à vista)', () => {
-      useAppStore.setState({ insightStates: { acwr_danger: 'understood' } });
+      useAppStore.setState({ insightSilences: CARGA_CALADA });
       let last = null;
       render(<Spy onShown={(v) => { last = v; }} />);
       renderBanner();
@@ -148,7 +150,7 @@ describe('SmartInsightsBanner', () => {
       render(<Spy />);
       renderBanner();
       fireEvent.click(screen.getByTestId('banner-insight-understood-acwr_danger'));
-      expect(useAppStore.getState().insightStates.acwr_danger).toBe('understood');
+      expect(useAppStore.getState().insightSilences).toEqual(CARGA_CALADA);
       expect(screen.queryByText('Carga excessiva')).not.toBeInTheDocument();
       expect(last.ids).toEqual(['race_day_x']);
       expect(logImpressionDismissed).not.toHaveBeenCalled();
@@ -168,14 +170,14 @@ describe('SmartInsightsBanner', () => {
       fireEvent.click(screen.getByTestId('banner-insight-talk-acwr_danger'));
       expect(setCoachIntent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'proactive_intervention', reason: expect.stringContaining('Carga excessiva') }));
       expect(setActiveTab).toHaveBeenCalledWith('coach');
-      expect(useAppStore.getState().insightStates.acwr_danger).toBe('understood');
+      expect(useAppStore.getState().insightSilences).toEqual(CARGA_CALADA);
     });
 
     it('com a saída travada, não o dá por tratado e o pedido desfaz-se', () => {
       setActiveTab.mockReturnValue(false);
       renderBanner();
       fireEvent.click(screen.getByTestId('banner-insight-talk-acwr_danger'));
-      expect(useAppStore.getState().insightStates.acwr_danger).toBeUndefined();
+      expect(useAppStore.getState().insightSilences).toEqual({});
       expect(setCoachIntent).toHaveBeenLastCalledWith(null);
       expect(screen.getByText('Carga excessiva')).toBeInTheDocument();
     });
@@ -191,7 +193,7 @@ describe('SmartInsightsBanner (v2): um aviso grave que chega com o foco no abert
   beforeEach(async () => {
     ({ setDesignV2 } = await import('../../utils/designV2'));
     act(() => setDesignV2(true));
-    useAppStore.setState({ insightStates: {}, insightSnoozes: {} });
+    useAppStore.setState({ insightStates: {}, insightSilences: {}, insightSnoozes: {} });
     detectCoachInsights.mockImplementation(() => [LEVE]);
     resetBannerShown();
   });

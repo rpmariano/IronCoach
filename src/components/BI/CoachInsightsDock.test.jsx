@@ -25,11 +25,18 @@ const { default: CoachInsightsDock } = await import('./CoachInsightsDock');
 const { default: SmartInsightsBanner, resetBannerShown } = await import('./SmartInsightsBanner');
 const { TabPageContext, setSettledIndex, resetSettledTab } = await import('../../utils/settledTab');
 
+// Calados há muito, sem aviso desde então.
+const ANTIGOS = {
+  energia: { level: 'ea_low', since: '2026-01-01', pressed: 'ea_low' },
+  carga: { level: 'acwr_danger', since: '2026-01-01', pressed: 'acwr_danger' },
+};
+
 const seed = (over = {}) => useAppStore.setState({
   runs: [], gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [],
   coachPlans: [], coachPlanItems: [], coachGoalProposals: [], shoes: [],
   profile: { id: 'u1' },
   insightStates: {},
+  insightSilences: {},
   insightSnoozes: {},
   impressionShown: new Set(),
   impressionDismissed: new Set(),
@@ -81,12 +88,30 @@ describe('CoachInsightsDock', () => {
      (lê as refeições); a carga, com os treinos lidos, larga. */
   it('com o dataPending desligado e as refeições por chegar, o «Percebi» da energia fica, e o da carga sai', () => {
     const { meals: _m, ...semRefeicoes } = TODAS;
-    seed({ dataPending: false, failedSlices: {}, loadedSlices: semRefeicoes, insightStates: { ea_low: 'understood', acwr_danger: 'understood' } });
-    localStorage.setItem('ironcoach_insight_states', JSON.stringify({ ea_low: 'understood', acwr_danger: 'understood' }));
+    seed({ dataPending: false, failedSlices: {}, loadedSlices: semRefeicoes, insightSilences: ANTIGOS });
     render(<CoachInsightsDock />);
-    expect(useAppStore.getState().insightStates).toEqual({ ea_low: 'understood' });
-    expect(JSON.parse(localStorage.getItem('ironcoach_insight_states'))).toEqual({ ea_low: 'understood' });
-    useAppStore.setState({ loadedSlices: {} });
+    expect(useAppStore.getState().insightSilences).toEqual({ energia: ANTIGOS.energia });
+    expect(JSON.parse(localStorage.getItem('ironcoach_insight_silences'))).toEqual({ energia: ANTIGOS.energia });
+    useAppStore.setState({ loadedSlices: {}, insightSilences: {} });
+  });
+
+  /* Simulação do revisor: calado um aviso nascido hoje, voltava ao mudar de ecrã, porque os dias fechados estavam limpos. */
+  it('um aviso da carga calado hoje continua calado ao montar outro ecrã, e um mais grave aparece logo', () => {
+    seed({ dataPending: false, failedSlices: {}, loadedSlices: TODAS, insightSilences: {} });
+    detectCoachInsights.mockImplementation(() => [{ ...INSIGHTS[0], id: 'acwr_caution' }]);
+    useAppStore.getState().setInsightState('acwr_caution', 'understood');
+    expect(useAppStore.getState().insightStates).toEqual({});
+    const { unmount } = render(<CoachInsightsDock />);
+    expect(screen.queryByTestId('coach-insight-button')).not.toBeInTheDocument();
+    unmount();
+    const outra = render(<CoachInsightsDock />);
+    expect(screen.queryByTestId('coach-insight-button')).not.toBeInTheDocument();
+    expect(useAppStore.getState().insightSilences.carga).toEqual({ level: 'acwr_caution', since: todayISO(), pressed: 'acwr_caution' });
+    outra.unmount();
+    detectCoachInsights.mockImplementation(() => [{ ...INSIGHTS[0], id: 'acwr_danger' }]);
+    render(<CoachInsightsDock />);
+    expect(screen.getByTestId('coach-insight-button')).toHaveTextContent('1');
+    useAppStore.setState({ loadedSlices: {}, insightSilences: {} });
   });
 
   it('com tudo percebido, não ocupa espaço nenhum', () => {

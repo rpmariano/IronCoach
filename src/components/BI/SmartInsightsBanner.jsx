@@ -5,7 +5,7 @@ import { withoutCoveredAdherence } from '../../utils/planDivergence';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
-import { closedDayFamilyIds } from '../../utils/insightFamilies';
+import useInsightSilences from './useInsightSilences';
 import { useTabPage } from '../../utils/settledTab';
 import Warning from '../shared/Warning';
 import CarolActions from '../shared/CarolActions';
@@ -165,16 +165,18 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const today = todayISO();
   // No v2, a leitura do dia da prova é a fala única da Carol (utils/raceDayVoice.js).
   const raceVoice = useRaceDayVoice();
+  const active = useMemo(() => detectCoachInsights(data, profile), [data, profile, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { silences, days } = useInsightSilences(data, active, profile, today);
   const insights = useMemo(() => {
     // Retorna todos os insights cruzados (RED-S, ACWR, etc) ordenados por severidade,
     // filtrando aqueles já percebidos, postos de lado hoje ou visíveis noutros painéis.
-    const list = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id, today).filter(
-      // A mesma régua do botão da Carol, com os dias fechados da energia e da carga (insightFamilies.js).
-      i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today, closed: closedDayFamilyIds(data || {}, today) }) && !excludeIds.includes(i.id)
+    const list = withoutCoveredAdherence(active, data, profile?.id, today).filter(
+      // A mesma régua do botão da Carol.
+      i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today, silences, days }) && !excludeIds.includes(i.id)
     );
     // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
     return v2 ? withoutRaceDayInsight(list, raceVoice) : list;
-  }, [data, profile, excludeIds, insightStates, insightSnoozes, today, v2, raceVoice]);
+  }, [active, data, profile, excludeIds, insightStates, insightSnoozes, today, v2, raceVoice, silences, days]);
 
   // `maxItems` (2026-10-04): o Geral pedia 3 e o banner ignorava-o (cortava
   // sempre a 2). Por omissão continua a ser 2.
