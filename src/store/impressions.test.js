@@ -153,6 +153,17 @@ describe('logImpression e logImpressionDismissed — o próprio telemóvel fica 
     expect(window.localStorage.getItem('ironcoach:u:a:carol-chat-rascunho')).toBeNull();
   });
 
+  it('trocar de conta: o «Percebi» da energia e da carga de quem saiu não cala nada a quem entra', () => {
+    useAppStore.setState({ insightStates: {}, insightSilences: {} });
+    useAppStore.getState().setInsightState('acwr_danger', 'understood');
+    expect(JSON.parse(window.localStorage.getItem('ironcoach_insight_silences')).carga.level).toBe('acwr_danger');
+    useAppStore.getState().setSession(null);
+    expect(useAppStore.getState().insightSilences).toEqual({});
+    expect(window.localStorage.getItem('ironcoach_insight_silences')).toBeNull();
+    useAppStore.getState().setSession({ user: { id: 'u2' } });
+    expect(useAppStore.getState().insightSilences).toEqual({});
+  });
+
   it('terminar sessão limpa também a cache dos insights, para o utilizador seguinte não a herdar', () => {
     window.localStorage.clear();
     useAppStore.setState({ insightStates: {} });

@@ -20,7 +20,7 @@ import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
-import { releasePassedInsights } from '../utils/insightState';
+import { adoptOldSilences, releasePassedInsights, silenceFor } from '../utils/insightState';
 
 /* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
    answerPlan). O ecrã lê-as em `planAnswering`. */
@@ -307,6 +307,23 @@ function applyImpressionRows(set, get, rows) {
   }
 }
 
+/* O que o atleta disse dos avisos, guardado neste telemóvel. Os «Percebi» da energia e da carga de antes não tinham
+   dia: contam como de hoje e gravam-se logo, para o dia não andar a cada abertura. */
+function saveInsightMarks(states, silences) {
+  try {
+    localStorage.setItem('ironcoach_insight_states', JSON.stringify(states));
+    localStorage.setItem('ironcoach_insight_silences', JSON.stringify(silences || {}));
+  } catch { /* sem storage */ }
+}
+function readInsightMarks() {
+  const insightStates = JSON.parse(localStorage.getItem('ironcoach_insight_states') || '{}');
+  const insightSilences = JSON.parse(localStorage.getItem('ironcoach_insight_silences') || '{}');
+  const adopted = adoptOldSilences(insightStates, insightSilences, todayISO());
+  if (!adopted) return { insightStates, insightSilences };
+  saveInsightMarks(adopted.states, adopted.silences);
+  return { insightStates: adopted.states, insightSilences: adopted.silences };
+}
+
 export const useAppStore = create((set, get) => ({
   // Auth & Profile State
   session: null,
@@ -394,19 +411,25 @@ export const useAppStore = create((set, get) => ({
   // UI State
   activeTab: 'home',
   lastDashboardTab: getInitialDashboardTab(),
-  insightStates: JSON.parse(localStorage.getItem('ironcoach_insight_states') || '{}'), // { [insightId]: 'ignored' | 'understood' }
+  ...readInsightMarks(), // insightStates: { [insightId]: 'ignored' | 'understood' }; insightSilences: { energia: { level, since, pressed }, carga: … }
   setInsightState: (insightId, state) => set((s) => {
-    // Guarda na cache local tambem para nao se perder ao fechar a app
+    // «Percebi» na energia e na carga cala a família, com o nível e o dia (utils/insightFamilies.js).
+    const calado = state === 'understood' ? silenceFor(insightId, todayISO()) : null;
     const next = { ...s.insightStates, [insightId]: state };
-    localStorage.setItem('ironcoach_insight_states', JSON.stringify(next));
-    return { insightStates: next };
+    if (calado) delete next[insightId];
+    const silences = calado ? { ...s.insightSilences, [calado.key]: calado.silence } : s.insightSilences;
+    // Guarda na cache local tambem para nao se perder ao fechar a app
+    saveInsightMarks(next, silences);
+    return { insightStates: next, insightSilences: silences };
   }),
   // Passada a condição, o «Percebi» sai (21.ª crítica, n.º 7; utils/insightState.js, releasePassedInsights).
-  releaseInsightStates: (activeIds, opts) => set((s) => {
-    const next = releasePassedInsights(s.insightStates, activeIds, opts);
-    if (!next) return {};
-    try { localStorage.setItem('ironcoach_insight_states', JSON.stringify(next)); } catch { /* sem storage */ }
-    return { insightStates: next };
+  // `silences`: os da energia e da carga já descidos (silencesNow).
+  releaseInsightStates: (activeIds, { loaded, silences } = {}) => set((s) => {
+    const next = releasePassedInsights(s.insightStates, activeIds, { loaded }) || s.insightStates;
+    const calados = silences || s.insightSilences;
+    if (next === s.insightStates && calados === s.insightSilences) return {};
+    saveInsightMarks(next, calados);
+    return { insightStates: next, insightSilences: calados };
   }),
   // "Agora não" (pedido 2026-09-27): o insight sai do botão e da janela até
   // amanhã, e volta se ainda se aplicar. O estado 'ignored' continua em
@@ -495,7 +518,7 @@ export const useAppStore = create((set, get) => ({
     // das impressões passou a escrever com o que outro dispositivo
     // dispensou: sem a limpar, esse 'ignored' ficava para o utilizador
     // seguinte. Os 'ignored' do próprio voltam do servidor ao entrar.
-    try { localStorage.removeItem('ironcoach_insight_states'); } catch { /* sem storage */ }
+    try { localStorage.removeItem('ironcoach_insight_states'); localStorage.removeItem('ironcoach_insight_silences'); } catch { /* sem storage */ }
     try { localStorage.removeItem('ironcoach_insight_snoozes'); } catch { /* sem storage */ }
     // Os rascunhos (texto e fotos) também não passam para quem entra a seguir (auditoria B2).
     clearAllDrafts();
@@ -503,7 +526,7 @@ export const useAppStore = create((set, get) => ({
     // para o próximo utilizador deste telemóvel.
     // A competição (cupSlice.js) também: a inscrição de quem saiu não passa
     // para quem entra.
-    set({ ...EMPTY_DATA, dataPending: false, session, impressionShown: new Set(), impressionDismissed: new Set(), lastWelcomeAt: null, insightStates: {}, insightSnoozes: {}, proactiveKeyRequested: null, cup: CUP_EMPTY, calendarView: null });
+    set({ ...EMPTY_DATA, dataPending: false, session, impressionShown: new Set(), impressionDismissed: new Set(), lastWelcomeAt: null, insightStates: {}, insightSilences: {}, insightSnoozes: {}, proactiveKeyRequested: null, cup: CUP_EMPTY, calendarView: null });
   },
   setProfile: (profile) => set({ profile, isAdmin: profile?.is_admin || false }),
 
@@ -2478,6 +2501,9 @@ export const useAppStore = create((set, get) => ({
      de conta. Uma releitura que falha com os dados bons no store não tira a marca: «não se sabe» quer dizer
      «nunca lida» (sliceKnown). failedSlices fica para o «Tentar de novo». */
   readSlices: {},
+  /* O dia da última leitura boa de cada fatia, { fatia: 'AAAA-MM-DD' }: ao voltar à app dias depois, os dados são os de
+     então até à releitura, e um «Percebi» não se larga com eles (utils/insightState.js, freshSlices). */
+  sliceDays: {},
   /** Repete só as fatias que falharam. Com um carregamento a meio, espera por ele. */
   retryFailedSlices: () => {
     const userId = get().session?.user?.id;
@@ -2524,6 +2550,7 @@ const EMPTY_DATA = {
   loadedSlices: {},
   failedSlices: {},
   readSlices: {},
+  sliceDays: {},
   cup: CUP_EMPTY,
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
@@ -2781,6 +2808,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     }, DATA_PENDING_MAX_MS);
   }
   let pending = jobs.length;
+  const readDay = todayISO(); // o dia em que se pediu
   let inTime = true;
   const onTime = {};
   const settledOnTime = new Set(); // fatias que responderam (bem ou mal) dentro do prazo
@@ -2808,6 +2836,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     // A fatia chegou (mesmo sem nada a escrever — ex.: sem resumo de hoje):
     // vai para loadedSlices no mesmo set do que escreve (ver sliceReady).
     const loadedSlices = { ...get().loadedSlices, [slice]: true };
+    if (ok) set({ sliceDays: { ...get().sliceDays, [slice]: readDay } });
     if (ok && !get().readSlices?.[slice]) set({ readSlices: { ...(get().readSlices || {}), [slice]: true } });
     if (!patch) { set({ loadedSlices }); return; }
     sliceSeq[slice] = tok;
@@ -2859,6 +2888,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   let loadedSlices = null;
   let failedSlices = null;
   let readSlices = null;
+  let sliceDays = null;
   for (const [slice] of jobs) {
     const patch = onTime[slice];
     if (settledOnTime.has(slice) && canWrite(slice)) {
@@ -2866,7 +2896,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
       loadedSlices[slice] = true;
       failedSlices = failedSlices || { ...(get().failedSlices || {}) };
       if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
-      if (!failedOnTime.has(slice)) { readSlices = readSlices || { ...(get().readSlices || {}) }; readSlices[slice] = true; }
+      if (!failedOnTime.has(slice)) { readSlices = readSlices || { ...(get().readSlices || {}) }; readSlices[slice] = true; sliceDays = sliceDays || { ...get().sliceDays }; sliceDays[slice] = readDay; }
     }
     if (!patch || !canWrite(slice)) continue;
     sliceSeq[slice] = tok;
@@ -2875,7 +2905,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   }
   if (loadedSlices) merged.loadedSlices = loadedSlices;
   if (failedSlices) merged.failedSlices = failedSlices;
-  if (readSlices) merged.readSlices = readSlices;
+  if (readSlices) { merged.readSlices = readSlices; merged.sliceDays = sliceDays; }
   if (pending === 0) Object.assign(merged, done());
   set(merged);
 }
