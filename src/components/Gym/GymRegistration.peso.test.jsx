@@ -122,6 +122,35 @@ describe('Ginásio · o peso que se grava é o que está no campo', () => {
     expect((await guarda(true))[0]).toEqual({ set_index: 0, reps: 10, weight: null });
   });
 
+  it('uma série nova a editar não mostra sugestão nenhuma, nem a cinzento', async () => {
+    useAppStore.setState({ gymSessions: [{ ...GRAVADO, workout_session_sets: [{ id: 'a', exercise_name: 'Prensa', set_index: 0, reps: 10, weight: 32.5 }] }] });
+    monta(true); await espera(5);
+    toca(/^\+?\s*Série$/); await espera(5);
+    expect(campo(1, 'reps')).toHaveAttribute('placeholder', 'Reps');
+    expect(campo(1, 'kg')).toHaveAttribute('placeholder', 'kg');
+    escreve(1, 'reps', '8');
+    expect(await guarda(true)).toEqual([{ set_index: 0, reps: 10, weight: 32.5 }, { set_index: 1, reps: 8, weight: null }]);
+  });
+
+  it('por gravar, o peso sugerido a cinzento leva vírgula, como o escrito', async () => {
+    useAppStore.setState({ exerciseLocker: [{ name: 'Prensa', name_key: 'prensa', block_type: 'forca', last_weight: 32.5, last_reps: 10 }] });
+    await doPlano();
+    expect(campo(0, 'kg')).toHaveAttribute('placeholder', '32,5');
+    escreve(0, 'reps', '12');
+    expect(campo(0, 'kg')).toHaveValue('32,5');
+  });
+
+  it('«Marcar todas» com uma série a mais do que o plano grava o que se via nela', async () => {
+    await doPlano();
+    toca(/^\+?\s*Série$/); await espera(5);
+    expect(campo(3, 'reps')).toHaveAttribute('placeholder', '10');
+    mocks.invoke.mockClear();
+    toca(/^Guardar treino$/); await espera(5);
+    fireEvent.click(botao(/^Marcar todas/)); await espera(30);
+    const { sets } = mocks.invoke.mock.calls.find(([fn]) => fn === 'analyze-gym')[1].body;
+    expect(sets.map((s) => [s.reps, s.weight])).toEqual([[12, 40], [12, 40], [12, 40], [10, 40]]);
+  });
+
   it.each([['apagadas', () => escreve(0, 'reps', '')], ['a descer até 0', () => { escreve(0, 'reps', '1'); passo(0, 'reps', -1); }]])('4) repetições %s: o peso que entrou sozinho sai com elas', async (_, tira) => {
     await doPlano();
     escreve(0, 'reps', '12'); escreve(1, 'reps', '12'); tira();
@@ -183,6 +212,7 @@ describe('Ginásio · remover um exercício', () => {
 /* A regra, escrita à parte do código. `o` é a origem do peso: 'sozinho', 'mao', 'apagado' ou null. */
 const nova = (plano) => ({ reps: '', kg: '', o: null, plano, feita: false });
 const sugere = (m, i) => {
+  if (m.edita) return { reps: '', kg: '' }; // a editar não há sugestões
   const antes = m.series.slice(0, i).reverse();
   if (m.series[i].plano) return { reps: '12', kg: antes.find((s) => s.kg !== '')?.kg || '40' };
   const a = antes.find((s) => s.reps !== '' || s.kg !== '');
@@ -245,7 +275,14 @@ async function corre(cenario, ops) {
   }
   if (!doEcra().length) return null;
   if (m.edita && !botao(/^Guardar alterações$/)) return null; // nada mudou
-  const quer = JSON.stringify(doEcra()); const foi = JSON.stringify(await guarda(m.edita));
+  const quer = JSON.stringify(doEcra());
+  /* Mexer e voltar ao que estava gravado: as séries não mudaram, e a app só grava a data e o nome, sem o pedido à
+     Carol. Só aí é que não o ter mandado está certo. */
+  if (m.edita && quer === JSON.stringify(GRAVADO.workout_session_sets.map(({ set_index, reps, weight }) => ({ set_index, reps, weight })))) {
+    const enviou = await guarda(true).then(() => true, (e) => { if (e.message !== 'não enviou') throw e; return false; });
+    return enviou ? `guardar: nada mudou (${quer}) e o pedido foi` : null;
+  }
+  const foi = JSON.stringify(await guarda(m.edita));
   return foi === quer ? null : `guardar: no ecrã ${quer}, no pedido ${foi}`;
 }
 

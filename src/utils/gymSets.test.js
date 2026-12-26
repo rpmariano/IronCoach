@@ -190,6 +190,15 @@ describe('séries do plano: a sugestão segue a carga usada (N10), e o peso entr
     expect(weightHint(typeSetValue(apagado, k, 'reps', '', last), 0, last)).toBe('');
   });
 
+  it('a editar um treino gravado não há sugestão nenhuma: nem à vista, nem pelo ✓, nem pelos botões', () => {
+    const e = so(); const k = e.sets[0].key; const o = { saved: true };
+    expect(setSuggestion(e, 0, last, o)).toBeNull();
+    expect(weightHint(e, 0, last, o)).toBe('');
+    expect(vai(toggleSetDone(e, k, last, o))).toEqual([]);
+    expect(vai(nudgeSet(e, k, 'reps', 1, last, o))).toEqual([[1, null]]);
+    expect(vai(nudgeSet(e, k, 'weight', 2.5, last, o))).toEqual([[null, 2.5]]);
+  });
+
   it('a editar um treino gravado o peso não entra sozinho', () => {
     const e = so({ reps: '10' }); const k = e.sets[0].key;
     expect(vai(typeSetValue(e, k, 'reps', '12', last, { saved: true }))).toEqual([[12, null]]);

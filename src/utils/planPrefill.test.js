@@ -46,6 +46,18 @@ describe('exercisesFromPrescription — os alvos do plano são sugestão, não v
     expect(flattenExercises([feito]).map(r => [r.reps, r.weight])).toEqual([[12, 40], [12, 40], [12, 40]]);
   });
 
+  it('"Marcar todas" com uma série a mais do que o plano grava o que ela mostrava', () => {
+    const last = LOCKER.get('extensoes de pernas');
+    const [ext] = exercisesFromPrescription(RX);
+    const mais = { ...ext, sets: [...ext.sets, newSet()] };
+    expect(setSuggestion(mais, 3, last)).toEqual({ reps: 10, weight: 40 });
+    expect(flattenExercises([markAllDone(mais, last)]).map(r => [r.reps, r.weight])).toEqual([[12, 40], [12, 40], [12, 40], [10, 40]]);
+    // Sem Armário a série não mostrava nada: nada se grava, e fica por fazer.
+    const semNada = markAllDone(mais, null);
+    expect(flattenExercises([semNada]).map(r => r.reps)).toEqual([12, 12, 12]);
+    expect(semNada.sets.map(s => !!s.done)).toEqual([true, true, true, false]);
+  });
+
   it('cardio: os campos do exercício, com os alvos em plan; o remo em metros', () => {
     const [, , remo, piscina] = exercisesFromPrescription(RX);
     expect(remo).toMatchObject({ type: 'cardio', fields: ['duration', 'distance'], distanceUnit: 'm', planBlockIndex: 2 });

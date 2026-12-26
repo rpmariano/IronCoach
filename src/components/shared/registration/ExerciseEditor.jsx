@@ -31,7 +31,7 @@ import {
    · cardio: tempo, distância e voltas consoante o exercício (decisão 4);
    · "+ Do Armário": a pesquisa no catálogo pessoal (decisão 7).
    O estado vive em quem o usa: `exercises` + `onChange(next)`. `saved`: a editar um treino já gravado
-   (o peso sugerido não entra sozinho). */
+   (sem sugestões, nem a cinzento). */
 
 const quietBtn = 'v2-act is-icon shrink-0';
 
@@ -147,7 +147,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
   return (
     <div className="space-y-2 v2-exed-sets">
       {ex.sets.map((s, idx) => {
-        const sug = setSuggestion(ex, idx, last);
+        const sug = setSuggestion(ex, idx, last, { saved });
         const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
         /* #95: a série feita fecha-se numa linha verde («Série 1 · 12 × 40 kg ✓»). Desmarcar o ✓
            reabre-a para corrigir. Com um valor impossível não se fecha: o erro ficava sem campo. */
@@ -238,7 +238,7 @@ function StrengthSets({ ex, last, onExercise, setProblem, onSetRemoved = null, s
                 text="Peso (kg)"
                 inputLabel={`Peso da série ${idx + 1} (kg), ${name}`}
                 value={s.weight}
-                placeholder={weightHint(ex, idx, last) || 'kg'}
+                placeholder={weightHint(ex, idx, last, { saved }).replace('.', ',') || 'kg'}
                 step={WEIGHT_STEP}
                 inputMode="decimal"
                 onType={(v) => type(s, 'weight', v)}
