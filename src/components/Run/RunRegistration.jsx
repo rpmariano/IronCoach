@@ -920,7 +920,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     } catch (err) {
       console.error('Error deleting empty run:', err);
       setEmptyRunPrompt(null);
-      setErrorMsg('Não deu para apagar a corrida. Tenta outra vez.');
+      setErrorMsg('Não deu para eliminar a corrida. Tenta outra vez.');
     } finally {
       setDeletingEmptyRun(false);
     }
