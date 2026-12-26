@@ -27,6 +27,7 @@ import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, recordDateProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import { juntarCampo, mesmoValor } from '../../utils/reentryMerge';
+import { useToast } from '../shared/ToastProvider';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -396,21 +397,34 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   /* Na reentrada pelo Perfil não há a apresentação de primeira vez nem «Já uso a app noutro
      dispositivo» (que regravava o perfil): começa em «Quem és» (17.ª crítica, P2). */
   const PRIMEIRO = reentry ? 1 : 0;
-  const [step, setStep] = useState(PRIMEIRO);
-  const [isSaving, setIsSaving] = useState(false);
-  /* As memórias que estiveram no ecrã vão no rascunho (notes_shown_ids): tiradas e a app recarregada, o
-     DELETE sai (revisão da 19.ª, médio 17), e uma nota que a Carol guardou depois nunca se apaga
-     (revisão 2, grave 1). */
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
     return mergeOnboardingDraft(semeado, restorePersistedFormDraft(draftKey), { reentrada: reentry });
   });
+  /* O passo vai no rascunho (21.ª crítica, n.º 49): recarregada a app a meio, recomeçava em «Quem és» com tudo
+     preenchido. Volta ao passo onde estava, nunca ao fecho. */
+  const passoGuardado = Number.isInteger(draft._step) && draft._step > PRIMEIRO && draft._step < LAST_STEP ? draft._step : null;
+  const [step, setStep] = useState(passoGuardado ?? PRIMEIRO);
+  const { showToast } = useToast();
+  const avisouRetomaRef = useRef(false);
+  useEffect(() => {
+    if (passoGuardado == null || avisouRetomaRef.current) return;
+    avisouRetomaRef.current = true;
+    showToast('Continuamos onde ficaste.');
+    // Só ao montar: o passo guardado é o do arranque.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [isSaving, setIsSaving] = useState(false);
+  /* As memórias que estiveram no ecrã vão no rascunho (notes_shown_ids): tiradas e a app recarregada, o
+     DELETE sai (revisão da 19.ª, médio 17), e uma nota que a Carol guardou depois nunca se apaga
+     (revisão 2, grave 1). */
   const [isDirty, setIsDirty] = useState(false);
   const scrollRef = useRef(null);
   // A falha ao guardar o fim (19.ª crítica, P1): o arranque fica aberto, com o rascunho, e diz-se.
   const [falhaAoGuardar, setFalhaAoGuardar] = useState(false);
 
-  usePersistedFormDraft(draftKey, draft, { isDirty });
+  const draftComPasso = useMemo(() => ({ ...draft, _step: step > PRIMEIRO && step < LAST_STEP ? step : null }), [draft, step, PRIMEIRO]);
+  usePersistedFormDraft(draftKey, draftComPasso, { isDirty });
 
   // Os números que não se leram ao tocar em «Continuar» ({ campo: frase }); mexido o campo, sai a frase.
   const [naoLidos, setNaoLidos] = useState({});

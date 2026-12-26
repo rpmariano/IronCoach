@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { addDaysISO, todayISO } from '../../lib/utils';
 import { useAppStore } from '../../store';
@@ -1277,6 +1277,30 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     fimDaReentrada = vi.fn();
     renderOnboarding({ reentry: true, onDone: fimDaReentrada });
   };
+
+  // 21.ª crítica, n.º 49: recarregada a app a meio, o arranque recomeçava no início com o rascunho preenchido.
+  it('o passo vai no rascunho; ao voltar, continua nele com «Continuamos onde ficaste.»', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rui' } });
+    clicar('Continuar');
+    expect(passo()).toBe('objetivo');
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(JSON.parse(localStorage.getItem('ironcoach_onboarding_draft_user-1'))._step).toBe(2);
+    cleanup();
+    renderOnboarding();
+    expect(passo()).toBe('objetivo');
+    expect(await screen.findByText('Continuamos onde ficaste.')).toBeInTheDocument();
+    clicar('Voltar');
+    expect(screen.getByDisplayValue('Rui')).toBeInTheDocument();
+  });
+
+  it('o contrário: sem passo no rascunho, começa no início e sem aviso', () => {
+    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ display_name: 'Rui' }));
+    renderOnboarding();
+    expect(passo()).toBe('carol');
+    expect(screen.queryByText('Continuamos onde ficaste.')).toBeNull();
+  });
 
   it('a gravação falha: fica no fecho com o aviso, o rascunho fica e não se marca como feito', async () => {
     wireSupabase({ profilesError: { code: '503', message: 'Service Unavailable' } });
