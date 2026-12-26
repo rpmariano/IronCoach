@@ -308,9 +308,9 @@ describe('ShoeCabinet', () => {
   it('apagar sai já do armário com «Anular» e o nome no aviso; só se apaga quando o aviso acaba', async () => {
     vi.useFakeTimers();
     renderCabinet();
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
     expect(screen.queryByText('Nike Pegasus 40')).toBeNull();
-    expect(screen.getByText('«Nike Pegasus 40» apagado do armário.')).toBeInTheDocument();
+    expect(screen.getByText('«Nike Pegasus 40» eliminado do armário.')).toBeInTheDocument();
     expect(deleteShoe).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(9000); });
     expect(deleteShoe).toHaveBeenCalledWith('shoe-1', 'u1');
@@ -319,7 +319,7 @@ describe('ShoeCabinet', () => {
   it('«Anular» repõe o par sem o apagar', async () => {
     vi.useFakeTimers();
     renderCabinet();
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
     expect(screen.getByText('Nike Pegasus 40')).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(9000); });

@@ -171,7 +171,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     const userId = pantryAccount();
     hidePantryFoods([...goneIds], userId);
     const nVar = gone.length - 1;
-    const message = variantMode ? 'Variante apagada.' : `Tirado da despensa${nVar > 0 ? `, com ${nVar === 1 ? 'a variante' : `as ${nVar} variantes`}` : ''}.`;
+    const message = variantMode ? 'Variante eliminada.' : `Tirado da despensa${nVar > 0 ? `, com ${nVar === 1 ? 'a variante' : `as ${nVar} variantes`}` : ''}.`;
     const restore = () => {
       unhidePantryFoods([...goneIds]);
       if (pantryAccount() !== userId) return; // a lista já é de outra conta
@@ -194,7 +194,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
         } catch {
           if (pantryAccount() !== userId) { unhidePantryFoods([...goneIds]); return; }
           restore();
-          showToast(variantMode ? 'Não consegui apagar a variante. Voltou para a lista.' : 'Não consegui tirar da despensa. Voltou para a lista.', { type: 'error' });
+          showToast(variantMode ? 'Não consegui eliminar a variante. Voltou para a lista.' : 'Não consegui tirar da despensa. Voltou para a lista.', { type: 'error' });
           return;
         }
         // Apagado: um carregamento pedido antes ainda o podia trazer; fica escondido mais um minuto.
@@ -358,7 +358,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
             </button>
             {editing && (
               <button type="button" onClick={remove} disabled={busy} className="v2-fol-btn is-danger-quiet">
-                {variantMode ? 'Apagar variante' : 'Tirar da despensa'}
+                {variantMode ? 'Eliminar variante' : 'Tirar da despensa'}
               </button>
             )}
           </div>

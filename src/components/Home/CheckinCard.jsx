@@ -263,7 +263,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     setConfirmRevoke(false);
     if (!on) setValues((s) => ({ ...s, period_today: null }));
     focar(on ? 'ciclo-sim' : 'ciclo-abrir');
-    showToast(on ? 'Ciclo ligado.' : 'Ciclo desligado. Apaguei os dias que tinhas marcado.');
+    showToast(on ? 'Ciclo ligado.' : 'Ciclo desligado. Eliminei os dias que tinhas marcado.');
   };
 
   const deleteAll = async () => {
@@ -343,11 +343,11 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
               {confirmRevoke ? (
                 <div className="mt-2.5" data-testid="checkin-cycle-revoke">
                   <p className="text-[12px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>
-                    Deixo de perguntar pelo ciclo e apago todos os dias que marcaste. Não dá para desfazer.
+                    Deixo de perguntar pelo ciclo e elimino todos os dias que marcaste. Não dá para desfazer.
                   </p>
                   <div className="grid grid-cols-2 gap-1.5 mt-2">
                     <button type="button" onClick={() => toggleConsent(false)} className="v2-btn is-danger-quiet is-sm">
-                      Apagar e desligar
+                      Eliminar e desligar
                     </button>
                     <button type="button" data-checkin-foco="ciclo-manter" onClick={() => { setConfirmRevoke(false); focar('ciclo-deixar'); }} className="v2-btn is-quiet is-sm">
                       Manter
