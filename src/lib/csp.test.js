@@ -13,11 +13,20 @@ describe('CSP do build', () => {
   it('script-src sem unsafe-inline nem unsafe-eval: os scripts inline do index.html entram pelo hash', () => {
     const csp = cspFor(html);
     const script = directive(csp, 'script-src');
-    expect(script).not.toMatch(/unsafe-inline|unsafe-eval/);
+    expect(script).not.toMatch(/unsafe-inline|'unsafe-eval'/);
     const { scripts } = inlineHashes(html);
     // O tema antes do primeiro render (2026-12-06) e a rede de segurança do logo de arranque.
     expect(scripts).toHaveLength(2);
     scripts.forEach((h) => expect(script).toContain(h));
+  });
+
+  it('só o WebAssembly se pode compilar (o motor da técnica), e só em script-src; nada mais afrouxa', () => {
+    const csp = cspFor(html);
+    const { scripts } = inlineHashes(html);
+    expect(directive(csp, 'script-src')).toBe(["script-src 'self' 'wasm-unsafe-eval'", ...scripts].join(' '));
+    expect(csp.match(/unsafe-eval/g)).toHaveLength(1);
+    expect(directive(csp, 'worker-src')).toBe("worker-src 'self'");
+    expect(csp).not.toMatch(/gstatic|googleapis\.com|storage\.google|\*/);
   });
 
   it('o hash é o que o browser calcula: com as quebras de linha normalizadas (CRLF → LF)', () => {
