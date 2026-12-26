@@ -177,6 +177,10 @@ function canvasFor(video, maxSide) {
 
 const enginePath = () => `${import.meta.env.BASE_URL}${__POSE_ENGINE_PATH__}/vision_wasm_internal`;
 
+/* O código do motor que não chega dá um TypeError do browser, com a frase de cada um; um que chega e falha a correr, não. */
+const NOT_LOADED = /dynamically imported module|importing a module script failed/i;
+export const codeFailure = (e) => new PoseVideoError(NOT_LOADED.test(e?.message) ? 'rede' : 'motor', e);
+
 /* Descarregar é a parte demorada e a que depende da rede: faz-se aqui, e não dentro do motor, para se
    poder cancelar a sério e para uma falha de rede não parecer um telemóvel que não dá. O modelo e o
    WebAssembly entregam-se já ao motor: são 23 MB, e não se podem descarregar outra vez se o browser não
@@ -193,8 +197,8 @@ async function download(signal) {
     get(`${enginePath()}.js`),
     get(`${enginePath()}.wasm`),
   ]);
-  // Se o código falha e os ficheiros chegam, a rede está boa: é outra coisa.
-  const code = import('@mediapipe/tasks-vision').catch(async (e) => { await files; throw new PoseVideoError('motor', e); });
+  // Se um dos ficheiros também falha, é esse o motivo que conta.
+  const code = import('@mediapipe/tasks-vision').catch(async (e) => { await files; throw codeFailure(e); });
   try {
     const [{ PoseLandmarker }, [model, , wasm]] = await within(Promise.all([code, files]), DOWNLOAD_MS, 'rede', signal);
     return { PoseLandmarker, model: new Uint8Array(model), wasm };

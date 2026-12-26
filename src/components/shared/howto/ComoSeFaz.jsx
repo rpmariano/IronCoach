@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef, useState } from 'react';
+import React, { forwardRef, useReducer, useRef, useState } from 'react';
 import { Check, Video } from 'lucide-react';
 import { Sheet } from '../Sheet';
 import { FieldTextarea } from '../registration/Field';
@@ -78,7 +78,9 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
   // Avaliar a técnica por vídeo: só para testers, e só nos exercícios que se medem (specs/avaliar-tecnica.md).
   const canAssess = useAppStore(isTester) && hasTechnique(guide?.id);
   const userId = useDraftUserId();
-  const [advice, setAdvice] = useState(() => (canAssess ? readTechniqueAdvice(userId, guide.id) : null));
+  // Lido a cada render: a conta, o exercício ou quem é tester podem mudar com a persiana aberta.
+  const [, reread] = useReducer((n) => n + 1, 0);
+  const advice = canAssess ? readTechniqueAdvice(userId, guide.id) : null;
   const temObjetivo = !!String(goal || '').trim();
   const mostraObjetivo = temObjetivo || editable;
   const pedeCumpriste = editable && temObjetivo && !isMeasurableGoal(goal);
@@ -124,7 +126,7 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
       title={<span className="v2-howto-title">{name}{target ? <small className="v2-num">{target}</small> : null}</span>}
       footer={(
         <>
-        {canAssess && <TechniqueButton name={name} exerciseId={guide.id} userId={userId} onClosed={() => setAdvice(readTechniqueAdvice(userId, guide.id))} />}
+        {canAssess && <TechniqueButton name={name} exerciseId={guide.id} userId={userId} onClosed={reread} />}
         <a className="v2-howto-vid" href={videosUrl(name)} target="_blank" rel="noopener noreferrer" data-testid="howto-videos">
           <Video size={18} aria-hidden="true" /> Ver vídeos no YouTube
         </a>

@@ -96,11 +96,14 @@ function Point({ point, chosen, onChoose }) {
 
 function Result({ result }) {
   const [chosen, setChosen] = useState(result.points[0].id);
+  const pictureRef = useRef(null);
+  // Numa folha baixa a imagem não está presa: ao tocar num ponto, volta a ver-se.
+  const choose = (id) => { setChosen(id); pictureRef.current?.scrollIntoView?.({ block: 'nearest' }); };
   const baseId = useId();
   const point = result.points.find((p) => p.id === chosen);
   return (
     <>
-      <div className="v2-tec-pin">
+      <div ref={pictureRef} className="v2-tec-pin">
         <TechniquePicture point={point} width={result.width} height={result.height} />
       </div>
       {GROUPS.map(({ status, name, Icon }) => {
@@ -108,7 +111,7 @@ function Result({ result }) {
         return points.length > 0 && (
           <section key={status} className={`v2-tec-group is-${status}`} aria-labelledby={`${baseId}${status}`}>
             <h3 id={`${baseId}${status}`}><Icon size={17} aria-hidden="true" />{name}</h3>
-            {points.map((p) => <Point key={p.id} point={p} chosen={p.id === chosen} onChoose={() => setChosen(p.id)} />)}
+            {points.map((p) => <Point key={p.id} point={p} chosen={p.id === chosen} onChoose={() => choose(p.id)} />)}
           </section>
         );
       })}

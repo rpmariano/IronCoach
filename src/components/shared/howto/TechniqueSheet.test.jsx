@@ -6,7 +6,7 @@ import { useAppStore } from '../../../store';
 import { usePersistedFormDraft } from '../../../utils/formDraftPersistence';
 import { readTechniqueAdvice, saveTechniqueAdvice } from '../../../utils/techniqueAdvice';
 import { reasonText } from '../../../utils/technique/texts';
-import ComoSeFaz from './ComoSeFaz';
+import ComoSeFaz, { HowToSheet } from './ComoSeFaz';
 import { cropAround } from './TechniquePicture';
 
 /* Avaliar a técnica, o ecrã (specs/avaliar-tecnica.md). A medição em si testa-se em lib/poseVideo.test.js e em
@@ -15,6 +15,10 @@ const runs = [];
 vi.mock('../../../lib/techniqueVideo', () => ({
   evaluateTechnique: vi.fn((file, exerciseId, { signal, onProgress }) => new Promise((resolve, reject) => { runs.push({ file, exerciseId, signal, onProgress, resolve, reject }); })),
 }));
+
+/* A rede do foco perdido (utils/usefulFocus) age 80 e 500 ms depois de cada toque, também dos do teste anterior: se calha
+   no instante em que a folha fecha, leva o foco para a persiana. Aqui testa-se quem o devolve, que é a folha. */
+vi.mock('../../../utils/usefulFocus', () => ({ rescueFocusSoon: () => {} }));
 
 const seg = [{ from: { x: 0.4, y: 0.3 }, to: { x: 0.4, y: 0.5 }, kind: 'body' }, { from: { x: 0.4, y: 0.5 }, to: { x: 0.6, y: 0.5 }, kind: 'body' }];
 const ponto = (id, status, title, detail = null, image = `data:image/jpeg;base64,${id}`) => ({ id, status, title, detail, image, segments: seg, time: 1, value: 1 });
@@ -100,7 +104,7 @@ describe('O percurso', () => {
     expect(barra).not.toHaveAttribute('aria-valuenow'); // a descarregar não se sabe quanto falta
     act(() => runs[0].onProgress(0.4));
     expect(barra).toHaveAttribute('aria-valuenow', '40');
-    expect(document.activeElement).toHaveTextContent('A medir o movimento…');
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('A medir o movimento…'));
   });
 
   it('o resultado: os pontos com nome, a imagem do que se toca, sem repetições nem lado nem nota', async () => {
@@ -192,9 +196,11 @@ describe('Parar a meio', () => {
     act(() => { closeTopOverlay(); });
     await waitFor(() => expect(screen.queryByTestId('tecnica-sheet')).toBeNull());
     expect(screen.getByTestId('howto-sheet')).toBeInTheDocument();
+    // Sai do ecrã um instante antes de sair da pilha do «voltar»: com o foco de volta, já saiu das duas.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('tecnica-entrar')));
     act(() => { closeTopOverlay(); });
     await waitFor(() => expect(screen.queryByTestId('howto-sheet')).toBeNull());
-    expect(closeTopOverlay()).toBe(false);
+    await waitFor(() => expect(closeTopOverlay()).toBe(false));
   });
 
   it('o «Voltar» a medir cancela', async () => {
@@ -219,7 +225,22 @@ describe('O que se guarda', () => {
     const ultima = await screen.findByTestId('tecnica-ultima');
     expect(ultima).toHaveTextContent('Da última avaliaçãoDesce mais devagarConta até 2 na descida.');
     expect(ultima.textContent).not.toMatch(/Desceste|\{s\}/);
-    expect(document.activeElement).toBe(screen.getByTestId('tecnica-entrar'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('tecnica-entrar')));
+  });
+
+  it('com a persiana aberta, segue a conta, o exercício e quem é tester', async () => {
+    saveTechniqueAdvice('u1', 'curl-biceps', { point: 'tempo', date: '2026-12-20' });
+    saveTechniqueAdvice('u1', 'agachamento', { point: 'agachamento_fundo', date: '2026-12-20' });
+    const { rerender } = render(<HowToSheet name="Curl de bíceps" onClose={() => {}} />);
+    expect(await screen.findByText('Desce mais devagar')).toBeInTheDocument();
+    rerender(<HowToSheet name="Agachamento" onClose={() => {}} />);
+    expect(await screen.findByText('Desce um pouco mais')).toBeInTheDocument();
+    act(() => useAppStore.setState({ session: { user: { id: 'u2' } } }));
+    expect(screen.queryByTestId('tecnica-ultima')).toBeNull();
+    act(() => useAppStore.setState({ session: tester.session, profile: { id: 'u1' } }));
+    expect(screen.queryByTestId('tecnica-ultima')).toBeNull();
+    act(() => useAppStore.setState({ profile: tester.profile }));
+    expect(await screen.findByText('Desce um pouco mais')).toBeInTheDocument();
   });
 
   it('sem nada a afinar não há o que guardar; e o conselho antigo sai quando esse ponto passa a estar bem', async () => {

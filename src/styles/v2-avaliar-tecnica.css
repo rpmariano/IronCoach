@@ -36,6 +36,13 @@ html.design-v2 .v2-tec-title:focus-visible { outline: none !important; }
 .v2-tec-pin { position: sticky; top: 0; z-index: 1; padding: 12px 0 10px; background: var(--v2-panel); border-bottom: 1px solid var(--v2-rule); }
 .v2-tec-pic { display: block; width: 100%; aspect-ratio: 1.2; max-height: 40dvh; border-radius: var(--v2-radius); background: #0b1016; }
 @media (max-height: 640px) { .v2-tec-pic { max-height: 32dvh; } }
+/* Numa folha baixa (ecrã pequeno, ou letra grande, que enche o cabeçalho e os botões) a imagem presa não deixava ver a
+   lista: aí passa com o resto. Mede-se o corpo da folha, porque o ecrã não muda com a letra. */
+.v2-sh-body:has(> .v2-tec[data-step="resultado"]) { container: tecnica / size; }
+@container tecnica (max-height: 400px) {
+  .v2-tec-pin { position: static; }
+  .v2-tec .v2-tec-pt { scroll-margin-top: 8px; }
+}
 .v2-tec-pic line { stroke-linecap: round; }
 .v2-tec-pic .is-halo { stroke: rgb(11 16 22 / .8); }
 .v2-tec-pic .is-body, .v2-tec-pic .is-reference { stroke: #fff; }
