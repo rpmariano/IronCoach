@@ -587,7 +587,9 @@ function RunAgenda({ onClose, onRestart = null }) {
     // acontecia ao marcar a prova como concluída a partir do Hub embutido.
     // Uma alteração vinda de FORA (outra sessão, outro ecrã) continua a
     // recarregar normalmente, que é o comportamento que se quer.
-    if (localRaceEventsWriteRef.current === raceEvents) return;
+    /* Só se o rascunho ainda for desta prova (revisão de master): trocar de prova logo a seguir a uma escrita deste
+       ecrã deixava o formulário da primeira, e o guardar ia para a segunda com os dados da primeira. */
+    if (localRaceEventsWriteRef.current === raceEvents && (draftIdRef.current ?? null) === (editingEventId ?? null)) return;
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     // A data do rascunho não é um campo da prova: dentro dele, reabrir voltava a guardá-lo com a de hoje.
     const { savedAt, nivelChave, ...stored } = (alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey)) || {};
@@ -663,7 +665,14 @@ function RunAgenda({ onClose, onRestart = null }) {
           return;
         }
         if (locked && persisted) clearPersistedFormDraft(draftStorageKey);
-        setDraft(persisted && !locked ? { ...canonical, ...persisted } : canonical);
+        /* O rascunho reposto traz só os campos do formulário (revisão de master): os que não se editam aqui (a
+           informação do site, o percurso, as memórias, o estado…) vêm do servidor. O rascunho antigo punha por cima
+           um web_info null que entretanto tinha chegado, e guardar apagava-o. */
+        const doRascunho = persisted && !locked
+          ? Object.fromEntries(Object.entries(persisted).filter(([k]) => !CAMPOS_FORA_DO_FORMULARIO.includes(k)))
+          : null;
+        const reposto = doRascunho ? { ...canonical, ...doRascunho } : canonical;
+        setDraft(reposto);
         // A prova já gravada tem o nível "respondido" para a categoria com
         // que foi criada — trata-o como confirmado à partida. Só passa a
         // "por reconfirmar" (experienceLevelStale) se o próprio atleta
@@ -677,7 +686,7 @@ function RunAgenda({ onClose, onRestart = null }) {
         setIsDirty(!!persisted && !locked);
         /* Uma prova gravada com tempo: é o tempo que manda (19.ª crítica, P1). A null, mudar a distância (à
            mão ou com «Usar os valores do GPX») deixava o ritmo antigo, e guardava-se 47:00 a 4:42 em 15 km. */
-        lastEditedTargetRef.current = parseDurationToSeconds((persisted && !locked ? { ...canonical, ...persisted } : canonical).target_time) ? 'time' : null;
+        lastEditedTargetRef.current = parseDurationToSeconds(reposto.target_time) ? 'time' : null;
         setActivePage('hub');
       }
     } else {
@@ -1160,13 +1169,12 @@ function RunAgenda({ onClose, onRestart = null }) {
       target_time_seconds: targetTimeSecs,
       target_pace_seconds_per_km: targetPaceSecs,
       website: draft.website?.trim() || null,
-      // Numa edição, "Obter do site" já persiste isto de imediato (ver
-      // handleFetchWebInfo) — reenviá-lo aqui é inofensivo (mesmo valor).
-      // A criar uma prova nova é a ÚNICA forma deste valor chegar à BD, já
-      // que o pedido corre em modo rascunho sem id para persistir sozinho.
-      web_info: draft.web_info || null,
       notes: draft.notes?.trim() || null,
     };
+    /* A informação do site só vai ao criar (revisão de master): é a única forma de chegar à BD numa prova nova, que
+       pede o site em modo rascunho, sem id. Numa edição, «Obter do site» já a grava logo (handleFetchWebInfo), e
+       reenviá-la não era inofensivo: um rascunho antigo mandava web_info null e apagava a que tinha chegado. */
+    if (!editingEventId) payload.web_info = draft.web_info || null;
     /* O percurso do GPX vai no insert de uma prova nova (numa edição já foi gravado ao carregar).
        Só com percurso: sem a coluna (migration por aplicar), uma prova sem GPX grava na mesma. */
     if (!editingEventId && draft.course_profile) {
