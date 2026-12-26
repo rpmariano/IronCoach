@@ -1295,6 +1295,41 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     expect(screen.getByDisplayValue('Rui')).toBeInTheDocument();
   });
 
+  // Revisão de 41f002db: sair pelo «Voltar» do primeiro passo gravava o passo antigo do rascunho reposto.
+  it('reentrada reposta no 2.º passo, recuar e sair pelo «Voltar» do primeiro: o rascunho fica sem passo', async () => {
+    reentrar();
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rui Mariano' } });
+    clicar('Continuar');
+    const segundo = passo();
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(JSON.parse(localStorage.getItem('ironcoach_onboarding_draft_user-1'))._step).toBe(2);
+    cleanup();
+    reentrar();
+    expect(passo()).toBe(segundo);
+    expect(await screen.findByText('Continuamos onde ficaste.')).toBeInTheDocument();
+    clicar('Voltar');
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rita' } });
+    clicar('Voltar');
+    await waitFor(() => expect(fimDaReentrada).toHaveBeenCalled());
+    const guardado = JSON.parse(localStorage.getItem('ironcoach_onboarding_draft_user-1'));
+    expect(guardado.display_name).toBe('Rita');
+    expect(guardado._step ?? null).toBeNull();
+  });
+  // Revisão de 41f002db: o arranque deixado a meio aqui e acabado noutro aparelho abria a reentrada a meio.
+  it('passo guardado pelo arranque: a reentrada do Perfil começa no início, sem «Continuamos onde ficaste.»', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rui' } });
+    clicar('Continuar');
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(JSON.parse(localStorage.getItem('ironcoach_onboarding_draft_user-1'))._step).toBe(2);
+    cleanup();
+    reentrar();
+    expect(screen.getByLabelText(/Como te chamo/)).toBeInTheDocument();
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText('Continuamos onde ficaste.')).toBeNull();
+  });
+
   it('o contrário: sem passo no rascunho, começa no início e sem aviso', () => {
     localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ display_name: 'Rui' }));
     renderOnboarding();

@@ -403,7 +403,11 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   });
   /* O passo vai no rascunho (21.ª crítica, n.º 49): recarregada a app a meio, recomeçava em «Quem és» com tudo
      preenchido. Volta ao passo onde estava, nunca ao fecho. */
-  const passoGuardado = Number.isInteger(draft._step) && draft._step > PRIMEIRO && draft._step < LAST_STEP ? draft._step : null;
+  /* O passo só vale no mesmo caminho em que se guardou (revisão de 41f002db): o arranque deixado a meio e acabado
+     noutro aparelho abria a reentrada do Perfil a meio, com «Continuamos onde ficaste.». Um passo sem `_passoDe`
+     (de antes) é do arranque. */
+  const passoDoCaminho = reentry ? draft._passoDe === 'reentrada' : draft._passoDe !== 'reentrada';
+  const passoGuardado = passoDoCaminho && Number.isInteger(draft._step) && draft._step > PRIMEIRO && draft._step < LAST_STEP ? draft._step : null;
   const [step, setStep] = useState(passoGuardado ?? PRIMEIRO);
   const { showToast } = useToast();
   const avisouRetomaRef = useRef(false);
@@ -423,7 +427,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   // A falha ao guardar o fim (19.ª crítica, P1): o arranque fica aberto, com o rascunho, e diz-se.
   const [falhaAoGuardar, setFalhaAoGuardar] = useState(false);
 
-  const draftComPasso = useMemo(() => ({ ...draft, _step: step > PRIMEIRO && step < LAST_STEP ? step : null }), [draft, step, PRIMEIRO]);
+  const draftComPasso = useMemo(() => ({ ...draft, _step: step > PRIMEIRO && step < LAST_STEP ? step : null, _passoDe: reentry ? 'reentrada' : 'arranque' }), [draft, step, PRIMEIRO, reentry]);
   usePersistedFormDraft(draftKey, draftComPasso, { isDirty });
 
   // Os números que não se leram ao tocar em «Continuar» ({ campo: frase }); mexido o campo, sai a frase.
@@ -773,7 +777,8 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const fixarConfirmados = () => {
       if (!reentry || !draft._seed || !confirmados.length) return;
       const novos = Object.fromEntries(confirmados.map((g) => [g, valorDoCampo(draft, g)]));
-      flushPersistedFormDraft(draftKey, { ...draftReal, _seed: { ...draftReal._seed, ...novos } });
+      // Com o passo de agora, como o «Voltar» (revisão de 41f002db).
+      flushPersistedFormDraft(draftKey, { ...draftReal, _step: draftComPasso._step, _passoDe: draftComPasso._passoDe, _seed: { ...draftReal._seed, ...novos } });
       setDraft((d) => (d._seed ? { ...d, _seed: { ...d._seed, ...novos } } : d));
     };
     const resultados = await sameAccount(Promise.all(pedidos.map((p) => Promise.resolve(p).catch(() => false))));
@@ -785,7 +790,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     if (ok) confirmados.push(...Object.keys(CAMPOS_REENTRADA).filter((g) => (g === 'local' ? 'training_city' : g) in perfil));
     fixarConfirmados();
     return ok;
-  }, [draftParaGravar, draftReal, draftKey, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
+  }, [draftParaGravar, draftReal, draftComPasso._step, draftComPasso._passoDe, draftKey, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
 
   /* Grava a prova do passo 6 diretamente em race_events. Espelha o payload
      de Run/RunAgenda.jsx (handleSaveForm) nos campos que a BD tem como NOT
@@ -1121,7 +1126,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       /* Sair pelo «Voltar» guarda o que se escreveu (revisão 2 da 19.ª): apagava-o calado. A prova de um
          rascunho antigo já não se grava por cima da de agora (race_seed, em mergeOnboardingDraft). Grava-se
          já (3.ª revisão): à espera do debounce, sair logo depois de escrever perdia a última alteração. */
-      if (isDirty) flushPersistedFormDraft(draftKey, draft);
+      // Com o passo de agora (revisão de 41f002db): o `draft` trazia o _step do rascunho reposto, e voltar ao arranque
+      // reabria no passo de onde se tinha recuado.
+      if (isDirty) flushPersistedFormDraft(draftKey, draftComPasso);
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }
@@ -1140,7 +1147,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   }, [step]);
   // O rascunho de agora, para o «voltar» do telemóvel no primeiro passo (o efeito abaixo monta uma vez).
   const rascunhoAgoraRef = useRef(null);
-  rascunhoAgoraRef.current = { draft, isDirty, draftKey };
+  rascunhoAgoraRef.current = { draft: draftComPasso, isDirty, draftKey };
   useEffect(() => {
     /* Pelo intercetor da pilha da app (4.ª revisão, grave), que pergunta antes de tudo: true, era nosso. */
     const onPop = () => {
