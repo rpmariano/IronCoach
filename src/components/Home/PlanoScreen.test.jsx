@@ -58,6 +58,8 @@ const setup = (state = {}) => {
   onClose = vi.fn();
   useAppStore.setState({
     coachPlans: [plan], coachPlanItems: [feito, hoje], raceEvents: [],
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
     setActiveTab, setCoachIntent, ...state,
   });
   return render(<PlanoScreen onClose={onClose} />);

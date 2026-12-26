@@ -38,6 +38,8 @@ beforeEach(() => {
   trocar = null;
   window.localStorage.clear();
   useAppStore.setState({
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
     ...baseState,
     setActiveTab: vi.fn(() => true), setEditingRaceId: vi.fn(), setOpenCreationMode: vi.fn(),
     setCoachIntent: vi.fn(), loadDailySummary: vi.fn().mockResolvedValue(null), logImpression: vi.fn(),

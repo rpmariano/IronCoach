@@ -4,7 +4,7 @@ import RegisterButton from '../shared/RegisterButton';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
-import { useAppStore, sliceKnown, sliceReady } from '../../store';
+import { useAppStore, sliceKnown, sliceReady, sliceRead } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
@@ -188,7 +188,8 @@ export default function PlanoScreen({ onClose }) {
      falhados, sem estados, sem contagens e sem «Registar» (a corrida de hoje parecia por fazer, e o plano dizia
      0/3); com os itens do plano falhados, sem «Vamos planear» nem «sem plano». */
   // «Não se sabe» é «nunca lida nesta conta» (sliceKnown; revisão de c4295d30).
-  const treinosIncertos = !useAppStore((s) => sliceKnown(s, ['runs']));
+  // O que falta registar só com os treinos lidos mesmo (sliceRead; revisão de 0e5e6a63): presos, não se sabe.
+  const treinosIncertos = !useAppStore((s) => sliceRead(s, ['runs']));
   const itensFalharam = useAppStore((s) => sliceReady(s, ['planItems']) && !sliceKnown(s, ['planItems']));
   /* Com os planos: um cancelado que o sistema arrumou (bloco antigo
      fechado, prova antecipada) sai do dia, e um plano sem prova conta como

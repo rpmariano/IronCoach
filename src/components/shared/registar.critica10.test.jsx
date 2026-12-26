@@ -30,6 +30,8 @@ beforeEach(() => {
   as('10:00');
   window.localStorage.clear();
   useAppStore.setState({
+    // Os treinos lidos (sliceRead): sem isto, dataPending desligado e nada carregado é o caso «presos».
+    loadedSlices: { training: true },
     runs: [], gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [], coachPlans: [], coachPlanItems: [],
     profile: { id: 'u1' }, session: { user: { id: 'u1' } }, pendingCalendarDate: null, calendarView: null, registerSheetDay: null, registerDay: null,
   });
