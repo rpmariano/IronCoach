@@ -494,8 +494,10 @@ describe('detectCoachInsights', () => {
         name: 'Maratona Teste',
       }];
       const insights = detectCoachInsights({ runs, raceEvents }, {});
-      const vol = insights.find((i) => i.id === 'race_volume');
+      const vol = insights.find((i) => i.id.startsWith('race_volume_'));
       expect(vol).toBeTruthy();
+      // 21.ª crítica, n.º 7: com o id da prova, um «Percebi» numa prova não cala o aviso da seguinte.
+      expect(detectCoachInsights({ runs, raceEvents: [{ ...raceEvents[0], id: 'r9' }] }, {}).map((i) => i.id)).toContain('race_volume_r9');
       expect(vol.severity).toBe('warning');
       expect(vol.title).toContain('Maratona Teste');
       expect(vol.value).toBeCloseTo(10, 0);
@@ -512,10 +514,10 @@ describe('detectCoachInsights', () => {
         expect(insights.some((i) => /aumentar a carga|reduzir a distância/.test(i.message))).toBe(false);
       }
       const ultra = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-2), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
-      expect(ultra.find((i) => i.id === 'race_tactic_ultra')).toBeUndefined();
+      expect(ultra.find((i) => i.id.startsWith('race_tactic_ultra_'))).toBeUndefined();
       // O caminho contrário: longe da prova, os dois avisos continuam.
       const longe = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-90), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
-      expect(longe.find((i) => i.id === 'race_tactic_ultra')).toBeTruthy();
+      expect(longe.find((i) => i.id.startsWith('race_tactic_ultra_'))).toBeTruthy();
     });
 
     it('"Dia da prova" só no próprio dia: na véspera é "Reta Final" com 1 dia (bug 2026-09-12)', () => {
@@ -565,7 +567,7 @@ describe('detectCoachInsights', () => {
        "carga máxima" sem corridas, sem objetivo de tempo que não há. */
     describe('texto dos marcos da prova', () => {
       const race = (over = {}) => ({ id: 'ev-9', status: 'agendada', name: 'Corrida do Tejo', ...over });
-      const find = (insights, id) => insights.find((i) => i.id === id);
+      const find = (insights, id) => insights.find((i) => i.id === id || i.id.startsWith(`${id}_`));
 
       it('dia da prova sem objetivo nem previsão: sem plano km a km e sem distância inventada', () => {
         const insights = detectCoachInsights({ runs: [], raceEvents: [race({ date: iso(0) })] }, {});
@@ -702,7 +704,7 @@ describe('detectCoachInsights', () => {
     it('não alerta quando não há provas futuras agendadas', () => {
       const runs = [{ date: iso(1), distance_km: 5, duration_seconds: 1800 }];
       const insights = detectCoachInsights({ runs, raceEvents: [] }, {});
-      expect(insights.find((i) => i.id === 'race_volume')).toBeUndefined();
+      expect(insights.find((i) => i.id.startsWith('race_volume_'))).toBeUndefined();
     });
   });
 

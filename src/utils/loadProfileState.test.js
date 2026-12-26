@@ -133,9 +133,9 @@ describe('detectCoachInsights com os dados da Patty a 9 nov', () => {
       const data = (races) => ({ runs: PATTY_RUNS, raceEvents: races, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS });
       const ids = (races) => detectCoachInsights(data(races), { experience_level: 'basico' }).map((i) => i.id);
       const conflito = ids([TRAIL, MEIA]);
-      expect(conflito.filter((id) => id.startsWith('acwr_') || id === 'race_volume')).toEqual([]);
+      expect(conflito.filter((id) => id.startsWith('acwr_') || id.startsWith('race_volume'))).toEqual([]);
       const prudente = ids([TRAIL, { ...MEIA, load_profile_at: '2026-11-09T09:00:00Z' }]);
-      expect(prudente.filter((id) => id.startsWith('acwr_') || id === 'race_volume')).toEqual([]);
+      expect(prudente.filter((id) => id.startsWith('acwr_') || id.startsWith('race_volume'))).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

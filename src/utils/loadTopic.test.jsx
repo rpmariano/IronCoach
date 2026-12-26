@@ -74,7 +74,7 @@ describe('useCarolNotices — o aviso da carga no lugar do cartão', () => {
     expect(alert).toBeDefined();
     expect(alert.title).toBe('A tua carga de corrida');
     expect(alert.message).toMatch(/Quero decidir contigo o que pesa mais\./);
-    expect(result.current.insights.filter((i) => i.id.startsWith('acwr_') || i.id === 'race_volume')).toEqual([]);
+    expect(result.current.insights.filter((i) => i.id.startsWith('acwr_') || i.id.startsWith('race_volume'))).toEqual([]);
 
     act(() => { alert.onTalk(); });
     expect(useAppStore.getState().coachIntent).toEqual({ kind: 'load_topic', raceId: 'meia', state: 'conflito', signature: 'load:meia:conflito' });

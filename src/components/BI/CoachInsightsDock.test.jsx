@@ -58,6 +58,24 @@ describe('CoachInsightsDock', () => {
     expect(screen.getByTestId('coach-insight-button')).toHaveTextContent('1');
   });
 
+  // 21.ª crítica, n.º 7: «Percebi» só até a condição passar.
+  it('percebido e com a condição passada, larga o «Percebi»: se a condição voltar, o aviso volta', () => {
+    seed({ dataPending: false, failedSlices: {}, insightStates: { i1: 'understood', velho: 'understood' } });
+    render(<CoachInsightsDock />);
+    expect(useAppStore.getState().insightStates).toEqual({ i1: 'understood' });
+  });
+
+  it('o contrário: com os dados por chegar ou uma fatia falhada, nada se larga', () => {
+    seed({ dataPending: true, failedSlices: {}, insightStates: { velho: 'understood' } });
+    const { unmount } = render(<CoachInsightsDock />);
+    expect(useAppStore.getState().insightStates).toEqual({ velho: 'understood' });
+    unmount();
+    seed({ dataPending: false, failedSlices: { training: true }, insightStates: { velho: 'understood' } });
+    render(<CoachInsightsDock />);
+    expect(useAppStore.getState().insightStates).toEqual({ velho: 'understood' });
+    useAppStore.setState({ failedSlices: {} });
+  });
+
   it('com tudo percebido, não ocupa espaço nenhum', () => {
     seed({ insightStates: { i1: 'understood', i2: 'understood' } });
     render(<CoachInsightsDock />);

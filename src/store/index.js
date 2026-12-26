@@ -20,6 +20,7 @@ import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
+import { releasePassedInsights } from '../utils/insightState';
 
 /* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
    answerPlan). O ecrã lê-as em `planAnswering`. */
@@ -398,6 +399,13 @@ export const useAppStore = create((set, get) => ({
     // Guarda na cache local tambem para nao se perder ao fechar a app
     const next = { ...s.insightStates, [insightId]: state };
     localStorage.setItem('ironcoach_insight_states', JSON.stringify(next));
+    return { insightStates: next };
+  }),
+  // Passada a condição, o «Percebi» sai (21.ª crítica, n.º 7; utils/insightState.js, releasePassedInsights).
+  releaseInsightStates: (activeIds) => set((s) => {
+    const next = releasePassedInsights(s.insightStates, activeIds);
+    if (!next) return {};
+    try { localStorage.setItem('ironcoach_insight_states', JSON.stringify(next)); } catch { /* sem storage */ }
     return { insightStates: next };
   }),
   // "Agora não" (pedido 2026-09-27): o insight sai do botão e da janela até

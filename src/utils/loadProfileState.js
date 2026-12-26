@@ -63,7 +63,7 @@ export function filterLoadInsights(insights, state) {
   return insights.filter((i) => {
     if (ACWR_IDS.has(i.id)) return allowAcwr;
     // O «volume insuficiente» de outra prova (a próxima não é a principal) fica como estava.
-    if (i.id === 'race_volume' && (!i.raceId || i.raceId === state.race.id)) return allowVolume;
+    if (/^race_volume(_|$)/.test(i.id || '') && (!i.raceId || i.raceId === state.race.id)) return allowVolume;
     return true;
   });
 }

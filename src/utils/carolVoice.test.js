@@ -107,7 +107,7 @@ describe('biEngine — insights de prova, na voz dela', () => {
       experience_level: 'avancado', target_pace_seconds_per_km: 180, // 3:00/km — irrealista
     }];
     const insights = detectCoachInsights({ runs, raceEvents }, { experience_level: 'avancado' });
-    const pace = insights.find((i) => i.id === 'race_tactic_pace');
+    const pace = insights.find((i) => i.id.startsWith('race_tactic_pace_'));
     expect(pace).toBeTruthy();
     expectCarolVoice(pace.message);
   });

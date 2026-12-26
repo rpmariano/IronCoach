@@ -82,6 +82,17 @@ export default function useCarolNotices() {
     return v2 ? withoutRaceDayInsight(list, raceVoice) : list;
   }, [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, insightStates, insightSnoozes, today, v2, raceVoice]);
 
+  /* «Percebi» só até a condição passar (21.ª crítica, n.º 7): com os dados todos lidos (sem nada por chegar nem
+     falhado, senão tudo pareceria passado), o que já não se aplica larga o 'understood'. */
+  const dataPending = useAppStore((s) => s.dataPending);
+  const failedCount = useAppStore((s) => Object.keys(s.failedSlices || {}).length);
+  const releaseInsightStates = useAppStore((s) => s.releaseInsightStates);
+  useEffect(() => {
+    if (dataPending || failedCount > 0 || !profile || !releaseInsightStates) return;
+    const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
+    releaseInsightStates(detectCoachInsights(data, profile).map((i) => i.id));
+  }, [dataPending, failedCount, runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, today, releaseInsightStates]);
+
   const interventionPending = profile?.coach_intervention_status === 'needed' || profile?.coach_intervention_status === 'in_progress';
 
   // Resolvida a intervenção com a confirmação aberta, a confirmação fecha
