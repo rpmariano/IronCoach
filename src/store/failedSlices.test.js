@@ -72,6 +72,28 @@ describe('failedSlices', () => {
     expect(useAppStore.getState().failedSlices).toEqual({ raceEvents: true });
   });
 
+  /* Revisão de 3d4bf6bc: a repetição desligava o dataPending com outras fatias ainda presas (e o fim do carregamento
+     verdadeiro deixava de valer). */
+  it('repetir com outra fatia presa não desliga o dataPending; desliga-o o fim do carregamento', async () => {
+    vi.useFakeTimers();
+    try {
+      net.plan.race_events = { error: { message: 'sem rede' } };
+      net.plan.coach_plan_items = { delay: 30000 };
+      const carga = useAppStore.getState().loadInitialData(entrar());
+      await vi.advanceTimersByTimeAsync(10001);
+      await carga;
+      expect(useAppStore.getState().dataPending).toBe(true);
+      net.plan.race_events = { data: [PROVA] };
+      await useAppStore.getState().retryFailedSlices();
+      expect(useAppStore.getState().failedSlices).toEqual({});
+      expect(useAppStore.getState().dataPending).toBe(true);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(useAppStore.getState().dataPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sem falhas, retryFailedSlices não pede nada', async () => {
     await useAppStore.getState().loadInitialData(entrar());
     net.pedidos = {};

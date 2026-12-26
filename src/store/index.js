@@ -2608,7 +2608,11 @@ export function keepTransientCoachMessages(fromDb, current) {
 }
 
 async function runInitialLoad(set, get, userId, { only = null } = {}) {
-  const seq = ++loadSeq;
+  /* Repetir as fatias que falharam (`only`) não é um carregamento novo (revisão de 3d4bf6bc): não mexe no dataPending
+     nem no completeUserId, e partilha o número do carregamento em curso, para o fim deste (ou o prazo) continuar a
+     valer. Antes, a repetição desligava o dataPending com outras fatias ainda presas. */
+  const retry = !!only;
+  const seq = retry ? loadSeq : ++loadSeq;
   // Só se limpa quando havia OUTRA conta carregada. No arranque a frio o
   // store já está vazio, e um set de listas vazias (arrays novos) fazia o
   // dailySummaryRefresh tomá-las como ponto de partida: as corridas que
@@ -2699,7 +2703,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   // fazê-lo subir e descer voltava a disparar o que espera por ele.
   // Uma troca de conta é sempre um primeiro carregamento, mesmo que essa
   // conta já tenha estado completa antes (A → B → A).
-  const firstForUser = completeUserId !== userId || switching;
+  const firstForUser = !retry && (completeUserId !== userId || switching);
   if (switching) dropPlanAnswers(userId);
   if (switching || firstForUser) set({ ...(switching ? EMPTY_DATA : {}), ...(firstForUser ? { dataPending: true } : {}) });
   // Auditoria B2: na troca de conta, os rascunhos da anterior saem; ao entrar, os antigos sem conta na chave também.
@@ -2732,7 +2736,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
   };
   const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= seq;
   const done = () => {
-    if (seq !== loadSeq) return {};
+    if (seq !== loadSeq || retry) return {};
     completeUserId = userId;
     return firstForUser ? { dataPending: false } : {};
   };
