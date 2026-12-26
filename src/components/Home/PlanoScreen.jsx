@@ -464,7 +464,7 @@ export default function PlanoScreen({ onClose }) {
               className={`v2-plano-week${isCurrent ? ' is-current' : ''}`}
             >
               <span className="v2-plano-week-l">{label}</span>
-              {!treinosIncertos && <span className="v2-plano-week-s">{weekSummary(w, { runs, gym: gymSessions })}</span>}
+              {!treinosIncertos && !itensFalharam && <span className="v2-plano-week-s">{weekSummary(w, { runs, gym: gymSessions })}</span>}
               {isOpen
                 ? <ChevronUp size={18} aria-hidden="true" />
                 : <ChevronDown size={18} aria-hidden="true" />}
@@ -497,10 +497,13 @@ export default function PlanoScreen({ onClose }) {
                   </span>
 
                   <div className="v2-plano-day-main">
+                    {/* Com os itens nunca lidos, um dia vazio não é «Por planear» nem «Sem treino» (revisão de c4295d30). */}
+                    {!(itensFalharam && unplanned && !prova) && (
                     <div role="heading" aria-level={3} className={`v2-plano-day-t${unplanned && !prova ? ' is-unplanned' : ''}`}>
                       {prova ? ['Prova', prova.name, prova.distance_km > 0 ? `${String(Math.round(Number(prova.distance_km) * 10) / 10).replace('.', ',')} km` : null /* «21,1 km», não «21,0975» (18.ª crítica) */].filter(Boolean).join(' · ')
                         : dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}
                     </div>
+                    )}
                     {treinosNaProva.map((it) => (
                       <div key={`prova-${it.id}`} data-testid={`plano-treino-na-prova-${it.id}`}>
                         <p className="v2-plano-note">{`O plano ${d.dateISO < today ? 'tinha' : 'ainda tem'} neste dia: ${planItemTitle(it)}`}</p>

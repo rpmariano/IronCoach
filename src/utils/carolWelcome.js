@@ -754,8 +754,12 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
   const doDia = (base) => {
     if (provaHoje && P[`${base}Prova`]) return P[`${base}Prova`];
     if (comTreino) return diaHoje.qualidade && P[`${base}Qualidade`] ? P[`${base}Qualidade`] : P[base];
-    return P[`${base}SemTreino`] || P[base];
+    const semTreinoPool = P[`${base}SemTreino`] || P[base];
+    /* Com as provas nunca lidas, um dia sem treino pode ser dia de prova (revisão de c4295d30): sem «para recuperar».
+       Fica o que é verdade sem elas; sem nenhuma, a linha não se diz. */
+    return data.provasIncertas ? semTreinoPool.filter((f) => !/para recuperar/.test(f)) : semTreinoPool;
   };
+  const linhaDoDia = (base) => { const pool = doDia(base); if (pool.length) lines.push(pick(pool, base)); };
   let action = null;
 
   /* A corrida de hoje, se a houver: a prova concluída diz-se como prova (com
@@ -791,11 +795,11 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
       chip = chipDeHoje();
     } else {
       if (checkin) {
-        if (dorForte) lines.push(pick(doDia('dorForte'), 'dorForte'));
-        else if (dormiuMal) lines.push(pick(doDia('dormiuMal'), 'dormiuMal'));
-        else if (semEnergia) lines.push(pick(doDia('energiaBaixa'), 'energiaBaixa'));
+        if (dorForte) linhaDoDia('dorForte');
+        else if (dormiuMal) linhaDoDia('dormiuMal');
+        else if (semEnergia) linhaDoDia('energiaBaixa');
         // Com o stress em cima, "há margem para cumprir tudo" desdizia o cartão do check-in.
-        else if (sono >= 4 && !stressAlto) lines.push(pick(doDia('dormiuBem'), 'dormiuBem'));
+        else if (sono >= 4 && !stressAlto) linhaDoDia('dormiuBem');
       } else if (!isFirstDay(data, hoje)) {
         // O check-in é o cartão "Como estás hoje?" do Início: a frase diz o que
         // é e o botão abre-o (pedido 2026-09-23 — "nem sei a que se refere").

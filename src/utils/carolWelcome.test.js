@@ -675,6 +675,20 @@ describe('pedido 2026-09-26 — revisão', () => {
     }
   });
 
+  /* Revisão de c4295d30: com as provas nunca lidas, um dia sem treino pode ser de prova. */
+  it('provas nunca lidas, dia de descanso: sem «para recuperar»; o contrário, lidas, diz-se', () => {
+    for (const d of DIAS) {
+      const base = plano([{ planned_date: d, kind: 'descanso' }]);
+      const energia = { ...base, dailyCheckins: [{ date: d, sleep: 4, energy: 1 }] };
+      expect(buildWelcome('manha', energia, at(`${d}T07:30:00`)).lines.join(' ')).toMatch(/para recuperar/);
+      expect(buildWelcome('manha', { ...energia, provasIncertas: true }, at(`${d}T07:30:00`)).lines.join(' ')).not.toMatch(/para recuperar/);
+      const sono = { ...base, dailyCheckins: [{ date: d, sleep: 1 }], provasIncertas: true };
+      const w = buildWelcome('manha', sono, at(`${d}T07:30:00`));
+      expect(w.lines.join(' ')).not.toMatch(/para recuperar/);
+      expect(WELCOME_PHRASES.dormiuMalSemTreino).toContain(w.lines[0]);
+    }
+  });
+
   it('séries, ritmo, fartlek e subidas não se fazem "sem puxar"', () => {
     const d = '2026-09-28';
     const data = plano([{ planned_date: d, kind: 'corrida', training_type: 'tempo', target_distance_km: 10 }], { dailyCheckins: [{ date: d, sleep: 1 }], meals: [{ date: d }] });

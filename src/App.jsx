@@ -14,7 +14,7 @@ import { cenasPreviewAtiva } from './utils/cenasPreview';
 import { isBusy, entryTabFromSearch, stripResumeParam, markEntryApplied, markEntryWelcomeHandled } from './lib/appUpdate';
 import { prefetchScreensWhenIdle, rememberDefaultExport } from './utils/prefetchScreens';
 import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, applyDemoNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
-import { useAppStore, whenDataReady, sliceRead } from './store';
+import { useAppStore, whenDataReady, sliceRead, sliceKnown } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
 import OfflineBootScreen from './components/Auth/OfflineBootScreen';
@@ -930,7 +930,8 @@ export default function App() {
     const saudadoHoje = vistas.some((k) => new RegExp(`^${hojeLisboa}:(manha|tarde|noite|prova|vespera)$`).test(k));
     markSeen(uid, decision.markKeys);
     markShownAt(uid);
-    const text = buildWelcome(decision.variant, { ...s, saudadoHoje });
+    // Com as provas nunca lidas, um dia sem treino pode ser de prova (revisão de c4295d30).
+    const text = buildWelcome(decision.variant, { ...s, saudadoHoje, provasIncertas: !sliceKnown(s, ['races']) });
     /* O que ela disse fica em coach_impressions (kind 'welcome', ação 5.1):
        o cartão diário e o chat leem-no para não repetir nem contradizer o
        que ela já disse hoje, e o outro telemóvel fica a saber que esta faixa

@@ -499,6 +499,21 @@ describe('Início — a carregar', () => {
         abrirOntem();
         expect(screen.getByTestId('home-v2-day').textContent).not.toMatch(/Nada registado/);
       });
+      it('provas nunca lidas: um descanso que vem sem «Dia para recuperar.»; o contrário, lidas, diz-se', async () => {
+        act(() => setDesignV2(true));
+        const DESC = { coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [{ id: 'q1', plan_id: 'p1', planned_date: '2026-12-24', kind: 'descanso', status: 'pendente' }] };
+        useAppStore.setState({ ...DESC, dataPending: false, loadedSlices: TODAS, failedSlices: { raceEvents: true } });
+        const { unmount } = renderHome();
+        await screen.findByTestId('home-v2');
+        fireEvent.click(screen.getAllByTestId('home-v2-week-day')[3]);
+        expect(screen.getByTestId('home-v2-day').textContent).not.toMatch(/Dia para recuperar/);
+        unmount();
+        useAppStore.setState({ failedSlices: {} });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        fireEvent.click(screen.getAllByTestId('home-v2-week-day')[3]);
+        expect(screen.getByTestId('home-v2-day')).toHaveTextContent('Dia para recuperar.');
+      });
       it('o contrário: tudo lido, um dia sem nada diz «Livre» e «Sem treino no plano»', async () => {
         act(() => setDesignV2(true));
         useAppStore.setState({ coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: {} });

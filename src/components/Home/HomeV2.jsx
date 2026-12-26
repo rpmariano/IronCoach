@@ -460,7 +460,7 @@ const ESTADO = { feito: 'Feito', porRegistar: 'Por registar', porFazer: 'Por faz
    Sem as ações de hoje: nada de começar um treino. */
 const ESTADO_PROVA = { provaPorRegistar: 'Por registar', provaRegistada: 'Registada' };
 
-function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = null, onRegisterRace = null, onRegisterItem = null, semEstado = false, itensIncertos = false }) {
+function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = null, onRegisterRace = null, onRegisterItem = null, semEstado = false, itensIncertos = false, provasIncertas = false }) {
   const raceName = race?.name || null;
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
@@ -519,7 +519,8 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
           <b className="v2-today-t">{vivos.length ? 'Descanso' : 'Sem treino no plano'}</b>
           {/* Com descanso marcado, o plano tem algo para o dia (19.ª crítica, P2: dizia o contrário). */}
           {/* Com os treinos nunca lidos, «Nada registado neste dia.» também não se sabe. */}
-          {!temRegistos && !race && !(semEstado && passado) && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : (vivos.length ? 'Dia para recuperar.' : 'O plano ainda não tem nada para este dia.')}</span>}
+          {/* Com as provas nunca lidas, o dia pode ser de prova: sem «Dia para recuperar.» (revisão de c4295d30). */}
+          {!temRegistos && !race && !(semEstado && passado) && !(provasIncertas && !passado && vivos.length) && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : (vivos.length ? 'Dia para recuperar.' : 'O plano ainda não tem nada para este dia.')}</span>}
         </div>
       )}
       {temRegistos && (
@@ -1108,6 +1109,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           onRegisterItem={onCompleteItem}
           semEstado={treinosIncertos}
           itensIncertos={itensIncertos}
+          provasIncertas={provasIncertas}
         />
       ) : (
       <>
