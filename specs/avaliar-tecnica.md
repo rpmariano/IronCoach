@@ -21,7 +21,7 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 - **O lado de lá**, que de perfil se vê mal: a altura da mão no press é a média das duas, só onde as duas se viram e estão à mesma altura. Sem a de lá, ou com um braço de cada vez, usa-se a de cá com a margem do erro da perspetiva, medida pelos dois ombros. Sem ombro nem mão de lá, diz-se que não se viu.
 - **De que lado se filma** vê-se pela distância entre os ombros; sem o de lá, entre as ancas, que são estreitas: acima de 0,155 troncos cala-se o «está bem», e só acima de 0,25 se recusa. Sem nenhum dos dois pares, nunca se diz «está bem».
 - **Lados trocados** pelo motor durante umas imagens (`sides.js`): escolhe-se, para o vídeo todo, a ordem em que o corpo se move menos.
-- **Meio movimento:** no press com a mão sempre acima dos ombros, contam as repetições a partir de um percurso de 0,13 troncos; no peso morto com a anca sempre abaixo de 140°, a partir de 15°. Nesses casos não se mede o tempo da descida.
+- **Meio movimento:** no press com a mão sempre acima dos ombros, contam as repetições a partir de um percurso de 0,13 troncos; no peso morto com a anca sempre abaixo de 140°, a partir de 15°. Nesses casos não se mede o tempo da descida. Só se procura quando não há nenhuma repetição inteira: à volta de uma, os vaivéns pequenos são de quem ajusta a pega.
 - Com uma articulação por ver a menos de 0,25 s de uma viragem, essa viragem não conta.
 - Nunca se afirma o que não se mede: costas direitas, joelhos para dentro (de lado), dor, risco ou lesão. Sem nota de 0 a 100.
 
@@ -56,10 +56,10 @@ Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos 
 
 Segunda revisão (2026-12-26), com o mesmo gerador a tapar também só o lado de lá e a trocar os lados: «a afinar» falso no press, 7,0 antes e 0 agora; nos outros, 0 a 0,1. Com o gerador do revisor (câmara até 20°, 1500 casos por movimento, só as diferenças que contam): «está bem» falso até 0,6, «a afinar» falso até 0,2, e aceites 94 a 97 (o press estava em 78).
 
-Terceira revisão (2026-12-26): press certo com um braço de cada vez, «Desce até aos ombros» falso de 45 % para 0; desfasados 0,3 a 0,8 s, de 2,2 % para 0. Sem o ombro de lá e com um erro de 0,1 troncos na anca, recusas até 15° de 22–29 % para 5–8 %. Peso morto a 118–132° em cima, recusas de 28 % para 10 %, quase todas pelo ângulo da câmara. Com um braço de cada vez, só se julga o de cá.
+Terceira revisão (2026-12-26): press certo com um braço de cada vez, «Desce até aos ombros» falso de 45 % para 0; desfasados 0,3 a 0,8 s, de 2,2 % para 0. Sem o ombro de lá e com um erro de 0,1 troncos na anca, recusas até 15° de 22–29 % para 5–8 %. Peso morto a 118–132° em cima, recusas de 28 % para 17 %. Uma só repetição certa com ajustes da pega: nenhum erro inventado com ajustes de 10 a 15° no peso morto (eram 108 em 260), e 4 em 260 no press com vaivéns até 0,12 troncos (eram 92). Com um braço de cada vez, só se julga o de cá.
 
 - É uma simulação, não são vídeos: diz que as contas estão certas, não que o motor vê bem. Os limites afinam-se com os vídeos do Rui.
-- **O preço é calar mais.** Os erros ligeiros calam-se em metade dos casos ou mais. Os claros dizem-se quase sempre (94 % ou mais), menos três: braços que não esticam no press (65 %), meio press (cerca de 70 %) e anca muito por abrir no peso morto (88 %).
+- **O preço é calar mais.** Os erros ligeiros calam-se em metade dos casos ou mais. Os claros dizem-se quase sempre (94 % ou mais), menos três: braços que não esticam no press (65 %), meio press (cerca de 60 %) e anca muito por abrir no peso morto (cerca de 85 %). Os que se perdem ouvem, quase todos, «Só contei uma repetição».
 - Câmara a mais de cerca de 22° do perfil: recusa.
 - No romeno e no agachamento, apanhar o peso do chão pode contar como mais uma repetição no número (`reps`), sem mexer nos pontos.
 - Antes de mexer em `limits.js` ou nas contas: `TECNICA_CASOS=1500 npx vitest run src/utils/technique/simkit.test.js`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTechnique } from './analyze';
-import { body, cena, DOWN_FIRST, ease, ID, mix, phase, POSE, shoot, uneven } from './simkit';
+import { body, cena, DOWN_FIRST, ease, fidgets, ID, mix, phase, POSE, shoot, uneven } from './simkit';
 
 /* A medição contra um corpo em 3D filmado em perspetiva, onde se sabe a verdade. O critério é do Rui:
    nenhum «está bem» falso, e menos de 1 % de «a afinar» falsos nas filmagens dentro das regras.
@@ -149,7 +149,7 @@ describe('o lado de lá, que de perfil se vê mal', () => {
   });
 
   it.each(TAPADA)('press que para muito acima dos ombros, com a mão de lá por ver %s: diz para descer', (_, hide) => {
-    sementes.forEach((seed) => expect(diz(press({ elev0: 110 }, seed, hide), 'afinar')).toContain('press_baixo'));
+    sementes.forEach((seed) => expect(diz(press({ elev0: 100 }, seed, hide), 'afinar')).toContain('press_baixo'));
   });
 
   it('sem a mão nem o ombro de lá, diz que não deu para ver', () => {
@@ -221,7 +221,7 @@ describe('os braços desfasados', () => {
   });
 
   it.each(Object.keys(RITMOS))('press que para muito acima dos ombros, %s: diz para descer', (ritmo) => {
-    sementes.forEach((seed) => expect(diz(filma('press', { elev0: 105 }, RITMOS[ritmo], seed), 'afinar')).toContain('press_baixo'));
+    sementes.forEach((seed) => expect(diz(filma('press', { elev0: 100 }, RITMOS[ritmo], seed), 'afinar')).toContain('press_baixo'));
   });
 
   it.each(Object.keys(RITMOS))('curl certo, %s: nada a afinar', (ritmo) => {
@@ -229,13 +229,37 @@ describe('os braços desfasados', () => {
   });
 });
 
+/* Quem ajusta a pega, dobrado sobre a barra ou com os pesos em cima, faz vaivéns pequenos onde se procura o meio
+   movimento. À volta de uma só repetição inteira, passavam por ser a série. */
+describe('os ajustes antes e depois da série', () => {
+  const AJUSTES = [[2, 0], [0, 2], [2, 2], [3, 0], [0, 3]];
+  const filma = (kind, ph, pose, seed, yaw) => analisa(kind, (t) => POSE[kind](pose)(ph(t)), ph.end + 0.4, { seed, cam: { yaw } });
+  const cada = (fn) => AJUSTES.forEach(([before, after]) => [0.06, 0.1, 0.14, 0.2, 0.28].forEach((amp) => [-12, 12].forEach((yaw) => sementes.slice(0, 3).forEach((seed) => fn({ before, after, amp }, seed, yaw)))));
+
+  it.each([['hinge', 'morto_cima', 1], ['hinge', 'morto_cima', 3], ['press', 'press_baixo', 1], ['press', 'press_baixo', 3]])('%s certo: não diz %s (repetições: %i)', (kind, id, reps) => {
+    const slow = reps === 1 ? 2.2 : 1.2;
+    cada((ajuste, seed, yaw) => {
+      const r = filma(kind, fidgets({ ...ajuste, reps, away: kind === 'press' ? slow : 1, back: kind === 'press' ? 1 : slow, hold: 0.2 }), {}, seed, yaw);
+      expect((r.measures || []).filter((m) => m.status === 'afinar').map((m) => m.id)).not.toContain(id);
+      expect(r.ok).toBe(reps > 1);
+    });
+  });
+
+  it('de pé, com uma repetição e ajustes em baixo a meio dela: não diz para abrir a anca', () => {
+    const base = phase({ there: 2.2, back: 1, hold: 4, reps: 1 });
+    const ph = (t) => base(t) - (t > 3.1 && t < 6.7 ? 0.14 * Math.sin((Math.PI * (t - 3.1)) / 1.8) ** 2 : 0);
+    sementes.forEach((seed) => expect(analisa('hinge', (t) => POSE.hinge()(ph(t)), base.end + 0.6, { seed })).toMatchObject({ ok: false, reason: 'uma_repeticao' }));
+  });
+});
+
 describe('os erros claros também se dizem', () => {
-  it.each([118, 124, 130])('peso morto que nunca passa de %i° na anca: conta as repetições e diz para a abrir', (lock) => {
-    sementes.forEach((seed) => [88, 98].forEach((low) => {
+  // Movimentos claramente mais pequenos ou maiores do que o mínimo (30°). Mesmo à volta dele, pode contar-se só uma.
+  it.each([[118, 98], [124, 100], [130, 88]])('peso morto que nunca passa de %i° na anca (em baixo, %i°): conta as repetições e diz para a abrir', (lock, low) => {
+    sementes.forEach((seed) => {
       const r = limpa('hinge', { lock, low }, {}, { seed });
       expect(r).toMatchObject({ ok: true, reps: 3 });
       expect(diz(r, 'afinar')).toContain('morto_cima');
-    }));
+    });
   });
 
   it('dobrado e parado, à espera de começar, não são repetições', () => {
@@ -247,7 +271,7 @@ describe('os erros claros também se dizem', () => {
     ['curl', { trunk1: -58 }, 'curl_tronco'],
     ['curl', { fwd1: 55 }, 'curl_cotovelo'],
     ['press', { elev0: 100 }, 'press_baixo'],
-    ['press', { elev0: 115, elev1: 165 }, 'press_baixo'],
+    ['press', { elev0: 120, elev1: 165 }, 'press_baixo'],
   ])('%s %o: %s', (kind, pose, id) => {
     sementes.forEach((seed) => expect(diz(limpa(kind, pose, {}, { seed }), 'afinar')).toContain(id));
   });

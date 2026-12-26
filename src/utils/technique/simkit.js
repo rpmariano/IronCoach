@@ -172,6 +172,25 @@ export function phase({ lead = 0.7, there, back, hold = 0.25, rest = 0.25, reps,
   return at;
 }
 
+/** A fase de quem começa e acaba no fim do esforço (dobrado, a pegar na barra; ou com os pesos em cima) e aí ajusta a
+ *  pega `times` vezes, antes e depois de `reps` repetições inteiras. `amp`: o tamanho do ajuste, em fração do movimento. */
+export function fidgets({ before = 0, after = 0, amp = 0.13, period = 1.5, reps, away, back, hold = 0.3, from = 1 }) {
+  const first = 0.5 + before * period;
+  const cycle = away + hold + back + hold;
+  const last = first + reps * cycle;
+  const wobble = (t, times) => (t > 0 && t < times * period ? amp * S(Math.PI * (t / period)) ** 2 : 0);
+  const at = (t) => {
+    if (t < first) return from - wobble(t - 0.5, before);
+    if (t >= last) return from - wobble(t - last, after);
+    const u = (t - first) % cycle;
+    if (u < away) return mix(from, 1 - from, ease(u / away));
+    if (u < away + hold) return 1 - from;
+    return u < away + hold + back ? mix(1 - from, from, ease((u - away - hold) / back)) : from;
+  };
+  at.end = last + after * period;
+  return at;
+}
+
 /** A pose com o braço de lá noutro momento do movimento (`farPhase`). */
 export const uneven = (pose, ph, farPhase) => (t) => ({ ...pose(ph(t)), farArm: pose(farPhase(t)).arm });
 
