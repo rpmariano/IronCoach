@@ -22,7 +22,7 @@ import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
 import { ensurePushSubscription } from '../../lib/push';
 import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
-import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
+import { badFieldIn, focusMissingField, unreadableText, keepVisible } from '../shared/registration/Field';
 import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, recordDateProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
@@ -1339,7 +1339,12 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
         style={{
           padding: mostraProgresso ? '88px 20px 130px' : '74px 24px 140px',
           boxSizing: 'border-box',
+          /* Com o teclado aberto, o campo em uso ficava por baixo de «Continuar» (21.ª crítica, n.º 6): o que se rola
+             até ele para acima da barra (--action-bar-h, ActionBar.jsx). */
+          scrollPaddingBottom: 'calc(var(--action-bar-h, 0px) + 16px)',
         }}
+        // E ao focar um campo, ele vem à vista quando o teclado abre (keepVisible, como nos registos).
+        onFocusCapture={(e) => { if (e.target?.matches?.('input:not([type=checkbox]):not([type=radio]), textarea, select')) keepVisible(e.target); }}
       >
         <div
           key={step}
