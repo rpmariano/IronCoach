@@ -657,8 +657,12 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     else if (apagado('gender')) perfil.gender = null;
     if (mudou('experience_level') && draft.experience_level) perfil.experience_level = draft.experience_level;
     else if (apagado('experience_level')) perfil.experience_level = null;
-    if (mudou('dietary_restrictions')) perfil.dietary_restrictions = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
-    if (mudou('dietary_notes')) perfil.dietary_notes = draft.dietary_notes.trim() || null;
+    /* Vazio só vai (a null) se foi apagado de propósito na reentrada (revisão de 3d4bf6bc): no primeiro arranque
+       um campo vazio não se leu de lado nenhum, e mandar null apagava as restrições de quem já as tinha. */
+    const restricoesAGravar = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
+    if (mudou('dietary_restrictions') && (restricoesAGravar || apagado('dietary_restrictions'))) perfil.dietary_restrictions = restricoesAGravar;
+    const notasDieta = draft.dietary_notes.trim() || null;
+    if (mudou('dietary_notes') && (notasDieta || apagado('dietary_notes'))) perfil.dietary_notes = notasDieta;
 
     if (mudou('local') && draft.training_city?.trim()) {
       let sitio = draft.training_lat != null

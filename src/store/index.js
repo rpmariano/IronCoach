@@ -1145,9 +1145,9 @@ export const useAppStore = create((set, get) => ({
         if (resolveError) console.error('Error resolving goals intervention:', resolveError);
         // Nenhuma linha: o motivo mudou entre a leitura e a escrita — o
         // servidor não mexeu, o store também não.
-        else if ((rows || []).length > 0) set({ profile: { ...get().profile, ...resolved } });
+        else if ((rows || []).length > 0) set({ profile: withProfileFields(get().profile, resolved) });
       } else if (fresh) {
-        set({ profile: { ...get().profile, ...fresh } });
+        set({ profile: withProfileFields(get().profile, fresh) });
       }
     }
 
@@ -2022,7 +2022,7 @@ export const useAppStore = create((set, get) => ({
       const { data: back, error: backError } = await supabase.from('profiles')
         .update({ water_last_activity_at: before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
       if (backError) { console.error('Error restoring water activity:', backError); return; }
-      if (back?.length && still()) set((state) => ({ profile: { ...state.profile, water_last_activity_at: before } }));
+      if (back?.length && still()) set((state) => ({ profile: withProfileFields(state.profile, { water_last_activity_at: before }) }));
     }).catch((err) => console.error('Error restoring water activity:', err));
     return true;
   },
@@ -2051,7 +2051,7 @@ export const useAppStore = create((set, get) => ({
         } catch { /* fica a do store */ }
         const { error: err } = await supabase.from('profiles').update({ water_last_activity_at: at }).eq('id', userId);
         if (err) return null;
-        if (still()) set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
+        if (still()) set(state => ({ profile: withProfileFields(state.profile, { water_last_activity_at: at }) }));
         return { userId, at, before };
       };
       // Um pedido só, com o lugar na fila guardado já: a ordem é a dos toques, e não a das respostas.
@@ -2100,7 +2100,7 @@ export const useAppStore = create((set, get) => ({
     const marcar = () => {
       if (!still()) return;
       markOnboardingDoneLocally(userId);
-      set((state) => ({ profile: { ...state.profile, ...updates, onboarding_done: true } }));
+      set((state) => ({ profile: withProfileFields(state.profile, { ...updates, onboarding_done: true }) }));
     };
     if (!confirmar) marcar();
     if (!userId) return false;
@@ -2143,7 +2143,7 @@ export const useAppStore = create((set, get) => ({
       const { error } = await supabase.from('profiles').update(updates).eq('id', userId);
       if (error) throw error;
       
-      if (still()) set(state => ({ profile: { ...state.profile, ...updates } }));
+      if (still()) set(state => ({ profile: withProfileFields(state.profile, updates) }));
       return true;
     } catch (err) {
       console.error('Error snoozing water reminder:', err);
@@ -2211,7 +2211,7 @@ export const useAppStore = create((set, get) => ({
         .select('id');
       if (!still()) return { ok: true, alarms, opened: false };
       if (fechoErr) console.error('Erro a fechar a intervenção do check-in corrigido:', fechoErr);
-      else if ((rows || []).length > 0) { fechou = true; set({ profile: { ...get().profile, ...resolved } }); }
+      else if ((rows || []).length > 0) { fechou = true; set({ profile: withProfileFields(get().profile, resolved) }); }
     }
     // Um alarme novo no mesmo check-in pode abrir a sua, depois de a antiga fechar.
     // `opened`: se abriu de facto — com outra pendente, o alarme não abre
@@ -2231,7 +2231,7 @@ export const useAppStore = create((set, get) => ({
       if (upErr) console.error('Erro a abrir a intervenção do check-in:', upErr);
       else {
         opened = true;
-        set({ profile: { ...get().profile, coach_intervention_status: 'needed', coach_intervention_reason: reason } });
+        set({ profile: withProfileFields(get().profile, { coach_intervention_status: 'needed', coach_intervention_reason: reason }) });
       }
     }
     // O cartão diário é gerado uma vez por dia, muitas vezes antes do
@@ -2252,7 +2252,7 @@ export const useAppStore = create((set, get) => ({
     if (error) { console.error('Erro a gravar o consentimento do ciclo:', error); return false; }
     if (!still()) return true;
     set((s) => ({
-      profile: { ...s.profile, cycle_tracking_consent_at: value },
+      profile: withProfileFields(s.profile, { cycle_tracking_consent_at: value }),
       dailyCheckins: on ? s.dailyCheckins : s.dailyCheckins.map((c) => ({ ...c, period_today: null })),
     }));
     return true;
@@ -2309,7 +2309,7 @@ export const useAppStore = create((set, get) => ({
     const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o consentimento no perfil:', error); return false; }
     if (!still()) return true;
-    set((s) => ({ profile: { ...s.profile, ...patch } }));
+    set((s) => ({ profile: withProfileFields(s.profile, patch) }));
     return true;
   },
 
@@ -2323,7 +2323,7 @@ export const useAppStore = create((set, get) => ({
     const { error } = await supabase.from('profiles').update({ leaderboard_display_name: valor }).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o nome das tabelas:', error); return false; }
     if (!still()) return true;
-    set((s) => ({ profile: { ...s.profile, leaderboard_display_name: valor } }));
+    set((s) => ({ profile: withProfileFields(s.profile, { leaderboard_display_name: valor }) }));
     return true;
   },
 
@@ -2590,6 +2590,14 @@ export const EVOLUTION_TAB_SLICES = {
  *    contam. Sem teto próprio: o gráfico espera pelos dados que desenha (não
  *    anima vazio para depois saltar), até o dataPending descer (≤ 45 s).
  *  Lista vazia → verdadeiro. */
+/* Junta campos ao perfil só se houver um perfil lido, com id (revisão de 3d4bf6bc). Com o perfil a falhar,
+   `{ ...null, coach_intervention_status }` criava um perfil sem id, e com as listas vazias o arranque de conta
+   nova abria a quem tem dados e gravava por cima do perfil dele. Sem perfil, fica como está; o servidor já tem
+   o campo, e a próxima leitura do perfil trá-lo. */
+export function withProfileFields(profile, fields) {
+  return profile?.id ? { ...profile, ...fields } : profile;
+}
+
 export function sliceReady(state, slices) {
   if (!state.dataPending) return true;
   const loaded = state.loadedSlices || {};

@@ -1,0 +1,114 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useAppStore, withProfileFields } from '../../store';
+import { supabase } from '../../lib/supabase';
+import { ToastProvider } from '../shared/ToastProvider';
+import Onboarding from './Onboarding';
+import { shouldShowOnboarding, shouldSilentlyMarkDone } from '../../utils/onboarding';
+
+/* Revisão de 3d4bf6bc, bloqueador: o arranque de conta nova abria a um atleta com dados e gravava por cima do
+   perfil dele. Passos do revisor (guião b5): a app abre com a rede a falhar (perfil, listas e provas); a rede
+   volta sem sair da app; o atleta faz o check-in do Início com dor 6. O check-in juntava os campos da
+   intervenção a um perfil null (um perfil sem id), as listas estavam vazias, o arranque abria, e no fim o PATCH
+   ia para o id real com dietary_restrictions e dietary_notes a null. */
+vi.mock('../../lib/supabase', () => ({
+  supabase: { from: vi.fn() },
+  invokeEdgeFunctionWithTimeout: vi.fn(async () => ({ data: null, error: null })),
+}));
+vi.mock('../../lib/push', () => ({ ensurePushSubscription: vi.fn(async () => ({ ok: true })) }));
+vi.mock('../../utils/trainingPlace', async (orig) => ({ ...(await orig()), searchTrainingPlaces: vi.fn(async () => []) }));
+
+let profileUpdates;
+function wireSupabase() {
+  profileUpdates = [];
+  supabase.from.mockImplementation((table) => {
+    if (table === 'profiles') {
+      return { update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; } };
+    }
+    if (table === 'daily_checkins') {
+      return { upsert: (row) => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'c1', ...row }, error: null }) }) }) };
+    }
+    const q = { select: () => q, eq: () => q, order: () => q, insert: () => q, update: () => q, delete: () => q, single: () => q, maybeSingle: () => q, then: (r, j) => Promise.resolve({ data: [], error: null }).then(r, j) };
+    return q;
+  });
+}
+
+const FALHOU_TUDO = { profile: true, training: true, meals: true, bodyAssessments: true, raceEvents: true, coachPlans: true, coachPlanItems: true };
+
+beforeEach(() => {
+  localStorage.clear();
+  supabase.from.mockReset();
+  wireSupabase();
+  // 1. A app abriu com a rede a falhar: sem perfil, listas vazias, tudo falhado, e o carregamento acabou.
+  useAppStore.setState({
+    profile: null, session: { user: { id: 'user-1' } }, dataPending: false, failedSlices: { ...FALHOU_TUDO },
+    runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [], coachNotes: [], dailyCheckins: [],
+    activeTab: 'home', onboardingOpen: false,
+  });
+});
+
+const estado = () => { const s = useAppStore.getState(); return { profile: s.profile, runs: s.runs, meals: s.meals, gymSessions: s.gymSessions, bodyAssessments: s.bodyAssessments, raceEvents: s.raceEvents, failedSlices: s.failedSlices }; };
+
+describe('o arranque falso depois de uma falha de rede', () => {
+  it('os passos do revisor até ao pedido: o check-in com dor 6 não cria perfil, o arranque não abre, e nada grava por cima do perfil', async () => {
+    // 2. A rede volta (o mock responde) e 3. o check-in com dor 6.
+    let r;
+    await act(async () => { r = await useAppStore.getState().saveDailyCheckin({ sleep: 3, energy: 3, stress: 3, pain: 6 }); });
+    expect(r.ok).toBe(true);
+    // A intervenção foi aberta no servidor, mas sem perfil lido o store não inventa um.
+    expect(profileUpdates).toEqual([expect.objectContaining({ coach_intervention_status: 'needed' })]);
+    expect(useAppStore.getState().profile).toBeNull();
+
+    // A porta do arranque, como no App: só abre se shouldShowOnboarding disser que sim.
+    const precisa = shouldShowOnboarding(estado());
+    expect(precisa).toBe(false);
+    if (precisa) {
+      render(<ToastProvider><Onboarding onDone={() => {}} /></ToastProvider>);
+      for (let i = 0; i < 15 && screen.queryByTestId('onboarding'); i += 1) {
+        const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+        const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+        if (!b) break;
+        fireEvent.click(b);
+        await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+      }
+    }
+    await act(async () => { await new Promise((res) => setTimeout(res, 50)); });
+    // Nenhum pedido do arranque: nem a marca, nem as restrições a null.
+    expect(profileUpdates.some((u) => 'onboarding_done' in u || 'dietary_restrictions' in u || 'dietary_notes' in u)).toBe(false);
+  });
+
+  it('a regra: sem perfil com id, ou com uma lista do primeiro dia falhada, nem arranque nem marca em silêncio', () => {
+    const vazio = { runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [] };
+    expect(shouldShowOnboarding({ ...vazio, profile: { coach_intervention_status: 'needed' } })).toBe(false);
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, failedSlices: { raceEvents: true } })).toBe(false);
+    expect(shouldSilentlyMarkDone({ ...vazio, runs: [{ id: 'r' }], profile: { coach_intervention_status: 'needed' } })).toBe(false);
+    expect(shouldSilentlyMarkDone({ ...vazio, runs: [{ id: 'r' }], profile: { id: 'user-1' }, failedSlices: { meals: true } })).toBe(false);
+    // O contrário: conta nova a sério, tudo lido, abre; com dados, marca em silêncio. Uma fatia de fora (água) não conta.
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, failedSlices: { waterLogs: true } })).toBe(true);
+    expect(shouldSilentlyMarkDone({ ...vazio, runs: [{ id: 'r' }], profile: { id: 'user-1' } })).toBe(true);
+  });
+
+  it('no store, nunca se juntam campos a um perfil sem id', () => {
+    expect(withProfileFields(null, { a: 1 })).toBeNull();
+    expect(withProfileFields({ coach_intervention_status: 'x' }, { a: 1 })).toEqual({ coach_intervention_status: 'x' });
+    expect(withProfileFields({ id: 'u', b: 2 }, { a: 1 })).toEqual({ id: 'u', b: 2, a: 1 });
+  });
+
+  it('o primeiro arranque não manda null nas restrições que não leu', async () => {
+    useAppStore.setState({ profile: { id: 'user-1', dietary_restrictions: null }, failedSlices: {} });
+    const onDone = vi.fn();
+    render(<ToastProvider><Onboarding onDone={onDone} /></ToastProvider>);
+    for (let i = 0; i < 15 && !onDone.mock.calls.length; i += 1) {
+      const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+      const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+      if (!b) break;
+      fireEvent.click(b);
+      await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+    }
+    await waitFor(() => expect(profileUpdates.some((u) => u.onboarding_done === true)).toBe(true));
+    const pedido = profileUpdates.find((u) => u.onboarding_done === true);
+    expect('dietary_restrictions' in pedido).toBe(false);
+    expect('dietary_notes' in pedido).toBe(false);
+  });
+});

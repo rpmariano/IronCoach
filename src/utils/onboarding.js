@@ -1,4 +1,5 @@
 import { hasAnyRecord } from './homeModels';
+import { firstDaySliceFailed } from './carolWelcome';
 
 /* Regra de arranque do onboarding (ponto 8 do handoff 2026-09).
 
@@ -58,8 +59,11 @@ export function shouldShowOnboarding({
   gymSessions,
   bodyAssessments,
   raceEvents,
+  failedSlices,
 } = {}) {
-  if (!profile) return false;
+  /* Sem um perfil lido (com id) ou com uma lista do primeiro dia falhada, não se sabe se é uma conta nova
+     (revisão de 3d4bf6bc): o arranque abria a quem tem dados, e gravava por cima do perfil dele. */
+  if (!profile?.id || firstDaySliceFailed(failedSlices)) return false;
   // `undefined` (coluna ainda não existe na BD) conta como "por fazer", tal
   // como `false` — é o mesmo caso do ponto de vista do atleta.
   if (profile.onboarding_done === true) return false;
@@ -83,8 +87,11 @@ export function shouldSilentlyMarkDone({
   gymSessions,
   bodyAssessments,
   raceEvents,
+  failedSlices,
 } = {}) {
-  if (!profile) return false;
+  /* Sem um perfil lido (com id) ou com uma lista do primeiro dia falhada, não se sabe se é uma conta nova
+     (revisão de 3d4bf6bc): o arranque abria a quem tem dados, e gravava por cima do perfil dele. */
+  if (!profile?.id || firstDaySliceFailed(failedSlices)) return false;
   if (profile.onboarding_done === true) return false;
   // Já marcado neste dispositivo (o UPDATE falhou por a coluna ainda não
   // existir, ou foi feito noutra sessão): não volta a tentar a cada
