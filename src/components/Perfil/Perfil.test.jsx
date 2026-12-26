@@ -226,6 +226,14 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(mocks.updates).toHaveLength(0);
   });
 
+  // 21.ª crítica, n.º 69: uma nota da Memória já está guardada: «Eliminar», não «Remover».
+  it('a nota guardada da Memória tem «Eliminar memória»', () => {
+    useAppStore.setState({ coachNotes: [{ id: 'n1', category: 'preferencia_alimentar', note: 'Corro sempre de manhã' }], reloadCoachNotes: vi.fn() });
+    render(<Perfil />);
+    expect(screen.getByRole('button', { name: 'Eliminar memória' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remover memória' })).toBeNull();
+  });
+
   // 21.ª crítica, n.º 31: guardada a nota, o campo e o botão saíam e o foco caía no início da página.
   it('guardada uma nota da Memória, o foco volta a «Acrescentar um facto»', async () => {
     const addCoachNote = vi.fn().mockResolvedValue(true);

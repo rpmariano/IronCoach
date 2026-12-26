@@ -156,7 +156,9 @@ export default function CourseProfilePanel({
           className="v2-btn is-danger-quiet is-sm is-ic mt-0 flex-1"
           data-testid="course-gpx-remove"
         >
-          <Trash2 size={14} aria-hidden="true" /> Remover
+          {/* «Eliminar» o que está guardado (a prova gravada guarda o percurso logo), «Remover» o que ainda não
+              está (o rascunho de uma prova nova) (21.ª crítica, n.º 69). */}
+          <Trash2 size={14} aria-hidden="true" /> {race?.id ? 'Eliminar' : 'Remover'}
         </button>
       </div>
       {errorLine}

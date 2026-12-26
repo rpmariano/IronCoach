@@ -313,7 +313,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
                   )}
                   <button
                     type="button"
-                    aria-label="Remover memória"
+                    // «Eliminar» o que está guardado, «Remover» o que ainda não está (21.ª crítica, n.º 69).
+                    aria-label="Eliminar memória"
                     onClick={() => handleDelete(n.id)}
                     className="v2-act is-icon"
                   >
