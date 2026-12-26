@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Video } from 'lucide-react';
+import { PersonStanding } from 'lucide-react';
 import { AUTH_OFFLINE_TEXT } from '../../../utils/authNetwork';
 import { dayLabel } from '../../../utils/dayLabel';
 
@@ -41,7 +41,7 @@ export function TechniqueButton({ name, exerciseId, userId, onClosed }) {
     <>
       {failed && <p className="v2-howto-tec-fail" role="alert">{AUTH_OFFLINE_TEXT}</p>}
       <button ref={buttonRef} type="button" className="v2-btn v2-howto-tec" onClick={enter} data-testid="tecnica-entrar">
-        <Video size={18} aria-hidden="true" /> Avaliar a minha técnica
+        <PersonStanding size={20} aria-hidden="true" /> Avaliar a minha técnica
       </button>
       {open && screen && <screen.Sheet name={name} exerciseId={exerciseId} userId={userId} onClose={() => { setOpen(false); onClosed?.(); }} />}
     </>
