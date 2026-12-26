@@ -96,6 +96,17 @@ describe('reactToFood', () => {
     expect(reactToFood({ dietary_restrictions: ['sem_gluten'] }).text).toMatch(/^Sem glúten, anotado/);
   });
 
+  // 21.ª crítica, n.º 51: com uma opção e uma nota, a nota parecia não contar.
+  it('uma restrição e uma nota escrita: a nota também fica como regra', () => {
+    const r = reactToFood({ dietary_restrictions: ['sem_gluten'], dietary_notes: 'alergia ao marisco' });
+    expect(r.text).toMatch(/^Sem glúten, anotado/);
+    expect(r.text).toMatch(/O que escreveste por baixo também fica como regra\.$/);
+  });
+
+  it('o contrário: uma restrição sem nota, sem a frase da nota', () => {
+    expect(reactToFood({ dietary_restrictions: ['sem_gluten'], dietary_notes: '  ' }).text).not.toMatch(/por baixo/);
+  });
+
   it('várias: fica tudo como regra', () => {
     expect(reactToFood({ dietary_restrictions: ['vegano', 'sem_gluten'] }).text).toMatch(/^As duas ficam como regra/);
     expect(reactToFood({ dietary_restrictions: ['vegano', 'sem_gluten', 'sem_lactose'] }).text).toMatch(/^As três/);
