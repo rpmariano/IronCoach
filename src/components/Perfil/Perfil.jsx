@@ -36,7 +36,7 @@ import { scrollToTop } from '../../utils/scrollToTop';
 import { useCupForHome } from '../../utils/useCup';
 import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import { CarolTalkButton } from '../shared/CarolActions';
-import { FieldErrorContext, RevealContext, FieldInput, FieldSelect, useBadFieldGuard } from '../shared/registration/Field';
+import { FieldErrorContext, RevealContext, ResetTextsContext, FieldInput, FieldSelect, useBadFieldGuard } from '../shared/registration/Field';
 import SaveErrorLine from '../shared/SaveErrorLine';
 import { sameAccount } from '../../utils/accountScope';
 import { useDesignV2 } from '../../utils/designV2';
@@ -228,6 +228,7 @@ export default function Perfil() {
   // Destino pendente quando se tenta sair com alterações por gravar.
   // { kind: 'tab' | 'nav' | 'signout', target: string | null }
   const [leavePrompt, setLeavePrompt] = useState(null);
+  const [resetTexts, setResetTexts] = useState(0); // ver ResetTextsContext (Field.jsx)
   // Uma nota da Memória escrita e por guardar ({ save, discard }, do CoachMemoryCard; 20.ª crítica, P2).
   const [memoryPending, setMemoryPending] = useState(null);
   // Onde treinas: a caixa da procura e o modo «Mudar» (o resto da procura vive mais abaixo).
@@ -608,6 +609,8 @@ export default function Perfil() {
     setMemoryPending(null);
     dirtyKeys.current.clear();
     setDraft(profile || {});
+    // Os textos dos campos de número também (revisor p22): «60,,» ficava escrito e prendia as Metas.
+    setResetTexts((n) => n + 1);
     resetPlaceSearch();
     setIsDirty(false);
     isDirtyRef.current = false; // ver comentário junto de isDirtyRef, acima
@@ -741,6 +744,7 @@ export default function Perfil() {
     // O Perfil é dourado como a prova — a mesma cor do indicador dos
     // separadores e do "Guardar alterações".
     <FieldErrorContext.Provider value={badField}>
+    <ResetTextsContext.Provider value={resetTexts}>
     <RevealContext.Provider value={tries}>
     <div ref={rootRef} onInput={onInput} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
@@ -1672,6 +1676,7 @@ export default function Perfil() {
       {tabelasOpen && <TabelasConsentScreen onClose={() => setTabelasOpen(false)} />}
     </div>
     </RevealContext.Provider>
+    </ResetTextsContext.Provider>
     </FieldErrorContext.Provider>
   );
 }

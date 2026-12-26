@@ -110,7 +110,7 @@ export const ToastProvider = ({ children }) => {
       ? options.action
       : null;
     const id = crypto.randomUUID();
-    setToasts((prev) => [...prev, { id, message, type, action }]);
+    setToasts((prev) => [...prev, { id, message, type, action, sticky: !!options.sticky }]);
     /* A vibração (r32; aviso do hook, 2026-12-08): o tipo 'success' é o tom por omissão de quase
        todos os toasts (depois de apagar, avisos só informativos), por isso não vibra sozinho. Só
        vibra quem pede: showToast(msg, { haptic: 'success' }) nos guardados reais. Um erro avisa
@@ -133,18 +133,22 @@ export const ToastProvider = ({ children }) => {
   // Ao fechar a app não corre nenhum onExpire: o que estava à espera fica por fazer.
   useEffect(() => { const all = timers.current; return () => { all.forEach((e) => clearTimeout(e.timer)); all.clear(); }; }, []);
 
+  /* O fixo fica sempre à vista (revisão de 81ee7ce8): com quatro avisos por cima, saía da pilha e o «Tentar de novo»
+     perdia-se. Os outros mostram-se os últimos, no lugar que sobra. */
+  const fixos = toasts.filter((t) => t.sticky);
+  const ultimos = new Set(toasts.filter((t) => !t.sticky).slice(-Math.max(TOASTS_VISIVEIS - fixos.length, 0)).map((t) => t.id));
+  const visiveis = toasts.filter((t) => t.sticky || ultimos.has(t.id));
   /* Empurrado para fora da pilha, o aviso desmonta-se sem o rato «sair» dele: sem isto o tempo ficava
      parado para sempre, e a eliminação que esperava por ele nunca acabava. */
   useEffect(() => {
-    toasts.slice(0, -TOASTS_VISIVEIS).forEach(({ id }) => {
+    toasts.filter((t) => !visiveis.includes(t)).forEach(({ id }) => {
       const entry = timers.current.get(id);
       if (!entry?.holds.size) return;
       entry.holds.clear();
       start(id);
     });
-  }, [toasts, start]);
+  }, [toasts, start]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visiveis = toasts.slice(-TOASTS_VISIVEIS);
   const escondidos = toasts.length - visiveis.length;
 
   return (

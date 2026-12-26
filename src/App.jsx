@@ -727,6 +727,14 @@ export default function App() {
     if (silentlyDone) markOnboardingDone();
   }, [silentlyDone, markOnboardingDone]);
 
+  /* A intervenção de um check-in que ficou por decidir (a leitura do perfil falhou ao gravá-lo): decide-se quando o
+     perfil e os check-ins chegam (revisão de 9df9c5cb; decidePendingIntervention no store). */
+  const perfilChegou = useAppStore((s) => !!s.profile?.id && s.profile.id === s.session?.user?.id);
+  const checkinsSabidos = useAppStore((s) => sliceKnown(s, ['checkins']));
+  useEffect(() => {
+    if (perfilChegou && checkinsSabidos) useAppStore.getState().decidePendingIntervention?.();
+  }, [perfilChegou, checkinsSabidos, sessionUserId]);
+
   /* As boas-vindas da Carol (utils/carolWelcome.js): antes da Home, na
      primeira abertura dentro de cada faixa do dia — ao arrancar a app e ao
      voltar a ela. Nunca por cima do arranque (que já é ela a receber), nem

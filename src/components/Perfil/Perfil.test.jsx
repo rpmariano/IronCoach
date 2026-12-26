@@ -455,6 +455,46 @@ describe('Perfil — FC em repouso (resting_hr_bpm)', () => {
   });
 });
 
+/* Revisor p22: FC de repouso vazia, «60,,», «Metas», «Sair sem guardar»: o texto ficava no campo e as Metas já não
+   se guardavam (o travão via um número ilegível). «Sair sem guardar» limpa também os textos dos campos. */
+describe('Perfil — «Sair sem guardar» limpa o texto dos campos de número', () => {
+  beforeEach(() => {
+    mocks.updates.length = 0;
+    useAppStore.setState({
+      profile: { ...PROFILE, resting_hr_bpm: null },
+      session: { user: { email: 'atleta@ironhealth.app' } },
+      navGuard: null,
+      activeTab: 'perfil',
+    });
+  });
+
+  it('«60,,» na FC de repouso, «Sair sem guardar»: o campo fica vazio e as Metas guardam-se', async () => {
+    render(<Perfil />);
+    const campo = screen.getByLabelText(/FC (em|de) repouso/i);
+    fireEvent.input(campo, { target: { value: '60,,' } });
+    fireEvent.change(campo, { target: { value: '60,,' } });
+    fireEvent.blur(campo);
+    expect(document.getElementById(`${campo.id}-erro`)).not.toBeNull();
+    abrirMetas();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Metas/ })).toHaveAttribute('aria-selected', 'true'));
+    expect(campo).toHaveValue('');
+    expect(document.getElementById(`${campo.id}-erro`)).toBeNull();
+    expect(campo).not.toHaveAttribute('aria-invalid');
+    sujarCalorias('2222');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    await waitFor(() => expect(mocks.updates).toHaveLength(1));
+    expect(mocks.updates[0]).toEqual({ calorie_goal: 2222 });
+  });
+
+  it('o contrário: sem descartar, o texto escrito fica no campo', () => {
+    render(<Perfil />);
+    const campo = screen.getByLabelText(/FC (em|de) repouso/i);
+    fireEvent.change(campo, { target: { value: '60,,' } });
+    expect(campo).toHaveValue('60,,');
+  });
+});
+
 describe('Perfil — Altura (height_cm) sem pontuação', () => {
   beforeEach(() => {
     mocks.updates.length = 0;
