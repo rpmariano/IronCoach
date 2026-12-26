@@ -151,8 +151,10 @@ export function exerciseFromLocker(row) {
    · `weightOff`: a pessoa apagou-o, e nada volta a pô-lo sem ela o escrever. */
 
 /** A sugestão para uma série: a série anterior preenchida, senão a última
- *  vez que o atleta fez o exercício (Armário). Nunca inventa. */
-export function setSuggestion(ex, setIdx, last) {
+ *  vez que o atleta fez o exercício (Armário). Nunca inventa. Com `saved` (a editar um treino já gravado) não há
+ *  sugestão nenhuma, nem para mostrar nem para preencher. */
+export function setSuggestion(ex, setIdx, last, { saved = false } = {}) {
+  if (saved) return null;
   const sug = suggestionFor(ex, setIdx, last);
   return sug && ex.sets[setIdx]?.weightOff ? { ...sug, weight: '' } : sug;
 }
@@ -183,15 +185,14 @@ function suggestionFor(ex, setIdx, last) {
 
 /** O peso sugerido que se mostra no campo vazio, e de onde o ✓ e o − / + partem: só antes de haver repetições
  *  escritas. Depois, um campo sem peso é uma série sem peso, e o exemplo a cinzento parecia um valor. */
-export function weightHint(ex, setIdx, last) {
+export function weightHint(ex, setIdx, last, opts) {
   if (!blank(ex.sets[setIdx]?.reps)) return '';
-  const w = setSuggestion(ex, setIdx, last)?.weight;
+  const w = setSuggestion(ex, setIdx, last, opts)?.weight;
   return num(w) > 0 ? String(w) : '';
 }
 
-/** Escrever as repetições ou o peso de uma série, pelo campo ou pelos botões. Com `saved` (a editar um treino já
- *  gravado) o peso não entra sozinho. */
-export function typeSetValue(ex, setKey, field, value, last, { saved = false } = {}) {
+/** Escrever as repetições ou o peso de uma série, pelo campo ou pelos botões. */
+export function typeSetValue(ex, setKey, field, value, last, opts) {
   return {
     ...ex,
     sets: ex.sets.map((s, i) => {
@@ -200,16 +201,15 @@ export function typeSetValue(ex, setKey, field, value, last, { saved = false } =
       const next = { ...s, [field]: value };
       if (field !== 'reps') return next;
       if (blank(value)) return s.weightAuto ? { ...next, weight: '', weightAuto: undefined } : next;
-      const w = setSuggestion(ex, i, last)?.weight;
-      return !saved && blank(s.weight) && num(w) > 0 ? { ...next, weight: String(w), weightAuto: true } : next;
+      const w = setSuggestion(ex, i, last, opts)?.weight;
+      return blank(s.weight) && num(w) > 0 ? { ...next, weight: String(w), weightAuto: true } : next;
     }),
   };
 }
 
 /** O ✓ de uma série no modo Live: marca-a feita e, se estiver vazia,
- *  preenche com a sugestão. Desmarcar não apaga nada. Com `saved` (a editar um treino já gravado) só preenche uma
- *  série toda vazia. */
-export function toggleSetDone(ex, setKey, last, { saved = false } = {}) {
+ *  preenche com a sugestão. Desmarcar não apaga nada. */
+export function toggleSetDone(ex, setKey, last, opts) {
   return {
     ...ex,
     sets: ex.sets.map((s, i) => {
@@ -226,9 +226,8 @@ export function toggleSetDone(ex, setKey, last, { saved = false } = {}) {
           laps: blank(s.laps) && !blank(p.laps) ? String(p.laps) : s.laps,
         };
       }
-      if (saved && !(blank(s.reps) && blank(s.weight))) return { ...s, done: true };
-      const sug = setSuggestion(ex, i, last);
-      const w = blank(s.weight) ? weightHint(ex, i, last) : '';
+      const sug = setSuggestion(ex, i, last, opts);
+      const w = blank(s.weight) ? weightHint(ex, i, last, opts) : '';
       return {
         ...s,
         done: true,
@@ -240,11 +239,19 @@ export function toggleSetDone(ex, setKey, last, { saved = false } = {}) {
 }
 
 /** "Marcar todas": cada série por confirmar fica feita, com a sugestão onde
- *  estiver vazia — o exercício do plano cumprido tal e qual, num toque. */
+ *  estiver vazia — o exercício do plano cumprido tal e qual, num toque. Cada uma fica com o que mostrava antes do
+ *  toque: uma série a mais do que o plano levava as repetições acabadas de pôr na anterior. A que não mostrava nada
+ *  fica por fazer. */
 export function markAllDone(ex, last) {
-  let next = ex;
-  for (const s of ex.sets) if (!s.done) next = toggleSetDone(next, s.key, last);
-  return next;
+  const vazia = (s) => ['reps', 'weight', 'durationMin', 'distance', 'laps'].every((f) => blank(s[f]));
+  return {
+    ...ex,
+    sets: ex.sets.map((s, i) => {
+      if (s.done) return s;
+      const feita = toggleSetDone(ex, s.key, last).sets[i];
+      return vazia(feita) ? s : feita;
+    }),
+  };
 }
 
 /** Há séries vindas do plano ainda por confirmar? (Não contam ao gravar.) */
@@ -255,7 +262,7 @@ export function nudgeSet(ex, setKey, field, delta, last, opts) {
   const i = ex.sets.findIndex((s) => s.key === setKey);
   if (i < 0) return ex;
   const typed = num(ex.sets[i][field]);
-  const base = typed ?? num(field === 'weight' ? weightHint(ex, i, last) : setSuggestion(ex, i, last)?.[field]) ?? 0;
+  const base = typed ?? num(field === 'weight' ? weightHint(ex, i, last, opts) : setSuggestion(ex, i, last, opts)?.[field]) ?? 0;
   // «−» sem valor nenhum (nem sugestão) não faz nada: não grava 0 nem negativo.
   if (delta < 0 && typed == null && base <= 0) return ex;
   const next = Math.round((base + delta) * 100) / 100;
