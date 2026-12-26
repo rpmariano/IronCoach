@@ -288,6 +288,22 @@ describe('ShoeCabinet', () => {
     expect(deleteShoe).not.toHaveBeenCalled();
   });
 
+  // 21.ª crítica, n.º 44: aposentar ou reativar falhava em silêncio.
+  it('aposentar que falha diz «Não consegui guardar. Tenta de novo.»', async () => {
+    updateShoe.mockResolvedValueOnce(false);
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Aposentar/ }));
+    expect(await screen.findByText('Não consegui guardar. Tenta de novo.')).toBeInTheDocument();
+    expect(screen.queryByText('Par aposentado')).toBeNull();
+  });
+
+  it('o contrário: aposentar que guarda não diz que falhou', async () => {
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Aposentar/ }));
+    expect(await screen.findByText('Par aposentado')).toBeInTheDocument();
+    expect(screen.queryByText('Não consegui guardar. Tenta de novo.')).toBeNull();
+  });
+
   // 18.ª crítica, P2: com «Anular», como a Despensa e a Memória; era uma janela e um DELETE imediato.
   it('apagar sai já do armário com «Anular» e o nome no aviso; só se apaga quando o aviso acaba', async () => {
     vi.useFakeTimers();

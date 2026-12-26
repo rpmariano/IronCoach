@@ -260,6 +260,9 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       showUndoToast(showToast, retiring ? 'Par aposentado' : 'Par de volta ao ativo', () => updateShoe(shoe.id, {
         status: shoe.status || 'ativa', retired_at: shoe.retired_at || null,
       }));
+    } else {
+      // Falhava em silêncio: o par ficava como estava, sem uma palavra (21.ª crítica, n.º 44).
+      showToast('Não consegui guardar. Tenta de novo.', 'error');
     }
   };
 
