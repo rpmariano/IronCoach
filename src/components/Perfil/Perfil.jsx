@@ -269,10 +269,15 @@ export default function Perfil() {
   // destino sem o estado `tab` (que pinta o menu) alguma vez acompanhar.
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
+  /* A cidade escrita e não escolhida também pergunta ao sair do separador (revisão de 9959ce60): só o isDirty
+     contava, e em «Metas» o guardar travava no campo escondido de «Pessoal», cujo foco deslizava o carrossel e
+     voltava a abrir o aviso sem saída. Assim a cidade por escolher fica sempre no separador à vista. */
+  const placePendingRef = useRef(placePending);
+  placePendingRef.current = placePending;
   const handleTabIndexChange = useCallback((idx) => {
     const nextTab = tabKeys[idx];
     if (!nextTab || nextTab === tab) return;
-    if (isDirtyRef.current) {
+    if (isDirtyRef.current || placePendingRef.current) {
       scrollToRef.current(tabKeys.indexOf(tab));
       setLeavePrompt({ kind: 'tab', target: nextTab });
       return;
@@ -546,7 +551,7 @@ export default function Perfil() {
   // separador que continua escolhido.
   const requestTabChange = (nextTab) => {
     if (nextTab === tab) return;
-    if (isDirty) {
+    if (isDirty || placePending) {
       setLeavePrompt({ kind: 'tab', target: nextTab });
       return false;
     }
@@ -606,6 +611,7 @@ export default function Perfil() {
     resetPlaceSearch();
     setIsDirty(false);
     isDirtyRef.current = false; // ver comentário junto de isDirtyRef, acima
+    placePendingRef.current = false;
     setLeavePrompt(null);
     goToPendingTarget(pending);
   };
