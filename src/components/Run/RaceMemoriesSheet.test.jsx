@@ -118,7 +118,8 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'reading');
     await act(async () => { fireEvent.click(g); });
     expect(g).toHaveTextContent('A guardar…');
-    expect(g).toBeDisabled();
+    // Focável a guardar (21.ª crítica, n.º 31): aria-disabled, e o segundo toque não guarda outra vez.
+    expect(g).toHaveAttribute('aria-disabled', 'true');
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { fim(); });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -370,6 +371,28 @@ describe('RaceMemoriesSheet — guardar confirma', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Memórias guardadas.')).toBeInTheDocument();
     expect(screen.queryByText('Diploma guardado.')).toBeNull();
+  });
+
+  /* 21.ª crítica, n.º 31: a guardar, o botão desativava-se e o foco caía no início da página; e num ecrã só de diploma
+     a falha dizia «as memórias». */
+  it('diplomaOnly e falha: «Não consegui guardar o diploma.»; a guardar, o botão continua focável', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.uploadError = { message: 'rede' };
+    try {
+      render(<ToastProvider><RaceMemoriesSheet race={RACE} userId="user-1" diplomaOnly onClose={vi.fn()} /></ToastProvider>);
+      await screen.findByTestId('race-memories-save');
+      await act(async () => {
+        fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem()] } });
+      });
+      const botao = screen.getByTestId('race-memories-save');
+      fireEvent.click(botao);
+      expect(botao).not.toBeDisabled();
+      expect(botao).toHaveAttribute('aria-disabled', 'true');
+      expect(await screen.findByText(/Não consegui guardar o diploma\./)).toBeInTheDocument();
+      expect(screen.queryByText(/Não consegui guardar as memórias/)).toBeNull();
+    } finally {
+      mocks.uploadError = null;
+    }
   });
 
   it('se falhar, não confirma', async () => {

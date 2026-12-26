@@ -74,6 +74,18 @@ describe('AssistantAccessCard — utilizador real', () => {
     expect(screen.getByText('ih_SEGRE…')).toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 31: a gerar, o botão desativava-se e o foco caía no início da página.
+  it('a gerar, «Gerar acesso» continua focável', async () => {
+    let fim;
+    rpc.mockImplementation(() => new Promise((r) => { fim = r; }));
+    render(<AssistantAccessCard userId="u1" />);
+    const botao = await screen.findByRole('button', { name: 'Gerar acesso' });
+    fireEvent.click(botao);
+    await waitFor(() => expect(botao).toHaveAttribute('aria-disabled', 'true'));
+    expect(botao).not.toBeDisabled();
+    await act(async () => { fim({ data: null, error: { message: 'x' } }); });
+  });
+
   it('max_tokens fala no tom da app, sem códigos', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'max_tokens' } });
     render(<AssistantAccessCard />);

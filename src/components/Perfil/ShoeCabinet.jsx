@@ -457,8 +457,10 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             <button
               ref={saveBtnRef}
               type="button"
-              onClick={handleSave}
-              disabled={saving || askingCarol}
+              // A guardar, focável (21.ª crítica, n.º 31): desativado, o foco caía no início da página.
+              onClick={() => { if (!saving) handleSave(); }}
+              disabled={askingCarol}
+              aria-disabled={saving || undefined}
               aria-busy={saving || undefined}
               className="v2-pfs-btn is-primary"
             >

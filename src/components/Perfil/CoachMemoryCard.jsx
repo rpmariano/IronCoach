@@ -107,7 +107,12 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
     setBusy(true);
     const ok = await addCoachNote({ category: draftCat, note: text });
     setBusy(false);
-    if (ok) { showToast('Guardado na memória da Carol', { haptic: 'success' }); resetAdd(); }
+    if (ok) {
+      showToast('Guardado na memória da Carol', { haptic: 'success' });
+      resetAdd();
+      // O campo e o botão saem: o foco volta a «Acrescentar um facto», e não ao início da página (21.ª crítica, n.º 31).
+      setTimeout(() => document.querySelector('[data-testid="cm-add"]')?.focus(), 0);
+    }
     else showToast('Não foi possível guardar', 'error');
     return !!ok;
   };
@@ -335,7 +340,8 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
                     moduleColor="var(--mod-coach-to)"
                     className="text-[11px] py-2 px-3"
                     onClick={() => handleSaveEdit(n.id)}
-                    disabled={busy || !editText.trim()}
+                    disabled={!editText.trim()}
+                    aria-disabled={busy || undefined}
                     aria-describedby={editText.trim() ? undefined : 'cm-editar-falta'}
                     icon={<Check size={14} />}
                   >
@@ -386,7 +392,7 @@ export default function CoachMemoryCard({ onPendingChange = null } = {}) {
             className="resize-none"
           />
           <div className="flex items-center gap-2">
-            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} disabled={busy || !draftNote.trim()} aria-describedby={draftNote.trim() ? undefined : 'cm-nova-falta'} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
+            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} data-testid="cm-add-save" disabled={!draftNote.trim()} aria-disabled={busy || undefined} aria-describedby={draftNote.trim() ? undefined : 'cm-nova-falta'} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
               Guardar
             </Button>
             <button type="button" onClick={resetAdd} className="v2-act">

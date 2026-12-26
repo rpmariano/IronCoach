@@ -88,6 +88,24 @@ describe('ShoeCabinet', () => {
     expect(screen.getByText('Nike Vaporfly 3')).toBeInTheDocument();
   });
 
+  // 21.ª crítica, n.º 31: a guardar, o «Guardar» desativava-se e o foco caía no início da página.
+  it('a guardar, o «Guardar» continua focável e não grava duas vezes', async () => {
+    let fim;
+    addShoe.mockImplementationOnce(() => new Promise((r) => { fim = r; }));
+    seed({ shoes: [] });
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    const botao = screen.getByRole('button', { name: 'Guardar' });
+    fireEvent.click(botao);
+    await waitFor(() => expect(botao).toHaveAttribute('aria-disabled', 'true'));
+    expect(botao).not.toBeDisabled();
+    fireEvent.click(botao);
+    expect(addShoe).toHaveBeenCalledTimes(1);
+    await act(async () => { fim(true); });
+  });
+
   it('grava um par novo com os campos do formulário', async () => {
     seed({ shoes: [] });
     renderCabinet();

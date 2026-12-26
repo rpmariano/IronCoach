@@ -226,6 +226,19 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(mocks.updates).toHaveLength(0);
   });
 
+  // 21.ª crítica, n.º 31: guardada a nota, o campo e o botão saíam e o foco caía no início da página.
+  it('guardada uma nota da Memória, o foco volta a «Acrescentar um facto»', async () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    const guardarNota = screen.getByTestId('cm-add-save');
+    guardarNota.focus();
+    fireEvent.click(guardarNota);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('cm-add')));
+  });
+
   it('a nota da Memória: «Sair sem guardar» sai sem a guardar; sem nada escrito, sai sem perguntar', () => {
     const addCoachNote = vi.fn().mockResolvedValue(true);
     useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
@@ -904,6 +917,21 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     render(<Perfil />);
     expect(screen.getByLabelText('Onde treinas')).not.toHaveAttribute('aria-invalid');
     expect(useAppStore.getState().navGuard).toBeFalsy();
+  });
+
+  // 21.ª crítica, n.º 31: a procurar, o «Procurar» desativava-se e o foco caía no início da página.
+  it('a procurar, o «Procurar» continua focável e não procura duas vezes', async () => {
+    let fim;
+    lugar.search = vi.fn(() => new Promise((r) => { fim = r; }));
+    render(<Perfil />);
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'lisboa' } });
+    const botao = campo().getByRole('button', { name: /Procurar|A procurar/ });
+    fireEvent.click(botao);
+    expect(botao).not.toBeDisabled();
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(botao);
+    expect(lugar.search).toHaveBeenCalledTimes(1);
+    await act(async () => { fim([LISBOA]); });
   });
 
   it('com vários, escolhe-se o certo', async () => {

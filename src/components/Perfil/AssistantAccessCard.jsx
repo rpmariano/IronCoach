@@ -166,7 +166,8 @@ export default function AssistantAccessCard() {
         <p className="text-[11px] text-[var(--text-3)] mb-3" data-testid="perfil-assistente-vazio">Sem acessos ativos: a assistente não consegue ler nada.</p>
       )}
 
-      <Button type="button" variant="secondary" onClick={gerar} disabled={busy || !loaded} isLoading={busy}>
+      {/* A gerar, focável (21.ª crítica, n.º 31): o gerar já não corre duas vezes (busy). */}
+      <Button type="button" variant="secondary" onClick={gerar} disabled={!loaded} isLoading={busy} keepFocusWhileLoading aria-disabled={busy || undefined}>
         Gerar acesso
       </Button>
 

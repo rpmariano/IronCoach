@@ -431,7 +431,7 @@ export default function Perfil() {
 
   const searchPlace = async () => {
     const query = placeQuery.trim();
-    if (query.length < 2) return;
+    if (query.length < 2 || placeSearching) return;
     const seq = ++placeSearchSeq.current;
     setPlaceSearching(true);
     setPlaceError(null);
@@ -939,7 +939,9 @@ export default function Perfil() {
                       {/* O «Procurar» desativado diz porquê (7.ª crítica): à vista e no nome acessível. */}
                       <button
                         type="submit"
-                        disabled={placeSearching || placeQuery.trim().length < 2}
+                        // A procurar, focável (21.ª crítica, n.º 31): desativado, o foco caía no início da página.
+                        disabled={placeQuery.trim().length < 2}
+                        aria-disabled={placeSearching || undefined}
                         aria-describedby={!placeSearching && placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                         className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0"
                       >
