@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import AccountDeletionSection from './AccountDeletionSection';
 import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
-import { useAppStore } from '../../store';
+import { useAppStore, sliceReady } from '../../store';
 import ACarregar, { useSlicesReady } from '../shared/ACarregar';
 import Button from '../shared/Button';
 import { supabase } from '../../lib/supabase';
@@ -202,6 +202,11 @@ export default function Perfil() {
   /* Até o perfil chegar, «A carregar…» no lugar dos campos (21.ª crítica, n.º 1 e 12): vazios e editáveis, guardar
      escrevia por cima do que estava na base. */
   const perfilLido = useSlicesReady(['profile']) && !!profile;
+  /* O perfil que não chega (erro, sem rede, sem linha, ou o carregamento acabou sem ele) não é «A carregar…» para
+     sempre: os campos do perfil ficam escondidos (vazios, guardar escrevia por cima do servidor), e a conta, o tema,
+     a Memória e o acesso da assistente ficam à vista (revisão de 77a398b4). */
+  const perfilFalhou = useAppStore((s) => !!s.failedSlices?.profile || (sliceReady(s, ['profile']) && !s.profile));
+  const perfilACarregar = !perfilLido && !perfilFalhou;
   const [tab, setTab] = useState('perfil');
   // O ecrã do consentimento das tabelas (Fase 5) — ecrã inteiro por portal,
   // como o onboarding: não é um separador nem um formulário deste ecrã.
@@ -762,7 +767,7 @@ export default function Perfil() {
         className="tab-swipe-carousel"
       >
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
-          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-pessoal" />}
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-pessoal" />}
           <div className={GAP} hidden={!perfilLido}>
           {/* A pessoa e a conta separadas por título, na mesma página (12.ª crítica, P3). */}
           <h2 className={v2 ? 'v2-sec-h is-big' : 'sr-only'}>{v2 ? 'Sobre ti' : 'Pessoal'}</h2>
@@ -1003,7 +1008,9 @@ export default function Perfil() {
               </div>
             </div>
           </div>
+          </div>
 
+          {/* Fora do esconder: o tema e a conta estão sempre à vista, com ou sem perfil. */}
           {v2 && <h2 className="v2-sec-h is-big mt-2">Aspeto e conta</h2>}
           {/* Aspeto: os três temas da v2 (2026-12-06). Grava ao tocar, fora do rascunho. */}
           {v2 && <AspetoSection className={CARD} />}
@@ -1025,11 +1032,10 @@ export default function Perfil() {
 
           {/* Apagar a conta, com 14 dias para se arrepender (decisão do Rui, 2026-11-30). */}
           <AccountDeletionSection className={CARD} />
-          </div>
       </div>
 
       <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[1])}>
-          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-metas" />}
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-metas" />}
           <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Metas</h2>
           {/* Bug #41 (2026-09-22): Metas é só o que o atleta quer atingir — a
@@ -1273,7 +1279,7 @@ export default function Perfil() {
       </div>
 
       <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('coach')}>
-          {!perfilLido && <ACarregar className={CARD} testId="perfil-loading-coach" />}
+          {perfilACarregar && <ACarregar className={CARD} testId="perfil-loading-coach" />}
           <div className={GAP} hidden={!perfilLido}>
           <h2 className="sr-only">Carol</h2>
           {/* "Objetivos com o Coach" (botão "Pedir ao Coach para definir
@@ -1560,9 +1566,14 @@ export default function Perfil() {
             )}
           </div>
 
+          </div>
+
+          {/* Fora do esconder: a Memória e o acesso da assistente não vêm do perfil. */}
           <CoachMemoryCard onPendingChange={setMemoryPending} />
 
           <AssistantAccessCard />
+
+          <div className={GAP} hidden={!perfilLido}>
 
           {/* Restrições alimentares — pré-requisito das sugestões do Coach.
               Sem isto o Coach não fica calado, fica errado: sugere frango a

@@ -381,6 +381,45 @@ describe('Perfil — a carregar', () => {
     expect(doPerfil(screen.queryAllByRole('spinbutton'))).toHaveLength(0);
   });
 
+  /* Revisão de 77a398b4 (bloqueador): com o perfil que não chega, Pessoal, Metas e Carol ficavam em «A carregar…» e
+     desapareciam a conta, o tema, a Memória e o acesso da assistente. Um teste por cenário. */
+  const contaAVista = () => {
+    expect(screen.getByRole('button', { name: /Terminar sessão/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Descarregar os meus dados' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Apagar a conta/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Acrescentar um facto/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Gerar acesso' })).toBeVisible();
+  };
+  const semCamposDoPerfil = () => {
+    const doPerfil = (els) => els.filter((e) => e.closest('.tab-swipe-page')?.querySelector('h2')?.textContent !== 'Armário');
+    expect(doPerfil(screen.queryAllByRole('textbox'))).toHaveLength(0);
+    expect(doPerfil(screen.queryAllByRole('spinbutton'))).toHaveLength(0);
+  };
+  it('a carregar (pedido preso): a conta, a Memória e a assistente à vista; os campos não', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {}, profile: null });
+    render(<Perfil />);
+    contaAVista();
+    semCamposDoPerfil();
+  });
+  it('o perfil falhou (500, 401, sem rede): sem «A carregar…», sem campos, e a conta à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: true, loadedSlices: {}, failedSlices: { profile: true }, profile: null });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.queryByTestId(`perfil-loading-${k}`)).toBeNull();
+    contaAVista();
+    semCamposDoPerfil();
+    useAppStore.setState({ failedSlices: {} });
+  });
+  it('o carregamento acabou sem perfil (sem linha em profiles): sem «A carregar…», sem campos, e a conta à vista', () => {
+    ligarV2();
+    useAppStore.setState({ dataPending: false, loadedSlices: {}, profile: null });
+    render(<Perfil />);
+    for (const k of ['pessoal', 'metas', 'coach']) expect(screen.queryByTestId(`perfil-loading-${k}`)).toBeNull();
+    contaAVista();
+    semCamposDoPerfil();
+  });
+
   it('o contrário: com o perfil lido, os campos e sem «A carregar…»', () => {
     ligarV2();
     useAppStore.setState({ dataPending: true, loadedSlices: { profile: true } });
