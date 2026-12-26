@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /* O tutorial com interruptor («v1 lite», revisão pré-deploy): o primeiro acesso decide-o UMA vez
@@ -105,6 +105,23 @@ describe('App — o tutorial com interruptor (v1 lite)', () => {
     act(() => { useAppStore.setState({ session: null }); });
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     act(() => { useAppStore.setState({ session, profile: { ...profile, onboarding_done: true } }); });
+    await waitFor(() => expect(screen.queryByTestId('onboarding')).toBeNull());
+  });
+
+  /* Revisão de 41a1b0f7: uma tentativa falhada marcava a gravação como «daqui», e acabado noutro aparelho o arranque
+     ficava aberto e a tentativa seguinte gravava os valores velhos por cima. */
+  it('uma tentativa falhada, e depois o arranque feito noutro aparelho: fecha', async () => {
+    useAppStore.setState({ featureFlags: { ...FEATURE_BASE, tutorial: false } });
+    setUrl('?demo=true&onboarding=1');
+    render(<App />);
+    expect(await screen.findByTestId('onboarding', {}, waitLong)).toBeInTheDocument();
+    const falhar = vi.fn(async () => false);
+    act(() => { useAppStore.setState({ markOnboardingDone: falhar }); });
+    fireEvent.click(screen.getByRole('button', { name: /^Já uso a app/ }));
+    await waitFor(() => expect(falhar).toHaveBeenCalled());
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByTestId('onboarding')).toBeInTheDocument();
+    act(() => { useAppStore.setState((s) => ({ profile: { ...s.profile, onboarding_done: true } })); });
     await waitFor(() => expect(screen.queryByTestId('onboarding')).toBeNull());
   });
 });
