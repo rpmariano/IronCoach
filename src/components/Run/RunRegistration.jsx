@@ -1961,7 +1961,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const autoCreateRaceForCompetition = async (run) => {
     const seconds = Math.round(Number(run?.duration_seconds) || 0);
     const km = Number(run?.distance_km) || 0;
-    if (!run?.id || !seconds || !km) return run;
+    // Já ligada (uma edição, ou um «Tentar de novo» com a ligação feita): não se cria outra prova no mesmo dia.
+    if (!run?.id || run.race_id || !seconds || !km) return run;
 
     const existing = findScheduledRaceForCompetition(run);
     if (existing) {
@@ -2327,6 +2328,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // a prova cria-se aqui, sozinha (ver autoCreateRaceForCompetition).
       if (runKind === 'competicao' && !raceId) {
         run = await autoCreateRaceForCompetition(run);
+        /* O race_id que ficou no servidor passa também à corrida do ecrã (lendo a lista de agora): sem ele, editar a
+           corrida pelo Calendário criava outra prova concluída no mesmo dia e passava a corrida para ela. */
+        if (run?.race_id) {
+          const store = useAppStore.getState();
+          store.setRuns((store.runs || []).map((r) => (r.id === run.id ? { ...r, race_id: run.race_id } : r)));
+        }
       }
       finishCreateAndGoToCalendar(run, label, missing);
       return;

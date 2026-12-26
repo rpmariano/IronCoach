@@ -2680,6 +2680,69 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     ).toBe(true));
   });
 
+  /* O race_id que ficou no servidor passa à corrida do ecrã: sem ele, editar a corrida pelo Calendário criava outra
+     prova concluída no mesmo dia e passava a corrida para ela (a original ficava «sem registo», com as memórias). */
+  const provasCriadas = () => mocks.inserts.filter((i) => i.table === 'race_events').length;
+  // A análise devolve a linha como o servidor a tem: com o race_id da última ligação gravada.
+  const servidorDevolve = (base) => mocks.invoke.mockImplementation(() => {
+    const ligacao = [...mocks.updates].reverse().find((u) => u.table === 'runs' && u.id === base.id && 'race_id' in u.payload);
+    return Promise.resolve({ data: { run: { ...base, avg_heart_rate_bpm: 158, race_id: ligacao ? ligacao.payload.race_id : (base.race_id ?? null) } }, error: null });
+  });
+  const editarFc = async (id, fc) => {
+    onClose.mockClear();
+    const r = render(<RunRegistration onClose={onClose} runIdToEdit={id} />);
+    await waitFor(() => expect(document.getElementById('rr-fc-media-bpm')).not.toBeNull());
+    fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: String(fc) } });
+    const oficial = document.getElementById('rr-tempo-oficial');
+    if (oficial && !oficial.value) fireEvent.change(oficial, { target: { value: '50:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    const continuar = await screen.findByRole('button', { name: /^Continuar$/ }, { timeout: 2500 }).catch(() => null);
+    if (continuar) fireEvent.click(continuar);
+    await dispensarConfirmacao(ESPERA);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), ESPERA);
+    r.unmount();
+  };
+
+  it('registo novo por foto: a corrida do ecrã fica com o race_id, e mudar a FC pelo Calendário não cria outra prova', async () => {
+    mocks.insertResult = { data: { id: 'race-auto-1', name: 'Corrida da Ponte', date: '2026-09-20', race_type: 'estrada', distance_km: 10, status: 'concluida' }, error: null };
+    const base = { id: 'run-auto-1', kind: 'competicao', name: 'Corrida da Ponte', date: '2026-09-20', distance_km: 10, duration_seconds: 3000 };
+    servidorDevolve(base);
+    const { unmount } = render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
+    await waitFor(() => expect(useAppStore.getState().runs.find((r) => r.id === 'run-auto-1')?.race_id).toBe('race-auto-1'));
+    unmount();
+    await editarFc('run-auto-1', 158);
+    expect(provasCriadas()).toBe(1);
+    // A corrida continua na prova de sempre: nenhuma ligação a outra.
+    expect(new Set(mocks.updates.filter((u) => u.table === 'runs' && u.payload.race_id).map((u) => u.payload.race_id))).toEqual(new Set(['race-auto-1']));
+  });
+
+  it('uma competição por ligar, editada duas vezes: uma só prova nesse dia', async () => {
+    mocks.insertResult = { data: { id: 'race-auto-e', name: 'Corrida', date: '2026-09-20', race_type: 'estrada', distance_km: 10, status: 'concluida' }, error: null };
+    const base = { id: 'run-e', user_id: 'user-1', kind: 'competicao', name: 'Corrida', date: '2026-09-20', distance_km: 10, duration_seconds: 3000, race_id: null };
+    useAppStore.setState({ runs: [base] });
+    servidorDevolve(base);
+    await editarFc('run-e', 158);
+    expect(useAppStore.getState().runs.find((r) => r.id === 'run-e').race_id).toBe('race-auto-e');
+    await editarFc('run-e', 159);
+    expect(provasCriadas()).toBe(1);
+  });
+
+  it('o contrário: duas provas a sério no mesmo dia continuam a ser duas', async () => {
+    const a = { id: 'race-a', name: 'Corrida A', date: '2026-09-20', race_type: 'estrada', distance_km: 10, status: 'concluida' };
+    mocks.insertResult = { data: { id: 'race-b', name: 'Corrida B', date: '2026-09-20', race_type: 'estrada', distance_km: 5, status: 'concluida' }, error: null };
+    const outra = { id: 'run-b', user_id: 'user-1', kind: 'competicao', name: 'Corrida B', date: '2026-09-20', distance_km: 5, duration_seconds: 1500, race_id: null };
+    useAppStore.setState({ raceEvents: [a], runs: [{ id: 'run-a', kind: 'competicao', date: '2026-09-20', distance_km: 10, duration_seconds: 3000, race_id: 'race-a' }, outra] });
+    servidorDevolve(outra);
+    await editarFc('run-b', 158);
+    expect(provasCriadas()).toBe(1);
+    expect(useAppStore.getState().runs.find((r) => r.id === 'run-b').race_id).toBe('race-b');
+  });
+
   it('sem distância ou duração, não tenta criar prova nenhuma', async () => {
     mocks.invoke.mockResolvedValue({
       data: { run: { id: 'run-auto-2', kind: 'competicao', name: 'Corrida sem dados', date: '2026-09-20', distance_km: null, duration_seconds: null } },
