@@ -6,11 +6,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
    retirou. Só a desse dia e ainda por falar ('needed'); o update só pega se
    o motivo ainda for o mesmo, como no fecho das metas. */
 
-const db = { updates: [], rowsMatched: 1 };
+const db = { updates: [], rowsMatched: 1, servidor: null, leituras: 0 };
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table) => ({
       upsert: (row) => ({ select: () => ({ single: () => Promise.resolve({ data: row, error: null }) }) }),
+      // O perfil no servidor (revisão de ed155713): o que se lê com o perfil por ler no store.
+      select: () => {
+        const chain = { eq: () => chain, maybeSingle: () => { db.leituras += 1; return Promise.resolve({ data: db.servidor ? { ...db.servidor } : null, error: null }); } };
+        return chain;
+      },
       update: (row) => {
         const filters = {};
         const chain = {
@@ -18,6 +23,10 @@ vi.mock('../lib/supabase', () => ({
           select: () => chain,
           then: (resolve) => {
             db.updates.push({ table, row, filters });
+            if (table === 'profiles' && db.servidor && (!filters.coach_intervention_reason || filters.coach_intervention_reason === db.servidor.coach_intervention_reason)) {
+              const { coach_intervention_outcome, coach_intervention_origin, ...campos } = row;
+              Object.assign(db.servidor, campos);
+            }
             resolve({ data: Array.from({ length: db.rowsMatched }, () => ({ id: 'u1' })), error: null });
           },
         };
@@ -113,5 +122,42 @@ describe('saveDailyCheckin — diz se abriu a conversa', () => {
     expect(r.alarms.length).toBeGreaterThan(0);
     expect(r.opened).toBe(false);
     expect(useAppStore.getState().profile.coach_intervention_status).toBe('in_progress');
+  });
+});
+
+/* Revisão de ed155713: com o perfil por ler (profile null), a decisão era tomada como se não houvesse intervenção. */
+describe('saveDailyCheckin — com o perfil por ler, decide pelo servidor', () => {
+  beforeEach(() => {
+    db.updates.length = 0;
+    db.rowsMatched = 1;
+    db.leituras = 0;
+    useAppStore.setState({ session: { user: { id: 'u1' } }, profile: null, dailyCheckins: [], loadDailySummary: vi.fn(() => Promise.resolve(null)) });
+  });
+
+  it('dor 6 por engano, corrigida para 0 antes de o perfil chegar: a intervenção fecha no servidor', async () => {
+    db.servidor = { id: 'u1', coach_intervention_status: null, coach_intervention_reason: null };
+    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+    expect(db.servidor.coach_intervention_status).toBe('needed');
+    await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 0 });
+    expect(db.servidor.coach_intervention_status).toBe('resolved');
+    expect(useAppStore.getState().profile).toBeNull();
+  });
+
+  it('dor 6 com uma conversa em curso no servidor: não a substitui', async () => {
+    db.servidor = { id: 'u1', coach_intervention_status: 'in_progress', coach_intervention_reason: 'Outra conversa.' };
+    const r = await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+    expect(db.servidor).toMatchObject({ coach_intervention_status: 'in_progress', coach_intervention_reason: 'Outra conversa.' });
+    expect(r.opened).toBe(false);
+  });
+
+  it('o contrário: sem nada no servidor, a dor 6 abre a intervenção; com o perfil lido, não volta a ler', async () => {
+    db.servidor = { id: 'u1', coach_intervention_status: 'resolved', coach_intervention_reason: null };
+    const r = await useAppStore.getState().saveDailyCheckin({ date: D, sleep: 3, energy: 3, stress: 2, pain: 6, pain_location: 'joelho' });
+    expect(r.opened).toBe(true);
+    expect(db.servidor.coach_intervention_status).toBe('needed');
+    useAppStore.setState({ profile: { id: 'u1', gender: 'M', coach_intervention_status: null }, dailyCheckins: [] });
+    db.leituras = 0;
+    await useAppStore.getState().saveDailyCheckin({ date: '2026-09-27', sleep: 3, energy: 3, stress: 2, pain: 0 });
+    expect(db.leituras).toBe(0);
   });
 });

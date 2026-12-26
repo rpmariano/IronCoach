@@ -669,10 +669,13 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     else if (apagado('experience_level')) perfil.experience_level = null;
     /* Vazio só vai (a null) se foi apagado de propósito na reentrada (revisão de 3d4bf6bc): no primeiro arranque
        um campo vazio não se leu de lado nenhum, e mandar null apagava as restrições de quem já as tinha. */
+    /* Também no primeiro arranque, que semeia do perfil lido (revisão de ed155713): tirada uma restrição ou a nota
+       já lidas, vai null. Só com o perfil lido (com id) e o campo mudado em relação ao semeado. */
+    const apagadoDoLido = (g) => !!profile?.id && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g));
     const restricoesAGravar = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
-    if (mudou('dietary_restrictions') && (restricoesAGravar || apagado('dietary_restrictions'))) perfil.dietary_restrictions = restricoesAGravar;
+    if (mudou('dietary_restrictions') && (restricoesAGravar || apagadoDoLido('dietary_restrictions'))) perfil.dietary_restrictions = restricoesAGravar;
     const notasDieta = draft.dietary_notes.trim() || null;
-    if (mudou('dietary_notes') && (notasDieta || apagado('dietary_notes'))) perfil.dietary_notes = notasDieta;
+    if (mudou('dietary_notes') && (notasDieta || apagadoDoLido('dietary_notes'))) perfil.dietary_notes = notasDieta;
 
     if (mudou('local') && draft.training_city?.trim()) {
       let sitio = draft.training_lat != null

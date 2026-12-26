@@ -14,7 +14,7 @@ import { cenasPreviewAtiva } from './utils/cenasPreview';
 import { isBusy, entryTabFromSearch, stripResumeParam, markEntryApplied, markEntryWelcomeHandled } from './lib/appUpdate';
 import { prefetchScreensWhenIdle, rememberDefaultExport } from './utils/prefetchScreens';
 import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, applyDemoNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
-import { useAppStore, whenDataReady } from './store';
+import { useAppStore, whenDataReady, sliceRead } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
 import OfflineBootScreen from './components/Auth/OfflineBootScreen';
@@ -25,7 +25,7 @@ import { authEventAction, shouldReloadOnVisible } from './utils/authEvents';
 import CarolWelcome from './components/Welcome/CarolWelcome';
 import AppTutorial from './components/Tutorial/AppTutorial';
 import { isTutorialDoneLocally, tutorialLocalKey } from './utils/tutorial';
-import { decideWelcome, buildWelcome, readSeen, markSeen, readShownAt, markShownAt, slotKey, welcomeReturnAction } from './utils/carolWelcome';
+import { decideWelcome, buildWelcome, readSeen, markSeen, readShownAt, markShownAt, slotKey, welcomeReturnAction, FIRST_DAY_SLICES } from './utils/carolWelcome';
 import { detectRaceConflict } from './utils/planDivergence';
 import { todayISO } from './lib/utils';
 import { cupPushRoute } from './utils/cupPushRoute';
@@ -686,7 +686,9 @@ export default function App() {
        Carol" em Perfil · Coach. Conta como ecrã de topo, para o "voltar" do
        telemóvel o fechar em vez de sair da app. */
   const failedSlices = useAppStore((s) => s.failedSlices);
-  const dadosAtleta = { profile, runs, meals, gymSessions, bodyAssessments, raceEvents, failedSlices };
+  const readSlices = useAppStore((s) => s.readSlices);
+  const firstDayRead = useAppStore((s) => sliceRead(s, FIRST_DAY_SLICES));
+  const dadosAtleta = { profile, runs, meals, gymSessions, bodyAssessments, raceEvents, failedSlices, readSlices, firstDayRead };
   // Com dados ainda a chegar depois do prazo do arranque (dataPending, ver
   // loadInitialData), uma lista vazia não quer dizer "sem registos".
   const dataPending = useAppStore((s) => s.dataPending);
@@ -714,7 +716,12 @@ export default function App() {
   // Outra conta (ou nenhuma) larga o arranque preso a guardar (revisão da 19.ª, médio 16): a seguinte via-o.
   const sessionUserId = session?.user?.id || null;
   useEffect(() => { setArranqueAGuardar(null); }, [sessionUserId]);
-  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen)) || !!arranqueAGuardar);
+  /* Aberto, o primeiro acesso fica até ao seu onDone (revisão de ed155713): um pedido preso que acabava por falhar
+     tirava o needsOnboarding, e o arranque sumia a meio e aparecia o Início. Só para esta conta. */
+  const primeiroAcessoRef = useRef(null);
+  if (needsOnboarding && !showTutorial && sessionUserId) primeiroAcessoRef.current = sessionUserId;
+  const primeiroAcessoAberto = !!sessionUserId && primeiroAcessoRef.current === sessionUserId;
+  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen || primeiroAcessoAberto)) || !!arranqueAGuardar);
 
   useEffect(() => {
     if (silentlyDone) markOnboardingDone();
@@ -1233,12 +1240,14 @@ export default function App() {
         // dia a seguir no Início, o hub com conquistas e a Vitrina cheia.
         const verProvas = params.get('provas') === '1';
         const verCarga = params.get('carga') === '1';
-        useAppStore.setState(
-          forcarOnboarding ? buildEmptyDemoData()
+        useAppStore.setState({
+          ...(forcarOnboarding ? buildEmptyDemoData()
             : verProvas ? buildProvasDemoData()
               : verCarga ? buildCargaDemoData()
-              : buildDemoData(),
-        );
+              : buildDemoData()),
+          // Na demo tudo está «lido» (sliceRead): o arranque de conta nova só abre com as listas chegadas.
+          readSlices: Object.fromEntries(['profile', ...FIRST_DAY_SLICES].map((k) => [k, true])),
+        });
         // Também em demo, como com sessão: é onde isto se consegue ver sem conta.
         if (!forcarOnboarding && shouldRestoreNavigation({ tabParam, carolParam, saved: savedNavigation })) {
           applyDemoNavigation(useAppStore, savedNavigation);
@@ -1455,10 +1464,10 @@ export default function App() {
       <ToastProvider>
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
-            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !needsOnboarding}
-            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !needsOnboarding } : null)}
+            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !(needsOnboarding || primeiroAcessoAberto)}
+            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !(needsOnboarding || primeiroAcessoAberto) } : null)}
             // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
-            onDone={() => { setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
+            onDone={() => { primeiroAcessoRef.current = null; setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>

@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useAppStore, withProfileFields } from '../../store';
+import { useAppStore, withProfileFields, sliceRead } from '../../store';
+import { FIRST_DAY_SLICES } from '../../utils/carolWelcome';
 import { supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
 import Onboarding from './Onboarding';
@@ -24,7 +25,11 @@ function wireSupabase() {
   profileUpdates = [];
   supabase.from.mockImplementation((table) => {
     if (table === 'profiles') {
-      return { update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; } };
+      return {
+        update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; },
+        // O check-in com o perfil por ler lê o estado da intervenção no servidor (revisão de ed155713): nenhuma.
+        select: () => { const q = { eq: () => q, maybeSingle: () => Promise.resolve({ data: { id: 'user-1', coach_intervention_status: null, coach_intervention_reason: null }, error: null }) }; return q; },
+      };
     }
     if (table === 'daily_checkins') {
       return { upsert: (row) => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'c1', ...row }, error: null }) }) }) };
@@ -89,6 +94,19 @@ describe('o arranque falso depois de uma falha de rede', () => {
     expect(shouldSilentlyMarkDone({ ...vazio, runs: [{ id: 'r' }], profile: { id: 'user-1' } })).toBe(true);
   });
 
+  /* Revisão de ed155713: com as listas presas, o fim do prazo (45 s) abria o arranque a quem tem dados. Só abre com as
+     listas do primeiro dia chegadas mesmo (sliceRead). Uma lida e com a releitura falhada conta como lida. */
+  it('a regra estrita: só abre com as listas do primeiro dia chegadas; lidas antes, uma releitura falhada não tira', () => {
+    const vazio = { runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [] };
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, firstDayRead: false })).toBe(false);
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, firstDayRead: true })).toBe(true);
+    const presas = { dataPending: false, loadedSlices: { profile: true }, failedSlices: {}, readSlices: { profile: true } };
+    expect(sliceRead(presas, FIRST_DAY_SLICES)).toBe(false);
+    const lidas = Object.fromEntries(FIRST_DAY_SLICES.map((k) => [k, true]));
+    expect(sliceRead({ ...presas, readSlices: lidas, failedSlices: { meals: true } }, FIRST_DAY_SLICES)).toBe(true);
+    expect(shouldShowOnboarding({ ...vazio, profile: { id: 'user-1' }, failedSlices: { meals: true }, readSlices: lidas, firstDayRead: true })).toBe(true);
+  });
+
   it('no store, nunca se juntam campos a um perfil sem id', () => {
     expect(withProfileFields(null, { a: 1 })).toBeNull();
     expect(withProfileFields({ coach_intervention_status: 'x' }, { a: 1 })).toEqual({ coach_intervention_status: 'x' });
@@ -110,5 +128,49 @@ describe('o arranque falso depois de uma falha de rede', () => {
     const pedido = profileUpdates.find((u) => u.onboarding_done === true);
     expect('dietary_restrictions' in pedido).toBe(false);
     expect('dietary_notes' in pedido).toBe(false);
+  });
+
+  /* Revisão de ed155713: o primeiro arranque também semeia do perfil lido; tirada uma restrição ou a nota já lidas, o
+     PATCH ia sem elas e a base ficava com ["vegetariano"]. Vai null, também ao repetir depois de uma gravação falhada. */
+  it('primeiro arranque com restrição e nota lidas, tiradas: vão null, também no repetir depois de uma falha', async () => {
+    let falhar = true;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'profiles') {
+        return { update: (payload) => { profileUpdates.push(payload); const erro = falhar ? new Error('rede') : null; falhar = false; const q = { eq: () => q, select: () => Promise.resolve({ data: erro ? null : [{ id: 'user-1' }], error: erro }), then: (r, j) => Promise.resolve({ error: erro }).then(r, j) }; return q; } };
+      }
+      const q = { select: () => q, eq: () => q, order: () => q, insert: () => q, update: () => q, delete: () => q, single: () => q, maybeSingle: () => q, then: (r, j) => Promise.resolve({ data: [], error: null }).then(r, j) };
+      return q;
+    });
+    useAppStore.setState({ profile: { id: 'user-1', display_name: 'Rui', dietary_restrictions: ['vegetariano'], dietary_notes: 'Sem lactose' }, failedSlices: {} });
+    const onDone = vi.fn();
+    render(<ToastProvider><Onboarding onDone={onDone} /></ToastProvider>);
+    let tirou = false;
+    const andar = async () => {
+      for (let i = 0; i < 15 && !onDone.mock.calls.length; i += 1) {
+        const notas = screen.queryByLabelText(/Mais alguma coisa\?/);
+        if (notas && !tirou) {
+          tirou = true;
+          screen.getByTestId('onboarding').querySelectorAll('[aria-pressed="true"]').forEach((b) => fireEvent.click(b));
+          fireEvent.change(notas, { target: { value: '' } });
+        }
+        const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+        const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+        if (!b) break;
+        const fim = b.textContent === 'Ver o Início primeiro';
+        fireEvent.click(b);
+        await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+        if (fim) break;
+      }
+    };
+    await andar();
+    expect(tirou).toBe(true);
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((res) => setTimeout(res, 50)); });
+    const antes = profileUpdates.length;
+    profileUpdates.forEach((u) => expect(u).toMatchObject({ dietary_restrictions: null, dietary_notes: null }));
+    // A gravação falhou: o fim repete-se e manda o mesmo.
+    fireEvent.click(screen.getByRole('button', { name: 'Ver o Início primeiro' }));
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(antes));
+    expect(profileUpdates.at(-1)).toMatchObject({ dietary_restrictions: null, dietary_notes: null });
   });
 });

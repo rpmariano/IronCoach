@@ -4,7 +4,7 @@ import RegisterButton from '../shared/RegisterButton';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
-import { useAppStore } from '../../store';
+import { useAppStore, sliceKnown, sliceReady } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
@@ -187,9 +187,9 @@ export default function PlanoScreen({ onClose }) {
   /* O que não se sabe fica de fora (revisão de 3d4bf6bc), sem aviso nem frase nova: com os treinos por ler ou
      falhados, sem estados, sem contagens e sem «Registar» (a corrida de hoje parecia por fazer, e o plano dizia
      0/3); com os itens do plano falhados, sem «Vamos planear» nem «sem plano». */
-  const falhadas = useAppStore((s) => s.failedSlices) || {};
-  const treinosIncertos = !useSlicesReady(['runs']) || !!falhadas.training;
-  const itensFalharam = !!falhadas.coachPlanItems;
+  // «Não se sabe» é «nunca lida nesta conta» (sliceKnown; revisão de c4295d30).
+  const treinosIncertos = !useAppStore((s) => sliceKnown(s, ['runs']));
+  const itensFalharam = useAppStore((s) => sliceReady(s, ['planItems']) && !sliceKnown(s, ['planItems']));
   /* Com os planos: um cancelado que o sistema arrumou (bloco antigo
      fechado, prova antecipada) sai do dia, e um plano sem prova conta como
      escrito até ao fim — ver buildPlanDays (pedido 2026-09-26). */

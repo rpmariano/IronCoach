@@ -24,7 +24,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
 
-const { useAppStore } = await import('./index');
+const { useAppStore, sliceKnown, sliceRead } = await import('./index');
 const { isFirstDay } = await import('../utils/firstDay');
 
 const PROVA = { id: 'race-1', date: '2027-03-01', status: 'agendada' };
@@ -50,6 +50,38 @@ describe('failedSlices', () => {
   it('o contrário: sem falhas, failedSlices vazio', async () => {
     await useAppStore.getState().loadInitialData(entrar());
     expect(useAppStore.getState().failedSlices).toEqual({});
+  });
+
+  /* Revisão de c4295d30: voltar à app sem rede falhava a releitura, e o Início e O plano escondiam o que já estava
+     lido. A marca «já lida nesta conta» fica; «não se sabe» é «nunca lida». */
+  it('lida, e a releitura falha: a fatia continua sabida (readSlices), com a lista de antes', async () => {
+    const id = entrar();
+    net.plan.race_events = { data: [PROVA] };
+    await useAppStore.getState().loadInitialData(id);
+    expect(useAppStore.getState().readSlices.raceEvents).toBe(true);
+    net.plan.race_events = { error: { message: 'sem rede' } };
+    await useAppStore.getState().loadInitialData(id);
+    const s = useAppStore.getState();
+    expect(s.failedSlices.raceEvents).toBe(true);
+    expect(s.raceEvents).toEqual([PROVA]);
+    expect(sliceKnown(s, ['races'])).toBe(true);
+    expect(sliceRead(s, ['races'])).toBe(true);
+  });
+  it('o contrário: nunca lida e falhada, não se sabe; e sair da conta limpa as marcas', async () => {
+    net.plan.race_events = { error: { message: 'sem rede' } };
+    await useAppStore.getState().loadInitialData(entrar());
+    const s = useAppStore.getState();
+    expect(s.readSlices.raceEvents).toBeUndefined();
+    expect(sliceKnown(s, ['races'])).toBe(false);
+    expect(sliceKnown(s, ['runs'])).toBe(true);
+    useAppStore.getState().setSession(null);
+    expect(useAppStore.getState().readSlices).toEqual({});
+  });
+  it('sliceRead é estrito: presa fora do prazo, com o dataPending desligado, não conta', () => {
+    const s = { dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {} };
+    expect(sliceKnown(s, ['meals'])).toBe(true);
+    expect(sliceRead(s, ['meals'])).toBe(false);
+    expect(sliceRead(s, ['runs'])).toBe(true);
   });
 
   it('retryFailedSlices pede só a que falhou; chegada, sai de failedSlices e escreve a lista', async () => {

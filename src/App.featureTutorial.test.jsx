@@ -72,4 +72,17 @@ describe('App — o tutorial com interruptor (v1 lite)', () => {
     expect(useAppStore.getState().tutorialOpen).toBe(false);
     expect(screen.queryByRole('navigation', { name: 'Passos do tutorial' })).toBeNull();
   });
+
+  /* Revisão de ed155713: aberto, o primeiro acesso não fecha sozinho. Um pedido preso que acabava por falhar tirava
+     o needsOnboarding, e o arranque sumia a meio e aparecia o Início. */
+  it('aberto o primeiro acesso, uma lista que falha depois não o fecha a meio', async () => {
+    useAppStore.setState({ featureFlags: { ...FEATURE_BASE, tutorial: false } });
+    setUrl('?demo=true&onboarding=1');
+    render(<App />);
+    expect(await screen.findByTestId('onboarding', {}, waitLong)).toBeInTheDocument();
+    act(() => { useAppStore.setState({ failedSlices: { training: true } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByTestId('onboarding')).toBeInTheDocument();
+    act(() => { useAppStore.setState({ failedSlices: {} }); });
+  });
 });

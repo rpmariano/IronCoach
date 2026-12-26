@@ -395,7 +395,7 @@ describe('Início — a carregar', () => {
         { id: 'i2', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' },
       ],
     };
-    afterEach(() => act(() => useAppStore.setState({ dataPending: false, failedSlices: {}, loadedSlices: {} })));
+    afterEach(() => act(() => useAppStore.setState({ dataPending: false, failedSlices: {}, loadedSlices: {}, readSlices: {} })));
 
     it('provas por ler num dia sem treino: espera no «Hoje» e no herói, sem «Descanso», «Livre» nem «recuperar»', async () => {
       act(() => setDesignV2(true));
@@ -429,6 +429,17 @@ describe('Início — a carregar', () => {
       expect(screen.getAllByTestId('home-v2-today')[0]).toHaveTextContent('8 km');
       expect(screen.queryByTestId('home-v2-today-state')).toBeNull();
       expect(screen.queryByText('Registar a corrida de hoje')).toBeNull();
+    });
+
+    // Revisão de c4295d30: voltar à app sem rede falhava a releitura, e o Início escondia o que já estava lido.
+    it('lido nesta conta e a releitura falhou: o Início fica igual (estado, «Registar», objetivo)', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ ...PLANO, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 700, protein: 20 }] }], dataPending: false, loadedSlices: TODAS, readSlices: TODAS, failedSlices: { ...TODAS } });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getAllByTestId('home-v2-today-state')[0]).toHaveTextContent('Por fazer');
+      expect(screen.getByText('Registar a corrida de hoje')).toBeInTheDocument();
+      expect(screen.getByTestId('home-v2-kcal')).toHaveTextContent(/de 2\s?400 kcal/);
     });
 
     it('itens do plano falhados: sem «O plano não tem nada para hoje»', async () => {

@@ -94,6 +94,14 @@ describe('GettingStartedCard', () => {
     useAppStore.setState({ failedSlices: {} });
   });
 
+  // Revisão de c4295d30: lida nesta conta (vazia) e com a releitura falhada, continua a saber-se que está vazia.
+  it('lida nesta conta e com a releitura falhada: aparece', () => {
+    useAppStore.setState({ failedSlices: { training: true }, readSlices: { training: true } });
+    const { container } = render(<GettingStartedCard onAction={() => {}} />);
+    expect(container).not.toBeEmptyDOMElement();
+    useAppStore.setState({ failedSlices: {}, readSlices: {} });
+  });
+
   it('sem utilizador não grava a dispensa; trocar de conta repõe o cartão', () => {
     useAppStore.setState({ profile: null });
     const { container, rerender } = render(<GettingStartedCard onAction={() => {}} />);
