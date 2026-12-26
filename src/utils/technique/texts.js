@@ -1,5 +1,5 @@
-/* Os textos da avaliação da técnica. POR APROVAR pelo Rui (specs/avaliar-tecnica.md): nenhum vai
-   para `dev` antes. Estão à letra da spec; o que ela não previa está em PROPOSED, à parte. */
+/* Os textos da avaliação da técnica, à letra dos aprovados pelo Rui (specs/avaliar-tecnica.md). Uma
+   frase nova passa primeiro por ele: onde a spec não tem nenhuma, o texto fica a null. */
 
 export const POINT_TEXTS = {
   tempo: {
@@ -64,29 +64,14 @@ export const REASON_TEXTS = {
   de_lado: 'Filma de lado, com o corpo inteiro.',
 };
 
-/** Situações que a spec não previa e que precisam de frase. Propostas, também por aprovar. */
-export const PROPOSED = {
-  reasons: {
-    longe: 'Estás longe demais. Aproxima o telemóvel.',
-    sem_repeticoes: 'Não contei nenhuma repetição. Faz 3 a 5.',
-  },
-  // O nome do que não se viu, para a lista «Não deu para ver».
-  unseen: {
-    agachamento_calcanhar: 'Calcanhares',
-    morto_joelho: 'Joelhos',
-    press_tronco: 'Tronco',
-  },
-  // Mediu-se tudo e ficou tudo dentro da folga: não há nenhum ponto a mostrar.
-  nothing: 'Medi o movimento, mas nada ficou claro o suficiente para te dizer.',
-};
-
 const seconds = (s) => (Math.round(s * 10) / 10).toFixed(1).replace('.', ',');
 
-/** { title, detail } de um ponto; detail pode faltar. */
+/** { title, detail } de um ponto; detail pode faltar. No que não se viu falta também o título. */
 export function pointText(id, status, value) {
-  if (status === 'nao_vi') return { title: PROPOSED.unseen[id], detail: null };
+  if (status === 'nao_vi') return { title: null, detail: null };
   const [title, detail = null] = POINT_TEXTS[id][status];
   return { title, detail: detail && detail.replace('{s}', seconds(value)) };
 }
 
-export const reasonText = (reason) => REASON_TEXTS[reason] || PROPOSED.reasons[reason] || null;
+/** null em 'longe' e 'sem_repeticoes': ainda não têm frase aprovada. */
+export const reasonText = (reason) => REASON_TEXTS[reason] || null;

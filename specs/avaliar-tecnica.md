@@ -26,9 +26,6 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 | Peso morto | tempo da descida; anca toda aberta em cima; joelho que não dobra demais (só no romeno) |
 | Press de ombros | braço esticado em cima; descida até ao ombro; tronco que não se inclina para trás |
 
-## Não se avalia quando
-Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais. Cada caso diz porquê e o que fazer.
-
 ## Onde está e o que se descobriu (2026-12-26)
 - `src/lib/techniqueVideo.js` (`evaluateTechnique`) é a porta de entrada do ecrã; `src/lib/poseVideo.js` lê o vídeo, `src/utils/technique/` faz as contas. Os limites estão todos em `limits.js` e os textos em `texts.js`.
 - **Métricas da Google.** O pacote 1.5.0 envia tempos e contagens (nunca imagens) para `odml.pa.googleapis.com`, sem opção para desligar. `src/lib/poseEngine.js` tira esse envio no build e em desenvolvimento, e o build falha se uma versão nova mudar esse código.
@@ -36,7 +33,10 @@ Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 
 - **Tempo da descida:** «a afinar» até 1,4 s, «está bem» a partir de 2,0 s, e só com duas descidas inteiras.
 - **Fora, por não se medir de lado:** «Esticas os braços em cima» (press). Com os cotovelos abertos, um braço dobrado vê-se direito. «Estica os braços em cima» fica: um braço direito nunca se vê dobrado.
 - **Vídeo do protótipo:** é recusado por a câmara andar à volta dele, e bem. Sem essa verificação, as medidas batem com as marcas à mão.
-- **Faltam frases** para o que a spec não previa, com propostas em `texts.js` (`PROPOSED`): longe demais, nenhuma repetição, os nomes em «Não deu para ver» e nada a dizer com segurança. Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
+- **Faltam frases aprovadas** para quatro casos, que saem do código sem texto: longe demais (`longe`), nenhuma repetição (`sem_repeticoes`), o nome de cada coisa em «Não deu para ver», e nada a dizer com segurança (`points` vazio). Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
+
+## Não se avalia quando
+Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais. Cada caso diz porquê e o que fazer.
 
 ## Frases (POR APROVAR pelo Rui; nenhuma vai para `dev` antes)
 **Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 23 MB.» · «Filmar» · «Escolher um vídeo»

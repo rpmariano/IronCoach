@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeTechnique, hasTechnique, PROPOSED, reasonText } from './index';
+import { analyzeTechnique, hasTechnique, reasonText } from './index';
 import { POINT_TEXTS, REASON_TEXTS } from './texts';
 import * as limits from './limits';
 import { video } from './testkit';
@@ -118,7 +118,7 @@ describe('a descida', () => {
 describe('não se avalia', () => {
   it('poucas repetições: uma, e nenhuma', () => {
     expect(run('curl-biceps', { reps: 1 })).toEqual({ ok: false, reason: 'uma_repeticao', reps: 1, text: REASON_TEXTS.uma_repeticao });
-    expect(run('agachamento', { reps: 0, up: 3 })).toMatchObject({ ok: false, reason: 'sem_repeticoes', reps: 0, text: PROPOSED.reasons.sem_repeticoes });
+    expect(run('agachamento', { reps: 0, up: 3 })).toMatchObject({ ok: false, reason: 'sem_repeticoes', reps: 0, text: null });
   });
 
   it('a câmara a mexer, com os pés à vista e, no curl, só com a anca', () => {
@@ -149,12 +149,13 @@ describe('não se avalia', () => {
   });
 
   it('longe demais, e virado para a câmara', () => {
-    expect(run('curl-biceps', { size: 0.08 })).toMatchObject({ reason: 'longe', text: PROPOSED.reasons.longe });
+    expect(run('curl-biceps', { size: 0.08 })).toMatchObject({ reason: 'longe', text: null });
     expect(run('curl-biceps', { shoulders: 0.72 })).toMatchObject({ reason: 'de_lado', text: REASON_TEXTS.de_lado });
   });
 
-  it('todos os motivos têm texto', () => {
-    ['corpo', 'camara', 'uma_repeticao', 'video', 'longo', 'motor', 'de_lado', 'longe', 'sem_repeticoes'].forEach((r) => expect(reasonText(r)).toBeTruthy());
+  it('os motivos com frase aprovada têm texto; os outros não inventam nenhum', () => {
+    ['corpo', 'camara', 'uma_repeticao', 'video', 'longo', 'motor', 'de_lado'].forEach((r) => expect(reasonText(r)).toBeTruthy());
+    ['longe', 'sem_repeticoes'].forEach((r) => expect(reasonText(r)).toBeNull());
   });
 });
 
@@ -162,7 +163,7 @@ describe('o que não se vê', () => {
   it('o calcanhar tapado diz-se, e o resto avalia-se', () => {
     const r = run('agachamento', { hidden: [{ joint: 'heel' }] });
     expect(status(r)).toEqual({ tempo: 'bem', agachamento_fundo: 'bem', agachamento_calcanhar: 'nao_vi' });
-    expect(r.points.at(-1)).toMatchObject({ id: 'agachamento_calcanhar', status: 'nao_vi', title: 'Calcanhares', time: null, segments: [] });
+    expect(r.points.at(-1)).toMatchObject({ id: 'agachamento_calcanhar', status: 'nao_vi', title: null, time: null, segments: [] });
   });
 
   it('os discos à frente dos tornozelos só tiram o joelho do romeno', () => {
