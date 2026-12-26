@@ -59,21 +59,34 @@ describe('CoachInsightsDock', () => {
   });
 
   // 21.ª crítica, n.º 7: «Percebi» só até a condição passar.
+  const TODAS = { training: true, meals: true, bodyAssessments: true, raceEvents: true, coachPlans: true, coachPlanItems: true, shoes: true };
   it('percebido e com a condição passada, larga o «Percebi»: se a condição voltar, o aviso volta', () => {
-    seed({ dataPending: false, failedSlices: {}, insightStates: { i1: 'understood', velho: 'understood' } });
+    seed({ dataPending: false, failedSlices: {}, loadedSlices: TODAS, insightStates: { i1: 'understood', velho: 'understood' } });
     render(<CoachInsightsDock />);
     expect(useAppStore.getState().insightStates).toEqual({ i1: 'understood' });
   });
 
   it('o contrário: com os dados por chegar ou uma fatia falhada, nada se larga', () => {
-    seed({ dataPending: true, failedSlices: {}, insightStates: { velho: 'understood' } });
+    seed({ dataPending: true, failedSlices: {}, loadedSlices: {}, insightStates: { velho: 'understood' } });
     const { unmount } = render(<CoachInsightsDock />);
     expect(useAppStore.getState().insightStates).toEqual({ velho: 'understood' });
     unmount();
-    seed({ dataPending: false, failedSlices: { training: true }, insightStates: { velho: 'understood' } });
+    seed({ dataPending: false, failedSlices: { training: true }, loadedSlices: TODAS, insightStates: { velho: 'understood' } });
     render(<CoachInsightsDock />);
     expect(useAppStore.getState().insightStates).toEqual({ velho: 'understood' });
-    useAppStore.setState({ failedSlices: {} });
+    useAppStore.setState({ failedSlices: {}, loadedSlices: {} });
+  });
+
+  /* Revisão de 99d45160: refeições presas, aos 45 s o dataPending desliga sem nada falhado. A energia não se larga
+     (lê as refeições); a carga, com os treinos lidos, larga. */
+  it('com o dataPending desligado e as refeições por chegar, o «Percebi» da energia fica, e o da carga sai', () => {
+    const { meals: _m, ...semRefeicoes } = TODAS;
+    seed({ dataPending: false, failedSlices: {}, loadedSlices: semRefeicoes, insightStates: { ea_low: 'understood', acwr_danger: 'understood' } });
+    localStorage.setItem('ironcoach_insight_states', JSON.stringify({ ea_low: 'understood', acwr_danger: 'understood' }));
+    render(<CoachInsightsDock />);
+    expect(useAppStore.getState().insightStates).toEqual({ ea_low: 'understood' });
+    expect(JSON.parse(localStorage.getItem('ironcoach_insight_states'))).toEqual({ ea_low: 'understood' });
+    useAppStore.setState({ loadedSlices: {} });
   });
 
   it('com tudo percebido, não ocupa espaço nenhum', () => {

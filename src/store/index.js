@@ -402,8 +402,8 @@ export const useAppStore = create((set, get) => ({
     return { insightStates: next };
   }),
   // Passada a condição, o «Percebi» sai (21.ª crítica, n.º 7; utils/insightState.js, releasePassedInsights).
-  releaseInsightStates: (activeIds) => set((s) => {
-    const next = releasePassedInsights(s.insightStates, activeIds);
+  releaseInsightStates: (activeIds, opts) => set((s) => {
+    const next = releasePassedInsights(s.insightStates, activeIds, opts);
     if (!next) return {};
     try { localStorage.setItem('ironcoach_insight_states', JSON.stringify(next)); } catch { /* sem storage */ }
     return { insightStates: next };

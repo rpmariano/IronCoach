@@ -40,6 +40,7 @@ import { computeReadinessIndex as sharedComputeReadinessIndex } from '@formulas/
 import { calorieGoalResolver } from '@formulas/goalHistory.ts';
 import { runsOnly } from '@formulas/runKinds.ts';
 import { loadStateFor, filterLoadInsights } from './loadProfileState';
+import { eaInsightId, acwrInsightId } from './insightFamilies';
 
 /**
  * Filtra dados por um intervalo de datas relativo à data atual.
@@ -488,7 +489,9 @@ export function detectCoachInsights(dataIn, profile) {
     // 1. ACWR de Corrida
     if (data.runs?.length > 0) {
       const acwr = calculateACWR(data.runs);
-      if (acwr.hasEnoughData && acwr.status === 'danger') {
+      // O nível vem de acwrInsightId, o mesmo que conta os dias fechados (insightFamilies.js).
+      const acwrId = acwrInsightId(acwr);
+      if (acwrId === 'acwr_danger') {
         insights.push({
           id: 'acwr_danger', severity: 'critical',
           title: 'Carga de treino perigosa',
@@ -504,7 +507,7 @@ export function detectCoachInsights(dataIn, profile) {
           message: `A carga desta semana está em ${fmtDec(acwr.ratio, 1)}× o habitual (+${Math.round((acwr.ratio - 1) * 100)}%). Esta semana, o próximo treino forte passa a fácil.`,
           metric: 'ACWR', value: acwr.ratio, threshold: Constants.ACWR_DANGER, module: 'corrida'
         });
-      } else if (acwr.hasEnoughData && acwr.status === 'caution') {
+      } else if (acwrId === 'acwr_caution') {
         insights.push({
           id: 'acwr_caution', severity: 'warning',
           title: 'Carga de treino elevada',
@@ -642,7 +645,9 @@ export function detectCoachInsights(dataIn, profile) {
       // As duas frases aprovadas pelo Rui (2026-12-22): a da média e a dos dias.
       const fraseDaMedia = (e) => `Esta semana ficaram-te em média ${Math.round(e.average) === Constants.EA_CRITICAL ? fmtDec(e.average, 1) : Math.round(e.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`;
       const fraseDosDias = (e) => `Em ${e.daysAtRisk} dias desta semana comeste menos de ${Constants.EA_CRITICAL} kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.`;
-      if (ea && ea.isAtRisk) {
+      // O nível vem de eaInsightId, o mesmo que conta os dias fechados (insightFamilies.js).
+      const eaId = eaInsightId(ea);
+      if (eaId === 'reds_risk') {
         insights.push({
           id: 'reds_risk', severity: 'critical',
           // Frases aprovadas pelo Rui (2026-12-22). À unidade; com uma casa se a unidade der o próprio mínimo.
@@ -653,7 +658,7 @@ export function detectCoachInsights(dataIn, profile) {
           message: ea.average < Constants.EA_CRITICAL ? fraseDaMedia(ea) : fraseDosDias(ea),
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
-      } else if (ea && ea.daysAtRisk >= 2 && ea.average < Constants.EA_CRITICAL) {
+      } else if (eaId === 'ea_low') {
         /* De 2 a 4 dias abaixo do mínimo, com a média também abaixo (20.ª crítica, P1 3): dizia «entre 30 e
            45. Aceitável a curto prazo». Aviso (não o alerta, que pede 5 dias), com a frase aprovada: a da
            média, ou a dos dias quando a média não diz nada (≤ 0). */
@@ -663,7 +668,7 @@ export function detectCoachInsights(dataIn, profile) {
           message: ea.average > 0 ? fraseDaMedia(ea) : fraseDosDias(ea),
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
-      } else if (ea && ea.average >= Constants.EA_CRITICAL && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
+      } else if (eaId === 'ea_subclinical') {
         /* Só com a média entre 30 e 45. Frase aprovada pelo Rui (2026-12-23): à unidade, com uma casa se a
            unidade der o próprio mínimo ou o próprio 45. Com a média exatamente no mínimo, «acima do mínimo»
            seria falso: sai a frase dos dias. */

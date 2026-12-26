@@ -2277,6 +2277,24 @@ describe('Coach — fotos no chat (decisões 16 e 17)', () => {
     expect(useAppStore.getState().activeTab).toBe('hub');
   });
 
+  // Revisão de 9ee627df: fechar ou recarregar o separador perdia as fotos sem perguntar; no chat, não há saída.
+  it('com fotos por enviar, fechar o separador pede confirmação ao browser; uma notificação da Carol no chat não pergunta', async () => {
+    renderCoach();
+    const semFotos = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(semFotos);
+    expect(semFotos.defaultPrevented).toBe(false);
+    fireEvent.change(screen.getByTestId('coach-photo-input'), { target: { files: [photo('barra.jpg')] } });
+    expect(await screen.findByAltText('Foto 1 por enviar')).toBeInTheDocument();
+    const comFotos = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(comFotos);
+    expect(comFotos.defaultPrevented).toBe(true);
+    let permitido;
+    act(() => { permitido = useAppStore.getState().setActiveTab('coach'); });
+    expect(permitido).not.toBe(false);
+    expect(screen.queryByText('Tens fotos por enviar')).toBeNull();
+    expect(screen.getByAltText('Foto 1 por enviar')).toBeInTheDocument();
+  });
+
   it('o contrário: sem fotos, sair não pergunta', () => {
     renderCoach();
     let permitido;

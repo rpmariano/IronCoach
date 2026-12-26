@@ -5,7 +5,8 @@ import { releasePassedInsights, isInsightHidden } from './insightState';
    depois. Agora esconde só enquanto a condição dura; os avisos de prova levam o id da prova. */
 describe('releasePassedInsights', () => {
   it('a condição passou: o «Percebi» sai, e o aviso volta se a condição voltar', () => {
-    const next = releasePassedInsights({ acwr_danger: 'understood' }, []);
+    // A carga é uma família (insightFamilies.js): passou com 3 dias fechados sem aviso.
+    const next = releasePassedInsights({ acwr_danger: 'understood' }, [], { closed: { carga: [null, null, null] } });
     expect(next).toEqual({});
     expect(isInsightHidden('acwr_danger', { states: next })).toBe(false);
   });
@@ -25,5 +26,14 @@ describe('releasePassedInsights', () => {
 
   it('o calado de antes cuja condição já passou sai', () => {
     expect(releasePassedInsights({ race_tactic_pace: 'understood' }, ['acwr_danger'])).toEqual({});
+  });
+
+  // Revisão de 99d45160: só com as fatias que o aviso lê.
+  it('sem as fatias que o aviso lê, nada se larga; com elas, larga', () => {
+    const st = { ea_low: 'understood', acwr_danger: 'understood', race_volume_r1: 'understood' };
+    const closed = { energia: [null, null, null], carga: [null, null, null] };
+    expect(releasePassedInsights(st, [], { loaded: ['training', 'raceEvents', 'bodyAssessments'], closed })).toEqual({ ea_low: 'understood' });
+    expect(releasePassedInsights(st, [], { loaded: [], closed })).toBeNull();
+    expect(releasePassedInsights(st, [], { loaded: ['training', 'meals', 'bodyAssessments', 'raceEvents'], closed })).toEqual({});
   });
 });
