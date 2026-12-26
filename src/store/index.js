@@ -21,6 +21,7 @@ import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
 import { looseRaceRun } from '../utils/raceLooseRun';
+import { raceOfDay } from '../utils/raceDayPhase';
 import { adoptOldSilences, releasePassedInsights, silenceFor } from '../utils/insightState';
 
 /* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
@@ -688,6 +689,13 @@ export const useAppStore = create((set, get) => ({
      formulário por guardar à frente (navGuard), segue o caminho que pergunta. */
   registerPlanItem: (item) => {
     if (!item) return false;
+    /* O item de prova do plano com a prova na agenda vai pelo registo da prova (openRaceRun): sem isto era um registo
+       novo, e com uma corrida solta nesse dia ficavam duas. O registo da prova conclui o item do plano desse dia
+       (completeRacePlanItem). */
+    if (isRacePlanItem(item)) {
+      const prova = raceOfDay(get().raceEvents, String(item.planned_date || '').slice(0, 10));
+      if (prova?.id) return get().openRaceRun(prova.id);
+    }
     const run = item.kind === 'corrida';
     const mode = run ? 'run' : 'workout';
     get().setPlanItemPrefill(item);
