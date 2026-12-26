@@ -170,7 +170,7 @@ describe('ginásio', () => {
     expect(anular()).toBeNull();
   });
 
-  it('mudar o exercício para cardio tira o aviso da série dele; eliminar outro exercício não o tira', async () => {
+  it('mudar o exercício para cardio tira o aviso da série dele; remover outro exercício não o tira', async () => {
     mocks.preview.mockResolvedValue(lido({ metrics: { duration_seconds: 3000 }, exercises: [...EXS, { name: 'Remada', type: 'forca', sets: [{ weight_kg: 50, reps: 10 }] }] }));
     await montaGinasio();
     lerPrints(); await T(80);
@@ -178,7 +178,7 @@ describe('ginásio', () => {
     fireEvent.click(screen.getAllByLabelText(/^Remover série 1 /)[0]); await T(20);
     fireEvent.click(screen.getByRole('button', { name: /^(?:Concluído:\s*)?Remada/, expanded: false }));
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Remada' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Remada' })); await T(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Remada' })); await T(20);
     expect(screen.getByText('Série removida.')).toBeInTheDocument();
     abrirPrensa();
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Prensa' }));
