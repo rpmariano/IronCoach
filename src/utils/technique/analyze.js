@@ -150,8 +150,10 @@ export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
   let reps = countReps(movements(turns, exercise.downTo));
   let half = false;
   /* Quem faz só meio movimento também está a fazer a série: procura-se outra vez, com menos, mas só onde a posição não
-     deixa dúvidas. */
-  if (reps < REPS.min && exercise.half) {
+     deixa dúvidas. Com uma repetição inteira não: os vaivéns pequenos à volta dela são de quem ajusta a pega. Conta-se
+     sem `rest`, que corta as pontas: no peso morto, quem começa e acaba dobrado ficava com zero. */
+  const whole = () => countReps(movements(findSeries(signal, times, { minRange: MIN_RANGE[exercise.kind] }), exercise.downTo));
+  if (reps === 0 && exercise.half && whole() === 0) {
     const { minRange, inside } = exercise.half;
     const clear = signal.map((v) => (v != null && inside(v) ? v : null));
     const again = findSeries(longestRun(clear), times, { minRange, rest: exercise.rest });
