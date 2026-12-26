@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal';
 import { markDeletionPending } from '../../utils/accountDeletion';
 import { useAppStore, selectCoachHasPendingTopic } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -1354,6 +1355,15 @@ export default function Coach() {
   const [photos, setPhotos] = useState([]);
   const [photoNote, setPhotoNote] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  /* Sair do chat com fotos por enviar perdia-as sem aviso (21.ª crítica, n.º 46): a navegação pergunta, como no Perfil. */
+  const [photosLeaveTarget, setPhotosLeaveTarget] = useState(null);
+  const hasPhotos = photos.length > 0;
+  useEffect(() => {
+    const { setNavGuard } = useAppStore.getState();
+    if (!hasPhotos) return undefined;
+    setNavGuard((intendedTab) => { setPhotosLeaveTarget(intendedTab); return false; });
+    return () => setNavGuard(null);
+  }, [hasPhotos]);
   /* Quantas mensagens antes das últimas 24 h se mostram (19.ª crítica, P1): o chat abria em branco a quem
      não falava com a Carol há mais de um dia, e cada «Carregar» juntava 24 h, muitas vezes vazias. Agora
      mostra-se sempre pelo menos as últimas MSGS_PAGE, e cada toque junta mais MSGS_PAGE. */
@@ -2127,6 +2137,19 @@ export default function Coach() {
 
   return (
     <div className="flex flex-col coach-screen tab-enter-fade">
+      <UnsavedChangesModal
+        isOpen={!!photosLeaveTarget}
+        title="Tens fotos por enviar"
+        message="Se saíres, perdem-se."
+        onDiscardAndLeave={() => {
+          const target = photosLeaveTarget;
+          setPhotosLeaveTarget(null);
+          useAppStore.getState().setNavGuard(null);
+          setPhotos([]);
+          useAppStore.getState().setActiveTab(target);
+        }}
+        onCancel={() => setPhotosLeaveTarget(null)}
+      />
       <div role="log" aria-live="polite" aria-label="Última mensagem da Carol" className="sr-only" data-testid="coach-live">
         {announced && <p key={announced.id}>{announced.text}</p>}
       </div>
