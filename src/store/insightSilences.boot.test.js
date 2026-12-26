@@ -15,7 +15,7 @@ describe('ao abrir a app com um «Percebi» antigo', () => {
     window.localStorage.setItem('ironcoach_insight_states', JSON.stringify({ ea_low: 'understood', bf_low: 'understood', acwr_danger: 'ignored' }));
     const espera = {
       insightStates: { bf_low: 'understood', acwr_danger: 'ignored' },
-      insightSilences: { energia: { level: 'ea_low', since: '2026-12-23', pressed: 'ea_low' } },
+      insightSilences: { energia: { level: 'ea_low', since: '2026-12-23', pressed: 'ea_low', old: true } },
     };
     expect(await abrir('2026-12-26')).toEqual(espera);
     expect(await abrir('2026-12-29')).toEqual(espera);
@@ -27,6 +27,19 @@ describe('ao abrir a app com um «Percebi» antigo', () => {
     vi.resetModules();
     const estado = (await import('./index')).useAppStore.getState();
     Object.values(CHAVES).forEach((campo) => expect(estado[campo], campo).toEqual({}));
+  }, 60000);
+
+  it('com o localStorage bloqueado pelo browser, a app arranca', async () => {
+    const guardado = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('bloqueado', 'SecurityError'); } });
+    try {
+      vi.resetModules();
+      const estado = (await import('./index')).useAppStore.getState();
+      Object.values(CHAVES).forEach((campo) => expect(estado[campo], campo).toEqual({}));
+      expect(estado.featureFlags).toBeTruthy();
+    } finally {
+      if (guardado) Object.defineProperty(window, 'localStorage', guardado); else delete window.localStorage;
+    }
   }, 60000);
 
   it('uma chave estragada não leva as outras', async () => {

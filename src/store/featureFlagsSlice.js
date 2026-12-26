@@ -54,17 +54,18 @@ export function resolveFeatureFlags(rows, base = FEATURE_BASE) {
   return out;
 }
 
-export function readFeatureCache(storage = globalThis.localStorage) {
+// Com o armazenamento bloqueado pelo browser, só ler `localStorage` já dá erro: lê-se dentro do try.
+export function readFeatureCache(storage) {
   try {
-    const raw = JSON.parse(storage?.getItem(FEATURE_CACHE_KEY) || 'null');
+    const raw = JSON.parse((storage || globalThis.localStorage)?.getItem(FEATURE_CACHE_KEY) || 'null');
     return Array.isArray(raw?.rows) ? raw.rows : null;
   } catch {
     return null;
   }
 }
 
-function writeFeatureCache(rows, storage = globalThis.localStorage) {
-  try { storage?.setItem(FEATURE_CACHE_KEY, JSON.stringify({ rows, at: Date.now() })); } catch { /* sem storage */ }
+function writeFeatureCache(rows) {
+  try { globalThis.localStorage?.setItem(FEATURE_CACHE_KEY, JSON.stringify({ rows, at: Date.now() })); } catch { /* sem storage */ }
 }
 
 const initialRows = readFeatureCache();
