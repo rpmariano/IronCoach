@@ -15,8 +15,10 @@ Na persiana do exercício, «Avaliar a minha técnica» abre uma folha: três re
 Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo detetado em todas; ângulo do cotovelo a 3,5° dos pontos marcados à mão na mediana e a 12,7° em 90 % das imagens (com o modelo lite, 5,6°). Um só vídeo e um só exercício: os limites abaixo são de partida e afinam-se com os vídeos dele.
 
 - Usa o lado do corpo com melhor visibilidade (≥ 0,6). Coordenadas em píxeis reais da imagem, nunca nas normalizadas (o vídeo não é quadrado).
-- Séries suavizadas; as repetições contam-se pelo ângulo principal, com histerese.
-- Um ponto só se afirma com folga de 10° sobre o limite. No meio, não se diz nada. Os números mostram-se arredondados a 5°.
+- A série é a oscilação que se repete: o que se passa antes e depois (apanhar e pousar os pesos, andar até ao sítio) fica de fora de todas as medidas. Começa no início do primeiro movimento e acaba no fim do último.
+- «A afinar» precisa de mais de metade das repetições. «Está bem» também, e ainda da posição em si dentro do limite: uma posição sempre errada (tronco inclinado, calcanhar levantado) não se move, mas não está bem.
+- Um ponto só se afirma com folga sobre o limite. No meio, não se diz nada. Os números mostram-se arredondados a 5°.
+- Com uma articulação por ver a menos de 0,25 s de uma viragem, essa viragem não conta.
 - Nunca se afirma o que não se mede: costas direitas, joelhos para dentro (de lado), dor, risco ou lesão. Sem nota de 0 a 100.
 
 | Exercício | O que se mede |
@@ -31,12 +33,31 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 - **Métricas da Google.** O pacote 1.5.0 envia tempos e contagens (nunca imagens) para `odml.pa.googleapis.com`, sem opção para desligar. `src/lib/poseEngine.js` tira esse envio no build e em desenvolvimento, e o build falha se uma versão nova mudar esse código.
 - **WebGL.** Sem WebGL o motor não arranca, nem em CPU: o ecrã recebe «Não consegui arrancar a medição neste telemóvel.»
 - **Tempo da descida:** «a afinar» até 1,4 s, «está bem» a partir de 2,0 s, e só com duas descidas inteiras.
+- **Percurso do vídeo.** `evaluateTechnique` só rejeita ao cancelar (`code: 'cancelado'`), e conta como cancelar a app ir para segundo plano ou o ecrã apagar-se. O resto volta sempre com motivo e texto. Prazos: 2 min a descarregar, 60 s para o motor arrancar, 2 min e meio para tudo o que vem depois de descarregar. Se as imagens falharem com as medidas feitas, os pontos vêm com `image: null`.
+- **Sem ligação** (`reason: 'rede'`): a frase que o login já usa, «Sem ligação à internet. Verifica a rede e tenta de novo.»
+- **Endereços externos.** O build falha se aparecer no pacote um que não esteja em `src/lib/externalHosts.js`. O aviso de ficheiro modificado que a licença Apache pede (4b) vai no próprio ficheiro e no `NOTICE.txt`.
 - **Fora, por não se medir de lado:** «Esticas os braços em cima» (press). Com os cotovelos abertos, um braço dobrado vê-se direito. «Estica os braços em cima» fica: um braço direito nunca se vê dobrado.
 - **Vídeo do protótipo:** é recusado por a câmara andar à volta dele, e bem. Sem essa verificação, as medidas batem com as marcas à mão.
 - **Faltam frases aprovadas** para quatro casos, que saem do código sem texto: longe demais (`longe`), nenhuma repetição (`sem_repeticoes`), o nome de cada coisa em «Não deu para ver», e nada a dizer com segurança (`points` vazio). Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
 
+## Quanto acerta (2026-12-26)
+Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos ao acaso por movimento: apanhar e pousar pesos, andar antes e depois, câmara no chão, articulações tapadas, posições sempre erradas. Percentagem de filmagens com pelo menos um ponto falso; entre parênteses, só as diferenças que contam (mais de 2°, 0,05 troncos ou 0,1 s).
+
+| | «Está bem» falso, antes | agora | «A afinar» falso, antes | agora | Aceites, antes | agora |
+|---|---|---|---|---|---|---|
+| Curl | 9,7 (8,9) | 0,07 (0) | 31,5 (30,6) | 0 | 76 | 90 |
+| Agachamento | 6,6 (5,6) | 0 | 2,6 (2,3) | 0,07 (0) | 73 | 91 |
+| Romeno | 1,9 (1,7) | 0,07 (0) | 4,7 (4,3) | 0 | 78 | 90 |
+| Press | 4,0 (3,5) | 0,07 (0) | 3,1 (2,6) | 0 | 38 | 89 |
+
+- É uma simulação, não são vídeos: diz que as contas estão certas, não que o motor vê bem. Os limites afinam-se com os vídeos do Rui.
+- **O preço é calar mais.** Dos erros verdadeiros, apanha-se cerca de metade; o cotovelo que avança no curl e os braços que não esticam no press, 8 e 19 %.
+- Câmara a mais de cerca de 22° do perfil: recusa.
+- No romeno e no agachamento, apanhar o peso do chão pode contar como mais uma repetição no número (`reps`), sem mexer nos pontos.
+- Antes de mexer em `limits.js` ou nas contas: `TECNICA_CASOS=1500 npx vitest run src/utils/technique/simkit.test.js`.
+
 ## Não se avalia quando
-Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais. Cada caso diz porquê e o que fazer.
+Menos de 2 repetições; articulações necessárias pouco visíveis em mais de 30 % das imagens; pessoa pequena demais ou cortada; câmara a mexer; vídeo que não abre; motor que não arranca ou demora demais; sem ligação na primeira vez. Cada caso diz porquê e o que fazer.
 
 ## Frases (aprovadas pelo Rui a 2026-12-25: «Aprovo as frases»; só mudam com nova aprovação)
 **Antes:** «Avaliar a minha técnica» · «Filma de lado, com o corpo inteiro.» · «Pousa o telemóvel, para não mexer.» · «Faz 3 a 5 repetições, até 15 segundos.» · «O vídeo não sai do teu telemóvel nem fica guardado.» · «Da primeira vez, descarrega cerca de 23 MB.» · «Filmar» · «Escolher um vídeo»

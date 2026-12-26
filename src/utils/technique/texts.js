@@ -1,3 +1,5 @@
+import { AUTH_OFFLINE_TEXT } from '../authNetwork';
+
 /* Os textos da avaliação da técnica, à letra dos aprovados pelo Rui (specs/avaliar-tecnica.md). Uma
    frase nova passa primeiro por ele: onde a spec não tem nenhuma, o texto fica a null. */
 
@@ -60,6 +62,7 @@ export const REASON_TEXTS = {
   video: 'Não consegui abrir este vídeo. Tenta outro.',
   longo: 'O vídeo tem mais de 15 segundos. Escolhe um mais curto.',
   motor: 'Não consegui arrancar a medição neste telemóvel.',
+  rede: AUTH_OFFLINE_TEXT, // a frase que a app já usa quando o pedido nem chega ao servidor
   // A regra de filmar, tal como está na spec: não há lá uma frase própria para este caso.
   de_lado: 'Filma de lado, com o corpo inteiro.',
 };
