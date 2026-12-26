@@ -173,4 +173,78 @@ describe('o arranque falso depois de uma falha de rede', () => {
     await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(antes));
     expect(profileUpdates.at(-1)).toMatchObject({ dietary_restrictions: null, dietary_notes: null });
   });
+
+  /* Revisão de 53b6b62d: marcada uma restrição, o fim manda-a e a resposta perde-se (o servidor pode tê-la gravado);
+     volta atrás, tira-a e acaba: o segundo pedido ia sem o campo, e a restrição ficava na base. Vai null. */
+  it('mandada numa tentativa sem resposta e tirada depois: o pedido seguinte leva-a a null', async () => {
+    let falhar = true;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'profiles') {
+        return { update: (payload) => { profileUpdates.push(payload); const erro = falhar ? new Error('rede') : null; const q = { eq: () => q, select: () => Promise.resolve({ data: erro ? null : [{ id: 'user-1' }], error: erro }), then: (r, j) => Promise.resolve({ error: erro }).then(r, j) }; return q; } };
+      }
+      const q = { select: () => q, eq: () => q, order: () => q, insert: () => q, update: () => q, delete: () => q, single: () => q, maybeSingle: () => q, then: (r, j) => Promise.resolve({ data: [], error: null }).then(r, j) };
+      return q;
+    });
+    useAppStore.setState({ profile: { id: 'user-1', display_name: 'Rui' }, failedSlices: {} });
+    const onDone = vi.fn();
+    render(<ToastProvider><Onboarding onDone={onDone} /></ToastProvider>);
+    const passo = async (b) => { fireEvent.click(b); await act(async () => { await new Promise((res) => setTimeout(res, 20)); }); };
+    const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+    let marcou = false;
+    for (let i = 0; i < 15; i += 1) {
+      const notas = screen.queryByLabelText(/Mais alguma coisa\?/);
+      if (notas && !marcou) {
+        marcou = true;
+        fireEvent.click(screen.getByRole('button', { name: /^Vegetariano/ }));
+        fireEvent.change(notas, { target: { value: 'Sem lactose' } });
+      }
+      const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+      if (!b) break;
+      const fim = b.textContent === 'Ver o Início primeiro';
+      await passo(b);
+      if (fim) break;
+    }
+    expect(marcou).toBe(true);
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((res) => setTimeout(res, 50)); });
+    expect(profileUpdates[0]).toMatchObject({ dietary_restrictions: ['vegetariano'], dietary_notes: 'Sem lactose' });
+    falhar = false;
+    // Volta atrás até às restrições, tira-as e acaba.
+    for (let i = 0; i < 10 && !screen.queryByLabelText(/Mais alguma coisa\?/); i += 1) {
+      await passo(screen.getByRole('button', { name: /Voltar|Anterior/ }));
+    }
+    screen.getByTestId('onboarding').querySelectorAll('[aria-pressed="true"]').forEach((b) => fireEvent.click(b));
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: '' } });
+    const antes = profileUpdates.length;
+    for (let i = 0; i < 10 && profileUpdates.length === antes; i += 1) {
+      const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+      if (!b) break;
+      await passo(b);
+    }
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(antes));
+    expect(profileUpdates.at(-1)).toMatchObject({ dietary_restrictions: null, dietary_notes: null });
+  });
+
+  it('o contrário: sem tentativa falhada, o que nunca se mandou nem se leu não vai', async () => {
+    supabase.from.mockImplementation((table) => {
+      if (table === 'profiles') {
+        return { update: (payload) => { profileUpdates.push(payload); const q = { eq: () => q, select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }), then: (r, j) => Promise.resolve({ error: null }).then(r, j) }; return q; } };
+      }
+      const q = { select: () => q, eq: () => q, order: () => q, insert: () => q, update: () => q, delete: () => q, single: () => q, maybeSingle: () => q, then: (r, j) => Promise.resolve({ data: [], error: null }).then(r, j) };
+      return q;
+    });
+    useAppStore.setState({ profile: { id: 'user-1', display_name: 'Rui' }, failedSlices: {} });
+    const onDone = vi.fn();
+    render(<ToastProvider><Onboarding onDone={onDone} /></ToastProvider>);
+    const nomes = ['Vamos a isso', 'Ainda não tenho prova marcada', 'Ver o Início primeiro', 'Saltar', 'Continuar'];
+    for (let i = 0; i < 15 && !profileUpdates.length; i += 1) {
+      const b = nomes.map((n) => screen.queryByRole('button', { name: n })).find(Boolean);
+      if (!b) break;
+      fireEvent.click(b);
+      await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+    }
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    expect('dietary_restrictions' in profileUpdates.at(-1)).toBe(false);
+    expect('dietary_notes' in profileUpdates.at(-1)).toBe(false);
+  });
 });

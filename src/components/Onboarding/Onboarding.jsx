@@ -640,6 +640,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   };
 
   const draftReal = draft;
+  const enviadosSemRespostaRef = useRef(new Set());
   const gravar = useCallback(async ({ saida } = {}) => {
     const draft = draftParaGravar;
     gravadoRef.current = true;
@@ -649,7 +650,10 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const mudou = (g) => !reentry || campoMudado(draft, g);
     /* Apagado de propósito na reentrada (5.ª revisão, médio 4): o campo tinha valor e ficou vazio. Vai vazio
        no pedido, como no Perfil ao apagar o mesmo campo; fechava como se estivesse bem e ficava o antigo. */
-    const apagado = (g) => reentry && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g));
+    /* Mandado com valor numa tentativa sem resposta, e agora vazio (revisão de 53b6b62d): o servidor pode tê-lo
+       gravado, e o pedido seguinte sem o campo deixava-o lá. Vai vazio. */
+    const enviadoSemResposta = (g) => enviadosSemRespostaRef.current.has(g) && campoVazio(valorDoCampo(draft, g));
+    const apagado = (g) => (reentry && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g))) || enviadoSemResposta(g);
     const perfil = {};
     if (mudou('display_name') && draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
     else if (apagado('display_name')) perfil.display_name = '';
@@ -671,7 +675,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
        um campo vazio não se leu de lado nenhum, e mandar null apagava as restrições de quem já as tinha. */
     /* Também no primeiro arranque, que semeia do perfil lido (revisão de ed155713): tirada uma restrição ou a nota
        já lidas, vai null. Só com o perfil lido (com id) e o campo mudado em relação ao semeado. */
-    const apagadoDoLido = (g) => !!profile?.id && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g));
+    const apagadoDoLido = (g) => (!!profile?.id && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g))) || enviadoSemResposta(g);
     const restricoesAGravar = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
     if (mudou('dietary_restrictions') && (restricoesAGravar || apagadoDoLido('dietary_restrictions'))) perfil.dietary_restrictions = restricoesAGravar;
     const notasDieta = draft.dietary_notes.trim() || null;
@@ -796,6 +800,12 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     // Na reentrada o arranque já está feito: sem nada mudado no perfil, não há UPDATE nenhum.
     if (reentry && Object.keys(perfil).length === 0) { fixarConfirmados(); return true; }
     const ok = !!(await sameAccount(markOnboardingDone(perfil, { confirmar: true })));
+    if (ok) enviadosSemRespostaRef.current.clear();
+    else {
+      Object.entries(CAMPOS_REENTRADA).forEach(([g, [col]]) => {
+        if (col in perfil && !campoVazio(perfil[col])) enviadosSemRespostaRef.current.add(g);
+      });
+    }
     if (ok) confirmados.push(...Object.keys(CAMPOS_REENTRADA).filter((g) => (g === 'local' ? 'training_city' : g) in perfil));
     fixarConfirmados();
     return ok;
