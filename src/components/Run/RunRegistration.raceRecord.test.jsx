@@ -355,6 +355,21 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     act(() => { useAppStore.setState({ openCreationMode: 'run' }); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
   });
+  it('a partir do hub da prova (openCreationMode «race»): o «Tentar de novo» aparece e fica até repor', async () => {
+    const anular = await eliminar();
+    act(() => { useAppStore.setState({ openCreationMode: 'race' }); });
+    try {
+      mocks.falhaLigar = true;
+      fireEvent.click(anular);
+      const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+      act(() => { useAppStore.setState({ openCreationMode: null }); });
+      act(() => { useAppStore.setState({ openCreationMode: 'race' }); });
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBe(tentar);
+    } finally {
+      act(() => { useAppStore.setState({ openCreationMode: 'run' }); }); // tira o aviso fixo
+      useAppStore.setState({ openCreationMode: null });
+    }
+  });
   it('a gravação a caminho com um registo aberto: o «Tentar de novo» não aparece', async () => {
     const anular = await eliminar();
     mocks.falhaLigar = true;

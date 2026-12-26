@@ -635,7 +635,7 @@ export const useAppStore = create((set, get) => ({
     let runId = runIdArg;
     if (!runId && sliceRead(get(), ['runs'])) {
       const race = (get().raceEvents || []).find((r) => r?.id === raceId);
-      runId = looseRaceRun(race, get().runs)?.id || null;
+      runId = looseRaceRun(race, get().runs, get().raceEvents)?.id || null;
     }
     /* Design v2: abre-se por cima do ecrã onde se está, sem trocar de separador (a v1 ia para
        'corrida', a Evolução), e lembra-se de onde se veio para lá voltar ao fechar. Com um

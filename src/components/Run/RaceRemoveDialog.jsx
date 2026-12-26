@@ -175,9 +175,10 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
         if (r === 'ok') { showToast('Anulado.'); return; }
         if (r === 'mudou') { if (TEXTO_MUDOU) showToast(TEXTO_MUDOU); return; }
         // Fica até repor (revisão de ffd7d1f0): saía com o tempo, e o tempo oficial, a posição e o dorsal perdiam-se.
-        /* Nunca por cima de um registo aberto (revisão de af5f4e2f): a corrida grava-se antes de a análise acabar e o
+        /* Nunca por cima de um registo de corrida aberto; o hub da prova também põe openCreationMode, com 'race' (revisões
+           de af5f4e2f e 0c147335): a corrida grava-se antes de a análise acabar e o
            store só muda no fim; tocar-lhe nesse intervalo gravava o antigo por cima. */
-        if (useAppStore.getState().openCreationMode) return;
+        if (useAppStore.getState().openCreationMode === 'run') return;
         const fechar = showToast('Não consegui guardar. Tenta de novo.', { type: 'error', sticky: true, action: { label: 'Tentar de novo', onClick: anular } });
         /* Sai com qualquer gravação na prova ou numa corrida dela, com outra conta e sem sessão, pelo acontecimento e
            não por comparar com o de antes (revisão de 896a747d). O balanço que chega não é uma gravação da pessoa. */
@@ -188,7 +189,7 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
           const p = antesS;
           antesS = s;
           if ((s.session?.user?.id || s.profile?.id || null) !== userId) { largarAviso(); return; }
-          if (s.openCreationMode) { largarAviso(); return; }
+          if (s.openCreationMode === 'run') { largarAviso(); return; }
           const eAgora = (s.raceEvents || []).find((x) => x.id === race.id);
           const eAntes = (p.raceEvents || []).find((x) => x.id === race.id);
           if (eAgora !== eAntes && mudouLinha(semBalanco(eAgora), semBalanco(eAntes))) { largarAviso(); return; }

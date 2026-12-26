@@ -30,6 +30,14 @@ describe('looseRaceRun', () => {
     expect(looseRaceRun(PROVA, [solta({ date: '2026-12-21' })])).toBeNull();
     expect(looseRaceRun(PROVA, [solta({ race_id: 'race-9' })])).toBeNull();
   });
+  it('outra prova sem corrida nesse dia a que também serve: nenhuma (a corrida pode ser da outra)', () => {
+    const outra = (o = {}) => ({ ...PROVA, id: 'race-2', distance_km: 10, ...o });
+    expect(looseRaceRun(PROVA, [solta()], [PROVA, outra()])).toBeNull();
+    expect(looseRaceRun(PROVA, [solta()], [PROVA, outra({ status: 'cancelada' })])?.id).toBe('run-1');
+    expect(looseRaceRun(PROVA, [solta()], [PROVA, outra({ distance_km: 5 })])?.id).toBe('run-1');
+    expect(looseRaceRun(PROVA, [solta()], [PROVA, outra({ date: '2026-12-21' })])?.id).toBe('run-1');
+    expect(looseRaceRun(PROVA, [solta(), solta({ id: 'run-2', race_id: 'race-2' })], [PROVA, outra()])?.id).toBe('run-1');
+  });
   it('a prova já tem corrida: nenhuma', () => {
     expect(looseRaceRun(PROVA, [solta(), solta({ id: 'run-0', race_id: 'race-1' })])).toBeNull();
   });
@@ -44,6 +52,11 @@ describe('openRaceRun com a corrida solta', () => {
     useAppStore.setState({ dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {} });
     useAppStore.getState().openRaceRun('race-1');
     expect(useAppStore.getState()).toMatchObject({ editingRunId: 'run-1', runRacePrefill: { raceId: 'race-1' } });
+  });
+  it('com outra prova igual nesse dia: registo novo, e a corrida que lá está não se abre', () => {
+    useAppStore.setState({ raceEvents: [PROVA, { ...PROVA, id: 'race-2' }], dataPending: false, loadedSlices: { training: true }, failedSlices: {}, readSlices: {} });
+    useAppStore.getState().openRaceRun('race-2');
+    expect(useAppStore.getState()).toMatchObject({ editingRunId: null, runRacePrefill: { raceId: 'race-2' } });
   });
   it('com os treinos por ler: registo novo, como antes', () => {
     useAppStore.setState({ dataPending: false, loadedSlices: {}, failedSlices: { training: true }, readSlices: {} });
