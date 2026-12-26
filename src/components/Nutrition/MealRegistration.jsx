@@ -1711,8 +1711,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 </div>
                 )}</WithFieldError>
               ))}
-              {manualItems.length > 0 && (
-                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito volta a pedir a leitura.</p>
+              {/* 21.ª crítica, n.º 24: «Juntar ou mudar um escrito volta a pedir a leitura» era falso (o que se junta
+                  depois vai em items_new); e a frase só quando há escritos que entraram na leitura. */}
+              {writtenAfterRead?.atRead.length > 0 && (
+                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista.</p>
               )}
             </div>
           )}
