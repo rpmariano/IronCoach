@@ -44,6 +44,15 @@ Prova de 2026-12-25, no vídeo do Rui (curl, 99 imagens, computador): corpo dete
 - **Vídeo do protótipo:** é recusado por a câmara andar à volta dele, e bem. Sem essa verificação, as medidas batem com as marcas à mão.
 - **Faltam frases aprovadas** para quatro casos, que saem do código sem texto: longe demais (`longe`), nenhuma repetição (`sem_repeticoes`), o nome de cada coisa em «Não deu para ver», e nada a dizer com segurança (`points` vazio). Virado para a câmara usa a regra «Filma de lado, com o corpo inteiro.»
 
+## O ecrã (2026-12-26)
+- **Entrada:** `src/components/shared/howto/TechniqueEntry.jsx`, dentro da persiana «Como se faz», só com `hasTechnique` (a lista leve de `technique/ids.js`) e só para testers. Tester é `isTester` (`src/utils/isTester.js`): admin ou `bug_reviewer`, o mesmo da bolinha 🐞.
+- **A folha:** `TechniqueSheet.jsx`, com as regras, a medir, o resultado e a falha. Vem à parte (13 kB) só quando alguém entra; o motor, só quando mede.
+- **«Voltar»** recua um passo: resultado ou falha → regras → persiana → exercício. A medir, cancela. Fechar no ✕ volta à persiana.
+- **Antes da câmara ou da galeria** grava-se o rascunho que estiver à espera (`flushAllPendingFormDrafts`).
+- **Resultado:** só os pontos com nome. Sem nenhum, é uma falha sem motivo. A imagem recorta-se à volta das linhas (`cropAround`).
+- **O que se guarda:** o primeiro ponto «A afinar» e o dia, em `ironcoach:tecnica:<conta>` (`src/utils/techniqueAdvice.js`). Sai ao terminar a sessão, na troca de conta, e quando uma avaliação nova diz que esse ponto está bem. Na persiana, a frase vai sem o número daquele dia: «Desce mais devagar», «Conta até 2 na descida.».
+- **Onde entram as frases que faltam:** `REASON_TEXTS` (`longe`, `sem_repeticoes`) e o título dos `nao_vi` em `pointText`, em `technique/texts.js`. Escritas lá, aparecem sem mexer no ecrã. A da lista vazia passa em `text`, no `setStep({ name: 'falha' })` de `TechniqueSheet.jsx`.
+
 ## Quanto acerta (2026-12-26)
 Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos ao acaso por movimento: apanhar e pousar pesos, andar antes e depois, câmara no chão, articulações tapadas, posições sempre erradas. Percentagem de filmagens com pelo menos um ponto falso; entre parênteses, só as diferenças que contam (mais de 2°, 0,05 troncos ou 0,1 s).
 
@@ -57,6 +66,8 @@ Corpo em 3D filmado em perspetiva (`src/utils/technique/simkit.js`), 1500 casos 
 Segunda revisão (2026-12-26), com o mesmo gerador a tapar também só o lado de lá e a trocar os lados: «a afinar» falso no press, 7,0 antes e 0 agora; nos outros, 0 a 0,1. Com o gerador do revisor (câmara até 20°, 1500 casos por movimento, só as diferenças que contam): «está bem» falso até 0,6, «a afinar» falso até 0,2, e aceites 94 a 97 (o press estava em 78).
 
 Terceira revisão (2026-12-26): press certo com um braço de cada vez, «Desce até aos ombros» falso de 45 % para 0; desfasados 0,3 a 0,8 s, de 2,2 % para 0. Sem o ombro de lá e com um erro de 0,1 troncos na anca, recusas até 15° de 22–29 % para 5–8 %. Peso morto a 118–132° em cima, recusas de 28 % para 17 %. Uma só repetição certa com ajustes da pega: nenhum erro inventado com ajustes de 10 a 15° no peso morto (eram 108 em 260), e 4 em 260 no press com vaivéns até 0,12 troncos (eram 92). Com um braço de cada vez, só se julga o de cá.
+
+**Limite conhecido:** no press, quem faz uma só repetição certa e balança muito os pesos em cima, antes ou depois (0,13 a 0,25 troncos), ainda ouve um erro que não fez em cerca de 13 % das filmagens (33 a 38 em 260). Com duas repetições certas, em 4 %. Os balanços passam por repetições. As regras pedem 3 a 5.
 
 - É uma simulação, não são vídeos: diz que as contas estão certas, não que o motor vê bem. Os limites afinam-se com os vídeos do Rui.
 - **O preço é calar mais.** Os erros ligeiros calam-se em metade dos casos ou mais. Os claros dizem-se quase sempre (94 % ou mais), menos três: braços que não esticam no press (65 %), meio press (cerca de 60 %) e anca muito por abrir no peso morto (cerca de 85 %). Os que se perdem ouvem, quase todos, «Só contei uma repetição».

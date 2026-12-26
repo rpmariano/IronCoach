@@ -76,5 +76,13 @@ export function pointText(id, status, value) {
   return { title, detail: detail && detail.replace('{s}', seconds(value)) };
 }
 
+/** O que se guarda para a próxima vez: a frase do ponto sem o que é daquele dia («Desceste em 0,9 s.» fica de fora e
+ *  «Conta até 2 na descida.» fica). null se o ponto já não existe. */
+export function adviceText(id) {
+  const [title, detail = ''] = POINT_TEXTS[id]?.afinar || [];
+  if (!title) return null;
+  return { title, detail: detail.split(/(?<=\.) /).filter((s) => !s.includes('{s}')).join(' ') || null };
+}
+
 /** null em 'longe' e 'sem_repeticoes': ainda não têm frase aprovada. */
 export const reasonText = (reason) => REASON_TEXTS[reason] || null;

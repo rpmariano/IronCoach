@@ -275,5 +275,3 @@ export const EXERCISES = {
   'peso-morto-romeno': romanian,
   'press-ombros': press,
 };
-
-export const hasTechnique = (exerciseId) => Object.hasOwn(EXERCISES, exerciseId);
