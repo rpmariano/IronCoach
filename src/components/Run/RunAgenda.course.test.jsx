@@ -146,9 +146,24 @@ describe('RunAgenda — percurso (GPX)', () => {
     fireEvent.click(hub.querySelector('[data-testid="course-gpx-remove"]'));
     await waitFor(() => expect(mocks.updates).toHaveLength(2));
     await waitFor(() => expect(screen.getByTestId('race-hub-course').querySelector('[data-testid="course-gpx-load"]')).toHaveFocus());
+    // Na prova gravada o botão diz «Eliminar», e o aviso «eliminado» (revisão de 055df76e).
+    expect(screen.getByText('Percurso eliminado.')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     await waitFor(() => expect(mocks.updates).toHaveLength(3));
     expect(mocks.updates[2].patch.course_profile).toEqual(perfil);
+  });
+
+  // O contrário (revisão de 055df76e): numa prova por gravar, o botão diz «Remover» e o aviso «removido».
+  it('numa prova por gravar: «Remover» e «Percurso removido.»', async () => {
+    useAppStore.setState({ editingRaceId: null, raceEvents: [] });
+    renderAgenda();
+    const input = await waitFor(() => { const i = document.querySelector('[data-testid="course-gpx-load"]')?.closest('div')?.querySelector('input[type="file"]') || document.querySelector('input[type="file"][accept*="gpx"]'); expect(i).not.toBeNull(); return i; });
+    fireEvent.change(input, { target: { files: [gpxFile()] } });
+    const remover = await screen.findByTestId('course-gpx-remove');
+    expect(remover).toHaveTextContent('Remover');
+    fireEvent.click(remover);
+    expect(await screen.findByText('Percurso removido.')).toBeInTheDocument();
+    expect(mocks.updates).toHaveLength(0);
   });
 
   it('nos Detalhes: a distância do GPX sugere-se e só entra no campo quando o atleta aceita', async () => {

@@ -161,8 +161,8 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
             Guardar
           </button>
           {template && (
-            <button type="button" disabled={busy} onClick={() => run(() => deleteMealTemplate(template.id), 'Refeição apagada')} className="v2-fol-btn is-danger-quiet">
-              Apagar refeição
+            <button type="button" disabled={busy} onClick={() => run(() => deleteMealTemplate(template.id), 'Refeição eliminada')} className="v2-fol-btn is-danger-quiet">
+              Eliminar refeição
             </button>
           )}
         </div>

@@ -92,9 +92,11 @@ describe('P1 · memória da Carol: «Remover memória» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar memória' })[0]);
     expect(screen.queryByText('Joelho sensível')).toBeNull();
     expect(apagar).not.toHaveBeenCalled();
+    // A nota está guardada: «eliminada» (revisão de 055df76e).
+    expect(screen.getByText('Nota eliminada.')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(100); });
     expect(document.activeElement.closest('[data-note-id]')).toHaveAttribute('data-note-id', 'n2');
     await act(async () => { vi.advanceTimersByTime(12000); });
@@ -106,7 +108,7 @@ describe('P1 · memória da Carol: «Remover memória» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar memória' })[0]);
     act(() => { useAppStore.setState({ session: { user: { id: 'u2' } }, profile: { id: 'u2' } }); });
     await act(async () => { vi.advanceTimersByTime(12000); });
     expect(apagar).not.toHaveBeenCalled();
@@ -116,7 +118,7 @@ describe('P1 · memória da Carol: «Remover memória» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar memória' })[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
     expect(screen.getByText('Não treino às segundas')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(12000); });

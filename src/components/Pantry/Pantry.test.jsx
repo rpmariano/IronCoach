@@ -235,6 +235,17 @@ describe('PantrySection', () => {
     expect(mocks.calls.find((c) => c.table === 'athlete_food_rules').row.topic).toBe('manteiga · quantidade');
   });
 
+  // Revisão de 055df76e: a refeição guardada elimina-se, e o botão e o aviso dizem-no («Apagar» era o verbo de antes).
+  it('Refeições: «Eliminar refeição» numa guardada, com «Refeição eliminada»', async () => {
+    useAppStore.setState({ mealTemplates: [{ id: 't1', name: 'Pequeno-almoço de treino', items: [{ name: 'Aveia em flocos', grams: 40 }], default_meal_type: 'pequeno-almoco', times_used: 3 }] });
+    render(<ToastProvider><PantrySection /></ToastProvider>);
+    fireEvent.click(screen.getByRole('tab', { name: /Refeições · 1/ }));
+    fireEvent.click(screen.getByText('Pequeno-almoço de treino'));
+    expect(screen.queryByRole('button', { name: /Apagar/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar refeição' }));
+    expect(await screen.findByText('Refeição eliminada')).toBeInTheDocument();
+  });
+
   it('Refeições: lista as predefinidas e cria uma com alimentos da despensa (bug #63)', async () => {
     useAppStore.setState({ mealTemplates: [{ id: 't1', name: 'Pequeno-almoço de treino', items: [{ name: 'Aveia em flocos', grams: 40 }, { name: 'Iogurte grego 0%', grams: 170 }], default_meal_type: 'pequeno-almoco', times_used: 3 }] });
     render(<PantrySection />);

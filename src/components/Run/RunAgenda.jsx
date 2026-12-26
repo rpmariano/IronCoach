@@ -897,7 +897,8 @@ function RunAgenda({ onClose, onRestart = null }) {
       if (await persistCourse(null)) {
         /* O «Anular» devolve o resultado (revisão 2 da 19.ª, médio 3): sem ele, anulava e dizia «Não
            consegui anular». Um GPX novo carregado entretanto não se substitui pelo antigo. */
-        showUndoToast(showToast, 'Percurso removido.', () => (courseRef.current ? true : persistCourse(antes)));
+        // O botão diz «Eliminar» na prova gravada e «Remover» na por gravar (revisão de 055df76e): o aviso também.
+        showUndoToast(showToast, editingEventId ? 'Percurso eliminado.' : 'Percurso removido.', () => (courseRef.current ? true : persistCourse(antes)));
         setTimeout(() => caixa.querySelector('[data-testid="course-gpx-load"]')?.focus(), 0);
       }
     } finally {
