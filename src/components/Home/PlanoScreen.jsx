@@ -182,6 +182,8 @@ export default function PlanoScreen({ onClose }) {
   const planWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
   // Até os planos chegarem, «A carregar…» em vez de «Sem plano acordado» (21.ª crítica, n.º 1 e 12).
   const planosLidos = useSlicesReady(['plans', 'planItems', 'races']);
+  // Com os planos lidos e um plano em curso, mostra-se mesmo com as provas presas (revisão de 77a398b4).
+  const planosBaseLidos = useSlicesReady(['plans', 'planItems']);
   /* Com os planos: um cancelado que o sistema arrumou (bloco antigo
      fechado, prova antecipada) sai do dia, e um plano sem prova conta como
      escrito até ao fim — ver buildPlanDays (pedido 2026-09-26). */
@@ -379,7 +381,7 @@ export default function PlanoScreen({ onClose }) {
     </>
   );
 
-  if (!planosLidos) {
+  if (!planosBaseLidos || (!planWindow && !planosLidos)) {
     return (
       <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
         <Header />

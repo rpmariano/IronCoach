@@ -685,8 +685,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const foraDeHoje = diaEscolhido !== today;
   /* Até os planos, as provas e as refeições chegarem, «A carregar…» em vez de «Sem plano acordado» ou de «Ainda sem
      refeições hoje» (21.ª crítica, n.º 1 e 12). */
+  /* «A carregar…» só quando não há nada para mostrar (revisão de 77a398b4): com os planos lidos e um plano em curso,
+     o «Hoje» mostra-se mesmo com as provas presas; o «sem plano» diz a prova, por isso espera também por elas. A
+     nutrição de hoje compõe-se das refeições e do objetivo do perfil (o histórico de objetivos não entra aqui). */
+  const planosBaseLidos = useSlicesReady(['plans', 'planItems']);
   const planoLido = useSlicesReady(['plans', 'planItems', 'races']);
-  const nutricaoLida = useSlicesReady(['meals', 'profile', 'goalHistory']);
+  const nutricaoLida = useSlicesReady(['meals', 'profile']);
   const itensEscolhido = useMemo(() => {
     if (!foraDeHoje) return [];
     const dia = semanaVista.find((d) => d.dateISO === diaEscolhido);
@@ -1062,7 +1066,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ) : (
       <>
       {semanaFeita && <div className="v2-embed" style={{ marginTop: 0, marginBottom: 8 }}><WeekDoneRibbon done={semanaFeita} /></div>}
-      {!planoLido ? (
+      {!planosBaseLidos || (semPlano && !planoLido) ? (
         <ACarregar testId="home-v2-today-loading" />
       ) : semPlano ? (
         <div className="v2-panel v2-today" data-testid="home-v2-today">
@@ -1076,7 +1080,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
           Só com plano aceite em curso; sem plano, o cartão de cima já diz o que fazer. */}
-      {planoLido && (temPlano || temJanela) && (
+      {planosBaseLidos && (temPlano || temJanela) && (
         <button type="button" className="v2-row is-solo v2-home-plano" data-testid="home-v2-plano" onClick={() => useAppStore.getState().setOpenCreationMode('plano')}>
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">

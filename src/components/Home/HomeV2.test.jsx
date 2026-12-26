@@ -372,6 +372,28 @@ describe('Início — a carregar', () => {
     expect(screen.queryByTestId('home-v2-nutrition-empty')).toBeNull();
   });
 
+  /* Revisão de 77a398b4: com as provas e o histórico de objetivos presos, o Início trocava o «Hoje» e as kcal já
+     lidas por «A carregar…». Só quando não há nada para mostrar. */
+  it('com os planos e as refeições lidos e as provas e o histórico de objetivos presos: o «Hoje» e as kcal à vista', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ ...PLANO, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 700, protein: 20 }] }], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, meals: true, profile: true } });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    expect(screen.queryByTestId('home-v2-today-loading')).toBeNull();
+    expect(screen.getByTestId('home-v2-today')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-nutrition-loading')).toBeNull();
+    expect(screen.getByTestId('home-v2-kcal')).toHaveTextContent('700');
+  });
+
+  it('sem plano e com as provas presas: «A carregar…» no «Hoje» (o «sem plano» diz a prova)', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, meals: true, profile: true } });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    expect(screen.getByTestId('home-v2-today-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-no-plan-cta')).toBeNull();
+  });
+
   it('o contrário: lidas, os vazios de sempre', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ meals: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true, meals: true, profile: true, goalHistory: true } });

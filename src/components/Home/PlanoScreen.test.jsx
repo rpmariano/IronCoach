@@ -714,6 +714,18 @@ describe('PlanoScreen — a carregar', () => {
     expect(screen.queryByRole('button', { name: /Pedir um plano/ })).toBeNull();
   });
 
+  // Revisão de 77a398b4: com os planos lidos e as provas presas, o plano que já chegou mostra-se.
+  it('com os planos lidos e as provas presas: o plano à vista, sem «A carregar…»', () => {
+    setup({ dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true } });
+    expect(screen.queryByTestId('plano-loading')).toBeNull();
+    expect(screen.queryByText('Sem plano acordado')).toBeNull();
+  });
+
+  it('sem plano e com as provas presas: «A carregar…»', () => {
+    setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true } });
+    expect(screen.getByTestId('plano-loading')).toBeInTheDocument();
+  });
+
   it('o contrário: lidos e sem plano, o vazio de sempre', () => {
     setup({ coachPlans: [], coachPlanItems: [], dataPending: true, loadedSlices: { coachPlans: true, coachPlanItems: true, raceEvents: true } });
     expect(screen.queryByTestId('plano-loading')).toBeNull();
