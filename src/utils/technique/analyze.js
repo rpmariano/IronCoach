@@ -2,6 +2,7 @@ import { dist, fillGaps, median, quantile, smooth } from './geometry';
 import { EXERCISES } from './exercises';
 import { FRAMING, MAX_POINTS, MIN_RANGE, REPS, SEEN, TEMPO } from './limits';
 import { countReps, findSeries, movements, timedDescents } from './reps';
+import { steadySides } from './sides';
 import { pointText, reasonText } from './texts';
 
 /* Avaliar a técnica por vídeo: dos pontos do corpo às repetições, às medidas e ao que se diz
@@ -72,6 +73,18 @@ function judge(values, { bad, good, held = Infinity }) {
 /** A repetição mais parecida com a mediana: é a que se mostra. */
 const typical = (values, value) => values.reduce((a, b) => (Math.abs(b.value - value) < Math.abs(a.value - value) ? b : a));
 
+/** Só o troço seguido mais comprido com valor; o resto a null. */
+function longestRun(series) {
+  let best = [0, 0];
+  let from = 0;
+  [...series, null].forEach((v, i) => {
+    if (v != null) return;
+    if (i - from > best[1] - best[0]) best = [from, i];
+    from = i + 1;
+  });
+  return series.map((v, i) => (i >= best[0] && i < best[1] ? v : null));
+}
+
 const refuse = (reason, extra = {}) => ({ ok: false, reason, text: reasonText(reason), ...extra });
 
 /**
@@ -81,12 +94,17 @@ const refuse = (reason, extra = {}) => ({ ok: false, reason, text: reasonText(re
  * @param {number} height
  * @param {string} exerciseId  o id do catálogo (src/data/exerciseGuide.js)
  */
-export function analyzeTechnique({ frames, width, height, exerciseId }) {
+export function analyzeTechnique({ frames: raw, width, height, exerciseId }) {
   const exercise = EXERCISES[exerciseId];
   if (!exercise) throw new Error(`Exercício sem avaliação da técnica: ${exerciseId}`);
 
-  const times = frames.map((f) => f.t);
-  const both = [0, 1].map((side) => frames.map((f) => sideOf(f, side, width, height)));
+  const times = raw.map((f) => f.t);
+  const sidesOf = (list) => [0, 1].map((side) => list.map((f) => sideOf(f, side, width, height)));
+  const torsoOf = (sides) => median(sides.flat().filter((p) => sees(p, ['shoulder', 'hip'])).map((p) => dist(p.shoulder, p.hip)));
+  const rough = torsoOf(sidesOf(raw));
+  if (!rough) return refuse('corpo');
+  const frames = steadySides(raw, width, height, rough);
+  const both = sidesOf(frames);
 
   // O lado que melhor se vê: primeiro em quantas imagens, depois com que certeza.
   const certainty = (side) => {
@@ -97,9 +115,7 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
   const side = score[0] > score[1] ? 0 : 1;
   const mine = both[side];
 
-  const torsos = both.flat().filter((p) => sees(p, ['shoulder', 'hip'])).map((p) => dist(p.shoulder, p.hip));
-  if (!torsos.length) return refuse('corpo');
-  const torso = median(torsos);
+  const torso = torsoOf(both) || rough;
 
   /* Uma série: o que `measure` dá em cada imagem em que as articulações se veem, com os buracos
      preenchidos e suavizada `rounds` vezes. */
@@ -108,11 +124,22 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
     for (let k = 0; k < rounds; k += 1) s = smooth(s);
     return s;
   };
-  /* A média dos dois lados. Uma mão mais perto do telemóvel do que o ombro vê-se mais alta ou mais
-     baixa do que está; na outra o erro é o contrário. */
+  /* A média dos dois lados, só onde os dois se viram: perto de uma imagem boa para trás e outra para a frente. Preencher
+     um buraco maior ligava a mão em cima à mão em cima, e o fundo do movimento desaparecia. */
   const bothSides = (joints) => (measure) => {
-    const [a, b] = both.map((frames) => frames.map((p) => (sees(p, joints) ? measure(p) : null)));
-    return smooth(fillGaps(a.map((v, i) => (v == null || b[i] == null ? null : (v + b[i]) / 2)), times));
+    const [a, b] = both.map((list) => list.map((p) => (sees(p, joints) ? measure(p) : null)));
+    const mean = a.map((v, i) => (v == null || b[i] == null ? null : (v + b[i]) / 2));
+    const near = (dir) => {
+      let last = null;
+      const out = [];
+      for (let k = dir > 0 ? 0 : mean.length - 1; k >= 0 && k < mean.length; k += dir) {
+        if (mean[k] != null) last = times[k];
+        out[k] = last != null && Math.abs(times[k] - last) <= SEEN.blinkS;
+      }
+      return out;
+    };
+    const [before, after] = [near(1), near(-1)];
+    return smooth(fillGaps(mean, times)).map((v, i) => (before[i] && after[i] ? v : null));
   };
   /* O tamanho do tronco à volta de cada momento (cerca de 1 s): quem anda para o telemóvel cresce na
      imagem, e isso não é movimento. */
@@ -120,7 +147,17 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
   const scale = trunk.map((_, i) => median(trunk.slice(Math.max(0, i - 7), i + 8)) || torso);
   const signal = seriesOf(exercise.needs)(exercise.signal).map((v, i) => (v != null && exercise.inTorsos ? v / scale[i] : v));
   let turns = findSeries(signal, times, { minRange: MIN_RANGE[exercise.kind], rest: exercise.rest });
-  const reps = countReps(movements(turns, exercise.downTo));
+  let reps = countReps(movements(turns, exercise.downTo));
+  let half = false;
+  /* Quem faz só meio movimento também está a fazer a série: procura-se outra vez, com menos, mas só onde a posição não
+     deixa dúvidas. */
+  if (reps < REPS.min && exercise.half) {
+    const { minRange, above } = exercise.half;
+    const up = signal.map((v) => (v != null && v >= above ? v : null));
+    const again = findSeries(longestRun(up), times, { minRange, rest: exercise.rest });
+    const found = countReps(movements(again, exercise.downTo));
+    if (found >= REPS.min) { turns = again; reps = found; half = true; }
+  }
 
   /* Só interessa a série: quem carrega em gravar e vai para o lugar aparece cortado e a andar, e isso
      não estraga a medição. Sem repetições suficientes, procura-se o motivo no vídeo todo. */
@@ -139,11 +176,19 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
     turns = inner;
   }
   const moves = movements(turns, exercise.downTo);
-  const shoulders = during(both[0]).map((p, k) => {
-    const q = during(both[1])[k];
-    return sees(p, ['shoulder']) && sees(q, ['shoulder']) ? Math.abs(p.shoulder.x - q.shoulder.x) / torso : null;
-  });
-  if (median(shoulders) > FRAMING.maxShoulders) return refuse('de_lado');
+  /* De que lado se filma: pela distância entre os ombros; sem o de lá à vista, entre as ancas. Sem nenhum dos pares, não
+     se sabe, e então não se diz que nada está bem. */
+  const gapOf = (joint, axis) => {
+    const [p, q] = both.map((list) => during(list));
+    const gaps = p.map((a, k) => (sees(a, [joint]) && sees(q[k], [joint]) ? axis(a[joint], q[k][joint]) / torso : null)).filter((v) => v != null);
+    return gaps.length >= p.length * FRAMING.minPairs ? median(gaps) : null;
+  };
+  const apart = (a, b) => Math.abs(a.x - b.x);
+  const wide = { shoulder: gapOf('shoulder', apart), hip: gapOf('hip', apart) };
+  if (wide.shoulder != null ? wide.shoulder > FRAMING.maxShoulders : wide.hip > FRAMING.maxHips) return refuse('de_lado');
+  const fromSide = wide.shoulder != null || wide.hip != null;
+  // Quanto o ombro de cá se vê mais alto do que o de lá, em troncos: é o erro da perspetiva.
+  const nearHigher = gapOf('shoulder', side === 0 ? (a, b) => b.y - a.y : (a, b) => a.y - b.y);
   if (reps < REPS.min) return refuse(reps === 1 ? 'uma_repeticao' : 'sem_repeticoes', { reps });
 
   const hasGap = (a, b) => {
@@ -176,11 +221,15 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
     return { time: times[k], segments: draw(mine[k]).map((s) => ({ ...s, from: toImage(s.from), to: toImage(s.to) })) };
   };
   const results = [];
-  const add = (id, status, value, rest) => results.push({ id, status, value, ...pointTextOf(id, status, value), ...rest });
+  const add = (id, said, value, rest) => {
+    const status = said === 'bem' && !fromSide ? 'margem' : said;
+    results.push({ id, status, value, ...pointTextOf(id, status, value), ...rest });
+  };
 
   const descents = timedDescents(signal, times, moves, { hasGap, isBlind: blindTo(exercise.needs) })
     .map((d) => ({ ...d, i: Math.round((d.start + d.stop) / 2), value: d.seconds, calm: Math.min(d.seconds * 0.95, d.crossing), best: Math.max(d.seconds, d.crossing) }));
-  if (descents.length >= TEMPO.minCount) {
+  // Num movimento tão curto, o erro da câmara pesa demais para se cronometrar.
+  if (descents.length >= TEMPO.minCount && !half) {
     const { status, value } = judge(descents, TEMPO);
     const shown = typical(descents, value);
     add('tempo', status, value, { span: [times[shown.start], times[shown.stop]], ...segmentsAt(shown.i, exercise.needs, exercise.draw) });
@@ -190,7 +239,7 @@ export function analyzeTechnique({ frames, width, height, exerciseId }) {
     const joints = [...exercise.needs, ...(point.needs || [])];
     const visible = 1 - share(during(mine), (p) => sees(p, joints)) <= SEEN.maxUnseen;
     const seenFrames = during(mine).filter((p) => sees(p, joints));
-    const values = visible ? point.values({ turns, series: seriesOf(joints), bothSides, scale, frames: seenFrames }) : null;
+    const values = visible ? point.values({ turns, series: seriesOf(joints), bothSides, nearHigher, scale, frames: seenFrames }) : null;
     if (values === null) { add(point.id, 'nao_vi', null, { time: null, segments: [] }); return; }
     const isBlind = blindTo(joints);
     const real = values.filter((v) => Number.isFinite(v.value) && !isBlind(v.i));
