@@ -374,7 +374,9 @@ export default function PlanoScreen({ onClose }) {
   };
 
   /* O título como os outros ecrãs v2 (ScreenTitleV2: o voltar e o nome), e o período por baixo. */
-  const Header = ({ subtitle }) => (
+  /* Uma função, não um componente (revisão de 77a398b4): criado dentro do ecrã, cada render era um tipo novo, o
+     título montava outra vez quando os dados chegavam e o foco caía no body. */
+  const header = (subtitle) => (
     <>
       <ScreenTitleV2 title="O plano" onBack={() => onClose?.()} />
       {subtitle && <p className="v2-sub v2-plano-sub">{subtitle}</p>}
@@ -384,7 +386,7 @@ export default function PlanoScreen({ onClose }) {
   if (!planosBaseLidos || (!planWindow && !planosLidos)) {
     return (
       <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
-        <Header />
+        {header()}
         <ACarregar className="v2-plano-panel v2-plano-empty" testId="plano-loading" />
       </div>
     );
@@ -399,7 +401,7 @@ export default function PlanoScreen({ onClose }) {
     });
     return (
       <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
-        <Header />
+        {header()}
         <section className="v2-plano-panel v2-plano-empty">
           <h2 className="v2-plano-empty-t">{copy.title}</h2>
           <p className="v2-plano-empty-b">
@@ -426,7 +428,7 @@ export default function PlanoScreen({ onClose }) {
 
   return (
     <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
-      <Header subtitle={subtitle} />
+      {header(subtitle)}
 
       <div className="v2-plano-panel v2-plano-stats">
         <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões do plano" />
