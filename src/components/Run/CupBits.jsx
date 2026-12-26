@@ -112,7 +112,7 @@ export function CupNaoFuiDialog({ round, roundLabel = 'Jornada', busy = false, o
       )}
       <p className="v2-cup-p" data-testid="cup-nao-fui-texto">
         {provaDoAtleta(round)
-          ? `A ${rotulo} fica como «Não fui». A prova já era tua antes da ${rotulo}: não se apaga, volta a ser uma prova normal (podes apagá-la no hub dela). Se afinal correste, usa «Registar».`
+          ? `A ${rotulo} fica como «Não fui». A prova já era tua antes da ${rotulo}: não se elimina, volta a ser uma prova normal (podes eliminá-la no hub dela). Se afinal correste, usa «Registar».`
           : `A prova sai das tuas provas e a ${rotulo} fica como «Não fui». Se afinal correste, usa «Registar».`}
       </p>
     </Dialog>

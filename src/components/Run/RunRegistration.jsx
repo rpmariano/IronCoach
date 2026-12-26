@@ -478,6 +478,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [openedPlanItemId] = useState(planItem?.id || null);
   // Aberta num dia escolhido (Calendário), o rascunho também é desse dia.
   const [openedDay] = useState(runIdToEdit ? null : dateIso);
+  /* O tipo da corrida ao abrir uma edição: guardar só liga ou cria uma prova quando a pessoa diz agora que é uma
+     (mudou de treino para competição). Uma competição que já o era fica como está (depois de «Eliminar só o resultado»
+     a prova voltava a ficar concluída; depois de «Eliminar a prova» nascia outra). */
+  const [kindAoAbrir] = useState(() => (runIdToEdit ? (useAppStore.getState().runs || []).find((r) => r.id === runIdToEdit)?.kind ?? null : null));
   // «Registar a prova»: o rascunho é dela. Com a chave livre abria o de um treino de outro dia (13.ª crítica, P1).
   const [openedRaceId] = useState(initialRace?.id || null);
   const draftStorageKey = useMemo(
@@ -2326,7 +2330,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!isRaceMode) {
       // "Prova fora da agenda": kind='competicao' sem raceId escolhido —
       // a prova cria-se aqui, sozinha (ver autoCreateRaceForCompetition).
-      if (runKind === 'competicao' && !raceId) {
+      // Só num registo novo (o «Tentar de novo» e o rascunho dele contam), ou numa edição que passou a competição.
+      const disseAgoraQueEProva = !runIdToEdit || (!!kindAoAbrir && kindAoAbrir !== 'competicao');
+      if (runKind === 'competicao' && !raceId && disseAgoraQueEProva) {
         run = await autoCreateRaceForCompetition(run);
         /* O race_id que ficou no servidor passa também à corrida do ecrã (lendo a lista de agora): sem ele, editar a
            corrida pelo Calendário criava outra prova concluída no mesmo dia e passava a corrida para ela. */

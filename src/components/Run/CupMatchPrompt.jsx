@@ -186,8 +186,8 @@ export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match'
 
   const nao = async () => {
     const res = await rejectCupResult(round.id);
-    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível apagar.', 'error'); return; }
-    showToast('Apagado. Revê o dorsal em «Gerir inscrição».', 'success');
+    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível eliminar.', 'error'); return; }
+    showToast('Eliminado. Revê o dorsal em «Gerir inscrição».', 'success');
     onRejected?.();
   };
 
@@ -225,8 +225,8 @@ export function CupStandingPrompt({ standing, enrollmentId, idPrefix = 'cup-matc
 
   const nao = async () => {
     const res = await rejectCupStanding(enrollmentId);
-    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível apagar.', 'error'); return; }
-    showToast('Apagado. Não voltamos a propor esta linha da geral.', 'success');
+    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível eliminar.', 'error'); return; }
+    showToast('Eliminado. Não voltamos a propor esta linha da geral.', 'success');
     onRejected?.();
   };
 

@@ -20,6 +20,7 @@ import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
+import { looseRaceRun } from '../utils/raceLooseRun';
 import { adoptOldSilences, releasePassedInsights, silenceFor } from '../utils/insightState';
 
 /* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
@@ -624,8 +625,15 @@ export const useAppStore = create((set, get) => ({
      no mesmo estado. setActiveTab pode ser recusado por um navGuard (um
      formulário com alterações por gravar); nesse caso não se abre nada, tal
      como o "+" da barra inferior já faz (Layout.jsx). */
-  openRaceRun: (raceId, runId = null) => {
+  openRaceRun: (raceId, runIdArg = null) => {
     if (!raceId) return false;
+    /* Sem corrida dada, a corrida solta desse dia (looseRaceRun) abre-se em edição, em modo prova: guardar liga-a e
+       conclui a prova, sem uma segunda corrida. Só com os treinos lidos mesmo: sem eles não se sabe se existe. */
+    let runId = runIdArg;
+    if (!runId && sliceRead(get(), ['runs'])) {
+      const race = (get().raceEvents || []).find((r) => r?.id === raceId);
+      runId = looseRaceRun(race, get().runs)?.id || null;
+    }
     /* Design v2: abre-se por cima do ecrã onde se está, sem trocar de separador (a v1 ia para
        'corrida', a Evolução), e lembra-se de onde se veio para lá voltar ao fechar. Com um
        formulário por gravar à frente (navGuard), segue o caminho de sempre, que pergunta. */

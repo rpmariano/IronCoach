@@ -112,7 +112,7 @@ describe('CupMatchPrompt', () => {
     await waitFor(() => expect(onRejected).toHaveBeenCalled());
     expect(rejectCupResult).toHaveBeenCalledWith('r-c1');
     expect(confirmCupResult).not.toHaveBeenCalled();
-    expect(await screen.findByText('Apagado. Revê o dorsal em «Gerir inscrição».')).toBeInTheDocument();
+    expect(await screen.findByText('Eliminado. Revê o dorsal em «Gerir inscrição».')).toBeInTheDocument();
   });
 
   it('um erro do servidor: a frase dele num aviso, e nada mais acontece', async () => {

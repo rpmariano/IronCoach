@@ -47,7 +47,7 @@ export const SEASON_GOALS = [
    Fase 4, 2026-09-27: o texto anterior dizia "nunca dados de outros
    atletas"). */
 export const CUP_DORSAL_AJUDA = 'Com o dorsal, a app procura a tua linha na classificação oficial de cada jornada e, da primeira vez, pergunta-te se és tu.';
-export const CUP_CLASSIFICACAO_PRIVACIDADE = 'Da classificação oficial só guardamos a linha do teu dorsal (lugar, escalão, marca e pontos, sem nomes) e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» apaga-a.';
+export const CUP_CLASSIFICACAO_PRIVACIDADE = 'Da classificação oficial só guardamos a linha do teu dorsal (lugar, escalão, marca e pontos, sem nomes) e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» elimina-a.';
 
 const KIND_TEXT = {
   clube_elegivel: { tone: 'ok', text: 'O teu clube conta, por agora, para o prémio coletivo.' },
