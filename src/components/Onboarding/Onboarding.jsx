@@ -541,15 +541,18 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
 
   const resumo = useMemo(() => {
     const linhas = [];
-    if (draft.display_name.trim()) linhas.push({ label: 'Nome', value: draft.display_name.trim() });
-    if (draft.training_city?.trim()) linhas.push({ label: 'Onde treinas', value: draft.training_city.trim() });
+    /* Na reentrada, só o que vai no pedido (revisão de 66242a85): sem mexer em nada, a lista dizia dados que não
+       se enviam. A mesma regra do gravar (campoMudado, sobre o draftParaGravar); a prova, só se não é a gravada. */
+    const vai = (...gs) => !reentry || gs.some((g) => campoMudado(draftParaGravar, g));
+    if (vai('display_name') && draft.display_name.trim()) linhas.push({ label: 'Nome', value: draft.display_name.trim() });
+    if (vai('local') && draft.training_city?.trim()) linhas.push({ label: 'Onde treinas', value: draft.training_city.trim() });
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
-    if (objetivo) linhas.push({ label: 'Objetivo', value: objetivo.title });
+    if (objetivo && vai('goal')) linhas.push({ label: 'Objetivo', value: objetivo.title });
     const nivel = TEMPO_A_CORRER.find((t) => t.key === draft.experience_level);
-    if (nivel) linhas.push({ label: 'A correr há', value: nivel.title });
+    if (nivel && vai('experience_level')) linhas.push({ label: 'A correr há', value: nivel.title });
     const km = parseNum(draft.weekly_km);
     const dias = parseNum(draft.days_per_week);
-    if (km || dias) {
+    if ((km || dias) && vai('weekly_km', 'days_per_week')) {
       linhas.push({
         label: 'Semana típica',
         // «35,5 km · 1 dia», e não «35.5 km · 1 dias» (19.ª crítica, P2).
@@ -559,11 +562,13 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const restricoes = draft.dietary_restrictions || [];
     // As notas juntam-se às opções (17.ª crítica, P1): com uma opção marcada, a alergia escrita nas notas sumia.
     const aMesa = [restricoes.map(dietaryRestrictionLabel).join(', '), draft.dietary_notes?.trim()].filter(Boolean).join(' · ');
-    linhas.push({
-      label: 'À mesa',
-      // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
-      value: aMesa || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
-    });
+    if (vai('dietary_restrictions', 'dietary_notes')) {
+      linhas.push({
+        label: 'À mesa',
+        // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
+        value: aMesa || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
+      });
+    }
     /* Só as novas (sem id): as que já estavam guardadas não são «para guardar» (revisão do n.º 50, na reentrada
        pelo Perfil). Sem novas, a linha não aparece. */
     const totalMemorias = (draft.coach_notes_list || []).filter((n) => !n?.id).length;
@@ -574,15 +579,16 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
         value: `${totalMemorias} ${totalMemorias === 1 ? 'memória para guardar' : 'memórias para guardar'}`,
       });
     }
-    if (temProva) {
+    if (temProva && (!reentry || !provaExistente)) {
       linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${String(parseNum(draft.race_distance_km)).replace('.', ',')} km` });
     }
     // Escolheu «Preparar uma prova» e avançou sem ela: diz-se aqui (11.ª crítica).
-    if (!temProva && draft.goal === 'prova') {
+    if (!temProva && draft.goal === 'prova' && vai('goal')) {
       linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
     }
     const presenca = [];
     // O browser recusou (18.ª crítica, P1): diz-se que ficaram desligadas, não se finge o contrário.
+    // Os dois avisos do push dizem o que se passou neste dispositivo, e ficam mesmo sem nada a enviar.
     if (draft.carol_push_enabled === false && draft.push_refused) {
       linhas.push({ label: 'Notificações da Carol', value: 'Ficaram desligadas: o browser não as deixou ligar. Podes tentar de novo no Perfil.' });
     }
@@ -590,14 +596,14 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     if (draft.carol_push_enabled !== false && draft.push_device_off) {
       linhas.push({ label: 'Notificações da Carol', value: 'Neste dispositivo não ligaram: o browser não deixou. Nos outros continuam ligadas.' });
     }
-    if (draft.carol_push_enabled !== false && !draft.push_device_off) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
-    if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
-    if (draft.water_reminder_enabled) presenca.push('Água');
+    if (draft.carol_push_enabled !== false && !draft.push_device_off && vai('carol_push_enabled')) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
+    if (draft.carol_welcome_enabled !== false && vai('carol_welcome_enabled')) presenca.push('Boas-vindas');
+    if (draft.water_reminder_enabled && vai('water_reminder_enabled')) presenca.push('Água');
     if (presenca.length > 0) {
       linhas.push({ label: 'Presença', value: presenca.join(' · ') });
     }
     return linhas;
-  }, [draft, temProva]);
+  }, [draft, draftParaGravar, temProva, reentry, provaExistente]);
 
   const nome = firstName(draft.display_name);
   const feito = nome ? `Está feito, ${nome}.` : 'Está feito.';
