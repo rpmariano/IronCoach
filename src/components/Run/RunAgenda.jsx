@@ -399,7 +399,7 @@ function RunAgenda({ onClose, onRestart = null }) {
     if (!raceHubFocus || !editingEventId || raceHubFocus.raceId !== editingEventId) return;
     useAppStore.getState().setRaceHubFocus(null);
     const timers = focusTimersRef.current;
-    if (raceHubFocus.focus === 'objetivo' || raceHubFocus.focus === 'hora') {
+    if (raceHubFocus.focus === 'objetivo' || raceHubFocus.focus === 'hora' || raceHubFocus.focus === 'distancia') {
       // Pela prova gravada, não pelo rascunho (no 1.º render ainda vazio): uma prova concluída tem
       // os Detalhes fechados e fica no hub.
       const ev = (raceEvents || []).find((r) => r.id === editingEventId);
@@ -410,6 +410,8 @@ function RunAgenda({ onClose, onRestart = null }) {
         setActivePage('details'); scrollToRef.current?.(1);
         // «Marcar a hora» (20.ª crítica, P1 9): a hora vive em «Mais dados», que se abre.
         if (hora) { setMoreOpen(true); setTimeout(() => focusMissingField('ra-hora-de-partida'), 0); }
+        // «Falta a distância da prova.» (21.ª crítica, n.º 29): o foco no campo dela.
+        if (raceHubFocus.focus === 'distancia') setTimeout(() => focusMissingField('ra-distancia'), 0);
       }, 0);
       return;
     }

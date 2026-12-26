@@ -276,6 +276,12 @@ export default function RaceHubV2({
         <header data-testid="race-hub-header" style={{ padding: framed ? '0 0 10px' : '2px 4px 10px' }}>
           {!framed && <h1 className="v2-title">{race?.name || 'Prova'}</h1>}
           <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>, {meta}</p>
+          {/* Sem distância, os quilómetros não se inventam, e o toque leva ao campo (21.ª crítica, n.º 29). */}
+          {!(Number(race?.distance_km) > 0) && race?.id && (
+            <button type="button" className="v2-link v2-link-inline" data-testid="race-hub-no-distance" onClick={() => runRaceAction({ kind: 'openRaceDistance', raceId: race.id })}>
+              Falta a distância da prova.
+            </button>
+          )}
         </header>
 
         {partiu && (
