@@ -450,6 +450,96 @@ describe('Início — a carregar', () => {
       expect(screen.getByTestId('home-v2').textContent).not.toMatch(/O plano não tem nada para hoje|Sem treino no plano|Sem plano acordado/);
     });
 
+    /* Revisão de c4295d30. Numa quarta, para ontem (terça) estar na faixa desta semana. */
+    describe('ontem e a faixa, com fatias nunca lidas', () => {
+      const QUARTA = '2026-12-23';
+      const ONTEM = '2026-12-22';
+      const PLANO_ONTEM = {
+        coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-21', period_end: '2026-12-27' }],
+        coachPlanItems: [{ id: 'o1', plan_id: 'p1', planned_date: ONTEM, kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' }],
+      };
+      beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${QUARTA}T10:00:00`) }); });
+      afterEach(() => { vi.useRealTimers(); });
+      const abrirOntem = () => fireEvent.click(screen.getAllByTestId('home-v2-week-day')[1]);
+
+      it('treinos nunca lidos: ontem sem «Por registar» nem «Registar» (gravava a corrida duas vezes)', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: TODAS, failedSlices: { training: true } });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day-item')).toHaveTextContent('8 km');
+        expect(screen.queryByTestId('home-v2-day-state')).toBeNull();
+        expect(screen.queryByTestId('home-v2-day-register')).toBeNull();
+      });
+      it('o contrário: com os treinos lidos, ontem diz «Por registar» e oferece «Registar»', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({ ...PLANO_ONTEM, dataPending: false, loadedSlices: TODAS, failedSlices: {} });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Por registar');
+        expect(screen.getByTestId('home-v2-day-register')).toBeInTheDocument();
+      });
+      it('itens nunca lidos: a faixa sem «livre», e um dia sem nada sem «Sem treino no plano»', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({ coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: { coachPlanItems: true } });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        for (const b of screen.getAllByTestId('home-v2-week-day')) expect(b.getAttribute('aria-label')).not.toMatch(/Livre/i);
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day').textContent).not.toMatch(/Sem treino no plano|Nada registado/);
+      });
+      it('treinos nunca lidos: a faixa sem «livre», e ontem sem «Nada registado neste dia.»', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({ coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: { training: true } });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        for (const b of screen.getAllByTestId('home-v2-week-day')) expect(b.getAttribute('aria-label')).not.toMatch(/Livre/i);
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day').textContent).not.toMatch(/Nada registado/);
+      });
+      it('provas nunca lidas: um descanso que vem sem «Dia para recuperar.»; o contrário, lidas, diz-se', async () => {
+        act(() => setDesignV2(true));
+        const DESC = { coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [{ id: 'q1', plan_id: 'p1', planned_date: '2026-12-24', kind: 'descanso', status: 'pendente' }] };
+        useAppStore.setState({ ...DESC, dataPending: false, loadedSlices: TODAS, failedSlices: { raceEvents: true } });
+        const { unmount } = renderHome();
+        await screen.findByTestId('home-v2');
+        fireEvent.click(screen.getAllByTestId('home-v2-week-day')[3]);
+        expect(screen.getByTestId('home-v2-day').textContent).not.toMatch(/Dia para recuperar/);
+        unmount();
+        useAppStore.setState({ failedSlices: {} });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        fireEvent.click(screen.getAllByTestId('home-v2-week-day')[3]);
+        expect(screen.getByTestId('home-v2-day')).toHaveTextContent('Dia para recuperar.');
+      });
+      it('o contrário: tudo lido, um dia sem nada diz «Livre» e «Sem treino no plano»', async () => {
+        act(() => setDesignV2(true));
+        useAppStore.setState({ coachPlans: PLANO_ONTEM.coachPlans, coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: {} });
+        renderHome();
+        await screen.findByTestId('home-v2');
+        expect(screen.getAllByTestId('home-v2-week-day').some((b) => /Livre/i.test(b.getAttribute('aria-label')))).toBe(true);
+        abrirOntem();
+        expect(screen.getByTestId('home-v2-day')).toHaveTextContent('Sem treino no plano');
+      });
+    });
+
+    it('«Hoje» sem nada por baixo (itens falhados, sem plano em curso): sem o título', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ coachPlans: [], coachPlanItems: [], dataPending: false, loadedSlices: TODAS, failedSlices: { coachPlanItems: true } });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.queryByTestId('home-v2-day-title')).toBeNull();
+    });
+    it('o contrário: com o «Hoje» à vista, o título fica', async () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ ...PLANO, dataPending: false, loadedSlices: TODAS, failedSlices: {} });
+      renderHome();
+      await screen.findByTestId('home-v2');
+      expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('Hoje');
+    });
+
     it('perfil falhado: a nutrição sem o objetivo', async () => {
       act(() => setDesignV2(true));
       useAppStore.setState({ profile: null, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 700, protein: 20 }] }], dataPending: false, loadedSlices: TODAS, failedSlices: { profile: true } });

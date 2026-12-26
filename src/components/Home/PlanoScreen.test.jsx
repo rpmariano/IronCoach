@@ -128,6 +128,20 @@ describe('PlanoScreen', () => {
     useAppStore.setState({ failedSlices: {} });
   });
 
+  // Revisão de c4295d30: com os itens nunca lidos, os dias vazios não são «Por planear» (nem «Sem treino»).
+  it('itens nunca lidos: sem «Por planear» nem «Sem treino»; o contrário, lidos, «Por planear»', () => {
+    const amanha = addDaysISO(today, 1);
+    const curto = { id: 'p1', status: 'aceite', race_id: 'r1', period_start: today, period_end: addDaysISO(today, 2) };
+    const { unmount } = setup({ coachPlans: [curto], coachPlanItems: [hoje], dataPending: false, failedSlices: { coachPlanItems: true } });
+    abrirSemanaDe(amanha);
+    expect(screen.getByTestId('plano-screen').textContent).not.toMatch(/Por planear|Sem treino\b/);
+    unmount();
+    useAppStore.setState({ failedSlices: {} });
+    setup({ coachPlans: [curto], coachPlanItems: [hoje], dataPending: false, failedSlices: {} });
+    abrirSemanaDe(amanha);
+    expect(screen.getByTestId(`plano-dia-${amanha}`)).toHaveTextContent('Por planear');
+  });
+
   // Revisão de c4295d30: lidos nesta conta e com a releitura falhada, as contagens ficam.
   it('treinos lidos nesta conta e releitura falhada: as contagens e os «Registar» ficam', () => {
     setup({ dataPending: false, readSlices: { training: true, coachPlanItems: true }, failedSlices: { training: true, coachPlanItems: true } });
