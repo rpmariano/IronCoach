@@ -107,7 +107,9 @@ describe('Os passos do arranque no Design v2', () => {
   it('fecho: os títulos das secções em frase e o resumo num painel', () => {
     const resumo = [{ label: 'Nome', value: 'Rui' }, { label: 'À mesa', value: 'Como de tudo' }];
     const { container } = render(<StepFecho titulo="Está feito." resumo={resumo} semanas={null} raceName="" />);
-    expect(screen.getByText('O que ficou registado')).toHaveClass('v2-arr-sec');
+    // Ainda nada está guardado no fecho (21.ª crítica, n.º 50): «O que vou guardar», não «O que ficou registado».
+    expect(screen.getByText('O que vou guardar')).toHaveClass('v2-arr-sec');
+    expect(screen.queryByText('O que ficou registado')).toBeNull();
     expect(screen.getByText('Onde me encontras')).toHaveClass('v2-arr-sec');
     expect(screen.getByTestId('onboarding-resumo')).toHaveClass('v2-arr-rows');
     semCoresFixas(container);

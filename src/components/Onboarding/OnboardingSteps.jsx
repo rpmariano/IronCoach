@@ -1079,7 +1079,8 @@ export function StepFecho({ titulo, resumo, semanas, raceName }) {
 
       {/* Resumo do que ficou respondido: o que o arranque de facto guardou, não uma promessa que
           ninguém cumpriu ainda (o plano é gerado pela Carol, não por este ecrã). */}
-      <div className="v2-arr-sec" style={{ marginTop: 26 }}>O que ficou registado</div>
+      {/* Ainda nada está guardado neste ecrã: guarda-se no botão do fim (21.ª crítica, n.º 50). */}
+      <div className="v2-arr-sec" style={{ marginTop: 26 }}>O que vou guardar</div>
       <ul data-testid="onboarding-resumo" className="v2-arr-rows">
         {resumo.map((linha) => (
           <li key={linha.label}>

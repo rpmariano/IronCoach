@@ -533,6 +533,9 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → alertas
     clicar('Continuar'); // → a tua prova
     clicar('Ainda não tenho prova marcada'); // → fecho
+    // No fecho ainda nada está guardado (21.ª crítica, n.º 50): «para guardar», não «guardada».
+    expect(screen.getByTestId('onboarding-resumo')).toHaveTextContent('1 memória para guardar');
+    expect(screen.getByTestId('onboarding-resumo')).not.toHaveTextContent(/memória guardada/);
     clicar('Ver o Início primeiro');
 
     await waitFor(() => expect(coachNoteInserts.length).toBeGreaterThan(0));
