@@ -1012,7 +1012,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!detailsObj.avg_heart_rate_bpm) missing.push('avg_heart_rate_bpm');
     if (walk) return missing;
     if (!detailsObj.cadence_spm) missing.push('cadence_spm');
-    if (!detailsObj.elevation_gain_m) missing.push('elevation_gain_m');
+    // 0 m de subida é um valor (uma corrida plana), não uma falta (21.ª crítica, n.º 5).
+    if (detailsObj.elevation_gain_m === null || detailsObj.elevation_gain_m === undefined || detailsObj.elevation_gain_m === '') missing.push('elevation_gain_m');
     if (!detailsObj.sweat_loss_ml) missing.push('sweat_loss_ml');
     if (!detailsObj.ground_contact_time_ms && !detailsObj.vertical_oscillation_cm && !detailsObj.asymmetry_pct) {
       missing.push('biomechanics');
@@ -2470,7 +2471,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
   // O fecho da corrida criada pela análise por foto (logo, ou depois do
   // aviso das métricas em falta).
-  const finishCreatedRun = async (run) => {
+  const finishCreatedRun = async (run, missing = []) => {
     if (savingRef.current) return;
     savingRef.current = true;
     tirarAvisos();
@@ -2480,7 +2481,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       await completePlanItemSafely(run);
       // Só se esquece no fim (finishCreateAndGoToCalendar, finishRaceAndGoToHub): esquecida antes de
       // a rede responder, outro toque gravava uma segunda corrida.
-      await finishSavedRun(run, `${NomeReg} registada`);
+      await finishSavedRun(run, `${NomeReg} registada`, missing);
     } finally {
       savingRef.current = false;
       setFinishing(false);
@@ -2615,6 +2616,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const extractedDetails = applyExtractedRun(createdRun);
 
       const missing = detectMissingRunMetrics(extractedDetails, createdRun.distance_km, createdRun.duration_seconds, isWalk(createdRun));
+      /* Design v2 (21.ª crítica, n.º 5, decisão do Rui): por print, como à mão, a análise abre logo a seguir a guardar,
+         e «Juntar mais dados» vai na folha dela (finishCreateAndGoToCalendar). A folha «Métricas em falta» fica só
+         para a corrida que voltou sem a distância ou sem o tempo. */
+      const semNucleo = missing.includes('distance_km') || missing.includes('duration_seconds');
+      if (v2 && missing.length > 0 && !semNucleo) {
+        adoptCreatedRun(createdRun);
+        await finishCreatedRun(createdRun, missing);
+        return;
+      }
       if (missing.length > 0 && !userBypassedMissingSheet) {
         // A corrida JÁ está gravada: entra já no store (sair daqui não a
         // esconde até recarregar), e fica como a corrida deste ecrã.

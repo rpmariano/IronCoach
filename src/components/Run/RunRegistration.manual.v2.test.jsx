@@ -165,16 +165,10 @@ describe('O registo à mão · Design v2', () => {
   });
 
   it('«Preencher à mão» da folha das métricas em falta, com o que falta no passo 5: abre-o e leva o foco ao campo', async () => {
-    mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
-      .mockResolvedValueOnce({ data: { run: { id: 'run-p', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] } }, error: null });
-    render(<RunRegistration onClose={vi.fn()} />);
-    const input = document.querySelector('input[type="file"]');
-    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
-    await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
-    await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    // Por print, a folha já não aparece ao guardar (21.ª crítica, n.º 5): chega-se a ela pelo «Juntar mais dados» da análise.
+    const run = { id: 'run-p', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] };
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-p', missing: ['avg_heart_rate_bpm', 'cadence_spm'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-p" />);
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -184,16 +178,9 @@ describe('O registo à mão · Design v2', () => {
 
   it('«Preencher à mão» com só as zonas de frequência cardíaca em falta: abre o passo 5 e o foco vai para o grupo das zonas', async () => {
     const tudo = { avg_heart_rate_bpm: 150, cadence_spm: 170, elevation_gain_m: 50, sweat_loss_ml: 500, ground_contact_time_ms: 240, aerobic_threshold_bpm: 150, splits: [{ distance_km: 1, time_seconds: 300 }] };
-    mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
-      .mockResolvedValueOnce({ data: { run: { id: 'run-z', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: tudo, photo_paths: ['user-1/a.jpg'] } }, error: null });
-    render(<RunRegistration onClose={vi.fn()} />);
-    const input = document.querySelector('input[type="file"]');
-    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
-    await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
-    await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    const run = { id: 'run-z', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: tudo, photo_paths: ['user-1/a.jpg'] };
+    useAppStore.setState({ runs: [run], runMoreData: { runId: 'run-z', missing: ['hr_zones'] } });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="run-z" />);
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -892,6 +879,35 @@ describe('O registo à mão · a análise ao guardar', () => {
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
     expect(screen.queryByTestId('record-confirmation')).toBeNull();
     expect(useAppStore.getState().newlyCreatedRecord).toMatchObject({ type: 'run', analysis: true, label: 'Corrida registada', record: { coach_notes: 'No ritmo certo.' }, more: { missing: expect.any(Array) } });
+  });
+
+  /* 21.ª crítica, n.º 5 (decisão do Rui): por print, «Métricas em falta» travava cada corrida antes da análise. Agora
+     é como à mão: a análise abre logo a seguir a guardar, com «Juntar mais dados» na folha dela. */
+  const porPrint = async (run) => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { distance_km: 8, duration_seconds: 2700 } }, error: null })
+      .mockResolvedValueOnce({ data: { run }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await screen.findByTestId('v2-reg-confirm');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+  };
+  it('por print, com métricas em falta: sem a folha «Métricas em falta», a análise abre logo, com «Juntar mais dados»', async () => {
+    await porPrint(gravada({ id: 'run-print', photo_paths: ['user-1/a.jpg'], coach_notes: 'Bom treino.', details: { elevation_gain_m: 0 } }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
+    const novo = useAppStore.getState().newlyCreatedRecord;
+    expect(novo).toMatchObject({ type: 'run', analysis: true, record: { id: 'run-print' }, more: { missing: expect.any(Array) } });
+    // 0 m de subida é um valor (uma corrida plana), não uma falta.
+    expect(novo.more.missing).not.toContain('elevation_gain_m');
+    expect(novo.more.missing).toContain('avg_heart_rate_bpm');
+  });
+  it('o contrário: por print, o servidor devolve a corrida sem a distância, e a folha continua a aparecer', async () => {
+    await porPrint(gravada({ id: 'run-print', photo_paths: ['user-1/a.jpg'], coach_notes: 'Bom treino.', distance_km: null }));
+    expect(await screen.findByTestId('missing-metrics-bottom-sheet')).toBeInTheDocument();
+    expect(useAppStore.getState().activeTab).not.toBe('calendario');
   });
 
   it('sem análise: a folha não leva análise', async () => {
