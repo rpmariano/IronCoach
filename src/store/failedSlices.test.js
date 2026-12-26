@@ -94,6 +94,47 @@ describe('failedSlices', () => {
     }
   });
 
+  // Revisão de 3d4bf6bc: duas repetições partilhavam o número, e a primeira, atrasada, repunha dados velhos.
+  it('a primeira repetição, atrasada, não escreve por cima da segunda', async () => {
+    vi.useFakeTimers();
+    try {
+      net.plan.race_events = { error: { message: 'sem rede' } };
+      await useAppStore.getState().loadInitialData(entrar());
+      const VELHA = { ...PROVA, id: 'velha' };
+      const NOVA = { ...PROVA, id: 'nova' };
+      net.plan.race_events = { data: [VELHA], delay: 15000 };
+      const p1 = useAppStore.getState().retryFailedSlices();
+      await vi.advanceTimersByTimeAsync(10001);
+      await p1;
+      net.plan.race_events = { data: [NOVA] };
+      await useAppStore.getState().retryFailedSlices();
+      expect(useAppStore.getState().raceEvents.map((r) => r.id)).toEqual(['nova']);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(useAppStore.getState().raceEvents.map((r) => r.id)).toEqual(['nova']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('voltar à app com uma repetição a meio relê tudo, em vez de se juntar a ela', async () => {
+    vi.useFakeTimers();
+    try {
+      net.plan.race_events = { error: { message: 'sem rede' } };
+      const id = entrar();
+      await useAppStore.getState().loadInitialData(id);
+      net.plan.race_events = { data: [PROVA], delay: 5000 };
+      const p1 = useAppStore.getState().retryFailedSlices();
+      net.pedidos = {};
+      const p2 = useAppStore.getState().loadInitialData(id, { join: true });
+      expect(p2).not.toBe(p1);
+      expect(net.pedidos.profiles).toBe(1);
+      await vi.advanceTimersByTimeAsync(6000);
+      await Promise.all([p1, p2]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sem falhas, retryFailedSlices não pede nada', async () => {
     await useAppStore.getState().loadInitialData(entrar());
     net.pedidos = {};

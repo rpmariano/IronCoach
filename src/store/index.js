@@ -2466,14 +2466,16 @@ export const useAppStore = create((set, get) => ({
     const promise = runInitialLoad(set, get, userId, { only })
       .catch((err) => console.error('Error retrying failed slices:', err))
       .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
-    initialLoad = { userId, promise };
+    initialLoad = { userId, promise, retry: true };
     return promise;
   },
   loadInitialData: (userId, { join = false } = {}) => {
     // Uma gravação que acabou depois de outra conta entrar pedia os dados de quem saiu, e limpava os de quem está.
     const active = get().session?.user?.id;
     if (active && userId !== active) return Promise.resolve();
-    if (join && initialLoad && initialLoad.userId === userId) return initialLoad.promise;
+    /* Uma repetição a meio não é um carregamento (revisão de 3d4bf6bc): voltar à app juntava-se a ela e não relia
+       nada. Só se junta a um carregamento inteiro. */
+    if (join && initialLoad && initialLoad.userId === userId && !initialLoad.retry) return initialLoad.promise;
     const promise = runInitialLoad(set, get, userId)
       .catch((err) => console.error('Error loading initial data:', err))
       .finally(() => { if (initialLoad?.promise === promise) initialLoad = null; });
@@ -2487,7 +2489,10 @@ let initialLoad = null; // { userId, promise } — o carregamento em curso
 let loadedDataUserId = null; // de quem são as listas que estão no store
 let completeUserId = null; // de quem foi o último carregamento que chegou todo
 let loadSeq = 0;
-const sliceSeq = {}; // por fatia, o carregamento que a escreveu por último
+const sliceSeq = {}; // por fatia, o pedido que a escreveu por último (writeTok)
+/* Um número por pedido, carregamento ou repetição (revisão de 3d4bf6bc): duas repetições seguidas partilhavam o
+   número do carregamento, e a primeira, atrasada, repunha dados velhos por cima da segunda (o <= deixava). */
+let writeTok = 0;
 
 const EMPTY_DATA = {
   profile: null, isAdmin: false, meals: [], runs: [], gymSessions: [], bodyAssessments: [], waterLogs: [], goalHistory: [],
@@ -2621,6 +2626,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
      valer. Antes, a repetição desligava o dataPending com outras fatias ainda presas. */
   const retry = !!only;
   const seq = retry ? loadSeq : ++loadSeq;
+  const tok = ++writeTok;
   // Só se limpa quando havia OUTRA conta carregada. No arranque a frio o
   // store já está vazio, e um set de listas vazias (arrays novos) fazia o
   // dailySummaryRefresh tomá-las como ponto de partida: as corridas que
@@ -2742,7 +2748,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     if (failed) next[slice] = true; else delete next[slice];
     set({ failedSlices: next });
   };
-  const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= seq;
+  const canWrite = (slice) => loadedDataUserId === userId && (sliceSeq[slice] || 0) <= tok;
   const done = () => {
     if (seq !== loadSeq || retry) return {};
     completeUserId = userId;
@@ -2756,7 +2762,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
     // vai para loadedSlices no mesmo set do que escreve (ver sliceReady).
     const loadedSlices = { ...get().loadedSlices, [slice]: true };
     if (!patch) { set({ loadedSlices }); return; }
-    sliceSeq[slice] = seq;
+    sliceSeq[slice] = tok;
     if (typeof patch === 'function') { patch(); set({ loadedSlices }); }
     else set({ ...shareUnchanged(patch, get()), loadedSlices });
   };
@@ -2767,7 +2773,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
         console.warn(`Carregamento inicial (${slice}):`, res.error.message || res.error);
         // Fica o que lá está — mas uma resposta atrasada de um carregamento
         // anterior (pedida antes de uma gravação) já não a pode substituir.
-        if (canWrite(slice)) sliceSeq[slice] = seq;
+        if (canWrite(slice)) sliceSeq[slice] = tok;
         // Falhou: não há mais nada a esperar desta fatia — conta como
         // chegada (o gráfico anima com o que há, não fica 45 s à espera).
         if (inTime) { settledOnTime.add(slice); failedOnTime.add(slice); }
@@ -2813,7 +2819,7 @@ async function runInitialLoad(set, get, userId, { only = null } = {}) {
       if (failedOnTime.has(slice)) failedSlices[slice] = true; else delete failedSlices[slice];
     }
     if (!patch || !canWrite(slice)) continue;
-    sliceSeq[slice] = seq;
+    sliceSeq[slice] = tok;
     if (typeof patch === 'function') patch();
     else Object.assign(merged, shareUnchanged(patch, get()));
   }
