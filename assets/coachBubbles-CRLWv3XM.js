@@ -1,0 +1,4 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";function t(e){let t=typeof e==`string`?e.length:0;return Math.min(900,600+Math.round(t/2))}function n(e){let t=typeof e==`string`?e.trim():``;if(!t)return[];let n=t.split(/\n[ \t]*\n+/).map(e=>e.trim()).filter(Boolean),r=[];for(let e of n){let t=r.length>0?r[r.length-1]:null;t!==null&&i.test(e)||t!==null&&!a.test(e)&&(a.test(o(t))||i.test(o(t)))?r[r.length-1]+=`\n\n${e}`:r.push(e)}if(r.length>3){let e=r.slice(0,2),t=r.slice(2).join(`
+
+`);return[...e,t]}return r}function r(){if(typeof window>`u`||typeof window.matchMedia!=`function`)return!0;try{return window.matchMedia(`(prefers-reduced-motion: reduce)`).matches}catch{return!0}}var i,a,o,s=e((()=>{i=/^\s*([-*•]|\d+[.)])\s/,a=/^(#{1,6}\s|\*\*[^*]+\*\*\s*$)/,o=e=>e.split(`
+`).pop()||``}));export{t as i,r as n,n as r,s as t};

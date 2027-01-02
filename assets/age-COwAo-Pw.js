@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";function t(e){if(!e)return null;let t=new Date(e);if(isNaN(t.getTime()))return null;let n=new Date,r=n.getFullYear()-t.getFullYear(),i=n.getMonth()-t.getMonth();return(i<0||i===0&&n.getDate()<t.getDate())&&r--,r>=0&&r<130?r:null}var n=e((()=>{}));export{n,t};

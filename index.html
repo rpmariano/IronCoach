@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SFQACzrK+4Kri16cr3lyuv+cAeAqxsFsAOYGPcsBZsA=' 'sha256-dO/Weelvu+D9DbO/M+YBu/x2seIk3rCXCl4Oz9aw15Y=' 'sha256-5Di8qyfDXKcSFza5Fk055Q03OB85Y98i0W9iaOI1G9s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://roxfzsiciizkevopgpnl.supabase.co; media-src 'self' data: blob: https://roxfzsiciizkevopgpnl.supabase.co; font-src 'self' data:; connect-src 'self' https://roxfzsiciizkevopgpnl.supabase.co wss://roxfzsiciizkevopgpnl.supabase.co https://geocoding-api.open-meteo.com https://api.open-meteo.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>IronCoach</title>
+  
+  <meta name="theme-color" content="#1b222c">
+  <!-- O tema da v2 (utils/uiTheme.js; mudar lá é mudar aqui): o atributo data-ui-theme e a classe
+       design-v2 no <html> antes do primeiro render, para o ecrã de entrada e o logo de arranque já
+       virem no tema guardado, sem piscar o padrão. -->
+  <script>
+    (function () {
+      var bg = { ardosia: '#1b222c', cinza: '#26292d', claro: '#e6e8eb' };
+      var t = 'ardosia';
+      try { var s = localStorage.getItem('ironcoach.uiTheme'); if (typeof s === 'string' && Object.prototype.hasOwnProperty.call(bg, s)) t = s; } catch (e) {}
+      var h = document.documentElement;
+      h.setAttribute('data-ui-theme', t);
+      h.classList.add('design-v2');
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', bg[t]);
+    })();
+  </script>
+  <!-- A página antiga troca-se sozinha pela nova (2026-12-31). Ao repor a app, o Android entrega o index.html que tem guardado, por
+       mais velho que seja, sem perguntar ao site; esse pede ficheiros de uma versão que já lá não está e
+       o programa nunca arranca. Aqui, no primeiro ficheiro da app que falhe antes de ela arrancar, vai-se
+       buscar a página à rede (cache: 'reload', que também renova a guardada) e recarrega-se. Sem rede não
+       se recarrega: fica o logo e, aos 12 s, o aviso. Uma vez por minuto, para nunca ser um ciclo. -->
+  <script>
+    (function () {
+      var MARK = 'ironcoach:boot-recover';
+      var busy = false;
+      window.addEventListener('error', function (e) {
+        var el = e.target;
+        if (busy || window.__bootSplashAdopted || !el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+        if (String(el.src || el.href || '').indexOf('/assets/') < 0) return;
+        try {
+          var age = Date.now() - Number(sessionStorage.getItem(MARK) || 0);
+          if (age >= 0 && age < 60000) return;
+        } catch (err) { return; }
+        busy = true;
+        fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (res) {
+          if (!res.ok || window.__bootSplashAdopted) return;
+          sessionStorage.setItem(MARK, String(Date.now()));
+          try {
+            var list = JSON.parse(localStorage.getItem('ironcoach:boot-trace') || '[]');
+            for (var i = 0; i < list.length; i++) {
+              if (list[i].at === window.__bootTraceAt) list[i].p.recover = Math.round(performance.now());
+            }
+            localStorage.setItem('ironcoach:boot-trace', JSON.stringify(list));
+          } catch (err) { /* sem rasto */ }
+          var u = new URL(location.href);
+          u.searchParams.set('v', String(Date.now()));
+          location.replace(u.toString());
+        }).catch(function () { /* sem rede: fica o aviso dos 12 s */ });
+      }, true);
+    })();
+  </script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/png" sizes="64x64" href="/IronCoach/favicon.png">
+  <link rel="apple-touch-icon" href="/IronCoach/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/IronCoach/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/IronCoach/icon-512.png">
+  <link rel="manifest" href="/IronCoach/manifest.json">
+  <meta property="og:title" content="IronCoach">
+  <meta property="og:description" content="A tua treinadora com IA — corrida, ginásio, nutrição e provas.">
+  <meta property="og:image" content="https://rpmariano.github.io/IronCoach/brand/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- O logo de arranque, desenhado (pedido de produto 2026-09-24): vive
+       aqui, no HTML, para começar a desenhar-se no primeiro instante em que
+       o Android entrega o ecrã — antes de o JavaScript chegar. A app adota-o
+       (utils/logoIntro.js, adoptBootSplash) em vez de o recomeçar, e tira-o
+       quando o desenho acabou e os dados chegaram. É o mesmo desenho do
+       shared/LogoLoader e do FullScreenLoader do App.jsx, com os mesmos
+       tempos das regras .logo-loader-* do globals.css: mudar lá é mudar
+       aqui. O ecrã de abertura do próprio Android (o ícone parado sobre o
+       fundo) é do sistema e não se desliga daqui; isto só o encurta ao
+       mínimo e acaba com o intervalo escuro que vinha a seguir. -->
+  <style>
+    html, body { background: #1b222c; margin: 0; }
+    html[data-ui-theme="cinza"], html[data-ui-theme="cinza"] body { background: #26292d; }
+    html[data-ui-theme="claro"], html[data-ui-theme="claro"] body { background: #e6e8eb; }
+    #boot-splash {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      background: #1b222c; color: #f3f6f9;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: opacity 260ms cubic-bezier(.16, 1, .3, 1);
+    }
+    #boot-splash.bs-out { opacity: 0; pointer-events: none; }
+    html[data-ui-theme="cinza"] #boot-splash { background: #26292d; color: #f7f8f9; }
+    html[data-ui-theme="claro"] #boot-splash { background: #e6e8eb; color: #121417; }
+    html[data-ui-theme="claro"] .bs-name span { background: linear-gradient(135deg, #0b6a83, #0e7490 45%, #155e75); -webkit-background-clip: text; background-clip: text; }
+    html[data-ui-theme="claro"] .bs-tag { color: #8f5606; }
+    html[data-ui-theme="claro"] .bs-aura { display: none; }
+    #boot-splash svg { overflow: visible; transform-origin: center; animation: bsPop 520ms cubic-bezier(.34, 1.56, .64, 1) 1480ms both; }
+    .bs-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+    .bs-hex    { animation: bsDraw 720ms cubic-bezier(.65, 0, .35, 1) 0ms forwards; }
+    .bs-hex-in { animation: bsDraw 620ms cubic-bezier(.65, 0, .35, 1) 260ms forwards; }
+    .bs-chev-ouro  { animation: bsDraw 480ms cubic-bezier(.65, 0, .35, 1) 640ms forwards; }
+    .bs-chev-ciano { animation: bsDraw 480ms cubic-bezier(.65, 0, .35, 1) 880ms forwards; }
+    .bs-fill { opacity: 0; }
+    .bs-fill-ouro  { animation: bsFill 320ms cubic-bezier(.16, 1, .3, 1) 1240ms forwards; }
+    .bs-fill-ciano { animation: bsFill 320ms cubic-bezier(.16, 1, .3, 1) 1360ms forwards; }
+    .bs-aura { opacity: 0; animation: bsFlash 700ms cubic-bezier(.16, 1, .3, 1) 1520ms forwards, bsBreathe 2600ms ease-in-out 2220ms infinite; }
+    .bs-name { font-size: 30px; font-weight: 900; letter-spacing: .14em; padding-left: .14em; line-height: 1; animation: bsRise 520ms cubic-bezier(.16, 1, .3, 1) 1500ms both; }
+    .bs-name span { background: linear-gradient(135deg, #a5f3fc, #22d3ee 45%, #0891b2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .bs-tag { margin-top: -12px; font-size: 10.5px; font-weight: 800; letter-spacing: .62em; padding-left: .62em; line-height: 1; color: #fbbf24; animation: bsRise 520ms cubic-bezier(.16, 1, .3, 1) 1750ms both; }
+    @keyframes bsDraw { to { stroke-dashoffset: 0; } }
+    @keyframes bsFill { to { opacity: 1; } }
+    @keyframes bsFlash { 0% { opacity: 0; } 45% { opacity: .75; } 100% { opacity: .32; } }
+    @keyframes bsBreathe { 0%, 100% { opacity: .32; } 50% { opacity: .55; } }
+    @keyframes bsPop { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }
+    @keyframes bsRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      #boot-splash svg, .bs-hex, .bs-hex-in, .bs-chev-ouro, .bs-chev-ciano, .bs-fill-ouro, .bs-fill-ciano, .bs-aura, .bs-name, .bs-tag { animation: none; }
+      .bs-line { stroke-dashoffset: 0; }
+      .bs-fill { opacity: 1; }
+      .bs-aura { opacity: .32; }
+    }
+  </style>
+  <script type="module" crossorigin src="/IronCoach/assets/index-BCutpE8f.js"></script>
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/rolldown-runtime-8BhlS34s.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/react-vendor-CCUcxe01.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/settledTab-DmHUXAGJ.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/haptics-DU4OBFc_.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/supabase-Bc2841WI.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/supabase-DoIVuqrS.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/designV2-CYWcY2jU.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/calendarPeriod-CYVhtMay.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/date-fns-mhr0i4nF.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/nutrition-B9siQU3l.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/utils-gnAHP9xs.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/lucide-react-BBiGzfX_.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/age-COwAo-Pw.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/partialMealDays-CmSylOwW.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/relativeDateRange-C4odC6rw.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/store-A-tGJ08b.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/appUpdate-DqoDhK1A.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/useDraftUserId-kAn4PhW6.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/coachBubbles-CRLWv3XM.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/v2-partilhadas-B2F9Mopt.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/Sheet-DHGK0E4-.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/texts-D6kdVEhQ.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/ToastProvider-D6mMlF3i.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/runForm-DzdO7BBU.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/accountScope-BtkyAEzZ.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/v2-perfil-seccoes-Cbi6zYml.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/plausibleValues-BI-_7Dlx.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/ACarregar-Co3ljlUH.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/saveFailure-BogDPWCl.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/TechniqueHistory-Dx8JXEgf.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/tabPanels-CPAIOhi7.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/SegmentedV2-D9APK6kL.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/ComoSeFaz-D1KVwNDr.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/ScreenTitleV2-CFj4Xj2O.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/diet-CUHWxdBX.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/scrollToTop-CFZNSWbY.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/v2-components-X8qoqX0U.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/LogoLoader-CI22eqar.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/racePlanEngine-Bhzt59yL.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/shared-CRIJQ3Kq.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/goalHistory-CgIkohpu.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/goalHistory-CuV4YIqm.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/weightTrend-BYq782ZD.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/body-CRjvBzJq.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/accountDeletion-DRbylID6.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/image-DuX9gqIV.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/v2-folhas-Gn85EPL5.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/undoToast-32Wm2FLo.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/features-BXT7qg2L.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/Button-B0ac9GGY.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/Chip-DsBayCHG.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/useElasticPillIndicator-CT6x_r_-.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/useTabEnter-BVWgN_g3.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/startTime-DLrUYpcI.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/CoachAvatar-DiG-Wdxh.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/missedTrainings-DmufBH4w.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/planDivergence-YB339pk5.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/RunIcon-KpxoMAEZ.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/CoachText-CgOxhUPW.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/planPrescription-JTinoFTY.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/GlassCard-DRsD34hB.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/shoes-BveG6OUi.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/weightLossRate-DEpWJykz.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/sessionVolumeKg-DWphoyHe.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/biEngine-C3_ylDdu.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/run-Bu4M9ZDT.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/gym-Bp0Rd4N1.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/nutrition-aCZfL9AB.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/body-DElbuFU-.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/dashboardVerdicts-DRk9tkdD.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/uiTheme-Apf0JNEq.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/CarolActions-BdRPWs2a.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/profileIntervention-BqtoaW7v.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/carolTopics-FK56OL1I.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/useCup-CQwbtzdC.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/loadTopic-CYUjTytE.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/coursePacing-BGKROslM.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/raceDayVoice-t7IAW92G.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/Warning-DdUdXFTQ.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/noDash-DGqv96dj.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/CarolLineV2-DQdRW0lL.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/CoachInsightsDock-CIoCnwd-.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/useBadges-CyCTZZIa.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/v2-momentos-UcdCI7FI.js">
+  <link rel="modulepreload" crossorigin href="/IronCoach/assets/gymViewState-CVKd9h2a.js">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/v2-partilhadas-CyOOEZKY.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/Sheet-C25blaCB.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/ToastProvider-DhSBUAS9.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/v2-perfil-seccoes-oPTkUGCb.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/TechniqueHistory-yNV6AIFG.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/v2-components-DTA3yTDd.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/v2-folhas-BBcfYvSF.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/useCup-Dm8BG2rP.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/CoachInsightsDock-DWkLvdDl.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/v2-momentos-Zo8gidwy.css">
+  <link rel="stylesheet" crossorigin href="/IronCoach/assets/index-X5jDTnXl.css">
+</head>
+<body>
+  <div id="boot-splash" role="status" aria-label="A carregar">
+    <svg viewBox="0 0 512 512" width="112" height="112" aria-hidden="true">
+      <defs>
+        <linearGradient id="bs-ouro" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde68a"/><stop offset="50%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+        <linearGradient id="bs-ciano" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#a5f3fc"/><stop offset="45%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#0891b2"/></linearGradient>
+        <filter id="bs-brilho" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g transform="translate(256 256)">
+        <polygon class="bs-aura" points="0,-170 148,-85 148,85 0,170 -148,85 -148,-85" fill="none" stroke="#22d3ee" stroke-width="22" stroke-linejoin="round" filter="url(#bs-brilho)"/>
+        <polygon class="bs-line bs-hex" pathLength="1" points="0,-170 148,-85 148,85 0,170 -148,85 -148,-85" fill="none" stroke="#94a3b8" stroke-width="8" stroke-linejoin="round"/>
+        <polygon class="bs-line bs-hex-in" pathLength="1" points="0,-154 130,-73 130,73 0,154 -130,73 -130,-73" fill="none" stroke="#fbbf24" stroke-opacity=".65" stroke-width="3" stroke-linejoin="round"/>
+        <path class="bs-fill bs-fill-ouro" d="M -84,-78 L -18,0 L -84,78 L -48,78 L 18,0 L -48,-78 Z" fill="url(#bs-ouro)"/>
+        <path class="bs-fill bs-fill-ciano" d="M -18,-78 L 48,0 L -18,78 L 18,78 L 84,0 L 18,-78 Z" fill="url(#bs-ciano)"/>
+        <path class="bs-line bs-chev-ouro" pathLength="1" d="M -84,-78 L -18,0 L -84,78 L -48,78 L 18,0 L -48,-78 Z" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linejoin="round"/>
+        <path class="bs-line bs-chev-ciano" pathLength="1" d="M -18,-78 L 48,0 L -18,78 L 18,78 L 84,0 L 18,-78 Z" fill="none" stroke="#22d3ee" stroke-width="6" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <div class="bs-name" aria-hidden="true">IRON<span>COACH</span></div>
+    <div class="bs-tag" aria-hidden="true">AI-POWERED</div>
+  </div>
+  <script>
+    // A hora a que o desenho começou — a app conta o que falta a partir daqui.
+    window.__bootSplashAt = performance.now();
+    // O rasto do arranque (src/utils/bootTrace.js): abre-se aqui, antes de o
+    // JavaScript da app chegar, para um arranque que nunca chega a correr
+    // também deixar marca.
+    try {
+      var bt = JSON.parse(localStorage.getItem('ironcoach:boot-trace') || '[]');
+      if (!Array.isArray(bt)) bt = [];
+      window.__bootTraceAt = Date.now();
+      // nav: 'back_forward' é a app reposta pelo Android, que pode trazer um index.html antigo.
+      var nv = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      bt.push({ at: window.__bootTraceAt, nav: (nv && nv.type) || null, p: { html: Math.round(window.__bootSplashAt) }, exit: null });
+      localStorage.setItem('ironcoach:boot-trace', JSON.stringify(bt.slice(-6)));
+    } catch (e) { /* sem storage */ }
+    // Rede de segurança: se a app nunca chegar a adotá-lo (o JavaScript não
+    // carregou — a rede pendurada, ou um index.html em cache a apontar para
+    // ficheiros que já não existem), o logo não fica no ecrã para sempre:
+    // diz-se o que se passa e oferece-se uma recarga sem a cache.
+    setTimeout(function () {
+      if (window.__bootSplashAdopted) return;
+      var el = document.getElementById('boot-splash');
+      if (!el) return;
+      var box = document.createElement('div');
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px;text-align:center;padding:0 24px';
+      var msg = document.createElement('p');
+      msg.textContent = 'A app está a demorar a abrir.';
+      msg.style.cssText = 'margin:0;font-size:15px;font-weight:700;color:#f8fafc';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Tentar outra vez';
+      btn.style.cssText = 'min-height:44px;padding:0 20px;border-radius:12px;font-size:13px;font-weight:700;color:#f8fafc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18)';
+      btn.addEventListener('click', function () {
+        var u = new URL(location.href);
+        u.searchParams.set('v', String(Date.now()));
+        location.replace(u.toString());
+      });
+      box.appendChild(msg);
+      box.appendChild(btn);
+      el.appendChild(box);
+    }, 12000);
+  </script>
+  <div id="root"></div>
+</body>
+</html>

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";function t(e){return typeof e!=`string`||!e.includes(`—`)?e:e.split(/(?<=[.!?]\s|\n)/).map(e=>{let t=/:\s/.test(e);return e.replace(/\s+—\s+/g,()=>t?`; `:(t=!0,`: `))}).join(``)}var n=e((()=>{}));export{t as n,n as t};

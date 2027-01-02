@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";function t(e){return typeof e?.volume_kg==`number`&&e.volume_kg>0?e.volume_kg:(e?.workout_session_sets||[]).reduce((e,t)=>e+(Number(t.weight)||0)*(Number(t.reps)||0),0)}var n=e((()=>{}));export{n,t};

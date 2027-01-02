@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";function t(e,t,i){if(!(t>0)||e>=0)return null;let a=n[i]??r,o=Math.abs(e)/t*100;return{lossPct:o,maxPct:a,isTooFast:o>a}}var n,r,i=e((()=>{n={iniciante:.7,basico:.7,medio:.5,avancado:.4},r=.7}));export{t as n,i as r,n as t};

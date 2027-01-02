@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";import{X as t,Z as n,c as r,h as i}from"./store-A-tGJ08b.js";function a(e,n){let r=n;if(r===void 0)try{r=i.getState?.()}catch{r=null}let a=r?.featureFlags||t;return e in a?!!a[e]:!0}function o(e){return!!i(t=>a(e,t))}var s=e((()=>{r(),n()}));export{a as n,o as r,s as t};

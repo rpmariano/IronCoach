@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";import{Ur as t,Vr as n,c as r,h as i}from"./store-A-tGJ08b.js";function a(e){let t=n(()=>i.getState?.());return new Promise((n,r)=>{Promise.resolve(e).then(e=>{t()&&n(e)},e=>{t()&&r(e)})})}var o=e((()=>{r(),t()}));export{a as n,o as t};
